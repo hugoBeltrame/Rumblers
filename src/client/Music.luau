@@ -1,5 +1,5 @@
 --!strict
--- La musique de combat : un morceau au hasard par duel, plus fort quand on se bat, plus bas pendant un K.O.
+-- La musique de combat, en duel et à l'entraînement : un morceau au hasard à chaque fois, plus bas pendant un K.O.
 -- Les morceaux sont dans src/shared/SoundIds.luau (Music1, Music2...). Ceux qui valent 0 sont ignorés.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,14 +33,10 @@ local function tracks(): { number }
 	return ids
 end
 
--- Le stade du duel en cours, ou rien dans le lobby et la zone d'entraînement.
-local function matchGround(): BasePart?
+-- L'endroit où on se bat, ou rien dans le lobby.
+local function fightGround(): BasePart?
 	local ground = Stadium.here()
-	local map = ground and ground.Parent
-	if map == Workspace:FindFirstChild("Map") or map == Workspace:FindFirstChild("Entrainement") then
-		return nil
-	end
-	return ground
+	return if ground and ground.Parent ~= Workspace:FindFirstChild("Map") then ground else nil
 end
 
 function Music.start()
@@ -56,7 +52,7 @@ function Music.start()
 
 	local current: BasePart? = nil
 	RunService.Heartbeat:Connect(function(dt: number)
-		local ground = matchGround()
+		local ground = fightGround()
 		if ground and ground ~= current then
 			sound.SoundId = `rbxassetid://{ids[math.random(#ids)]}`
 			sound.TimePosition = 0

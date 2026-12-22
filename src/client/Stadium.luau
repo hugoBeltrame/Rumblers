@@ -24,6 +24,16 @@ function Stadium.here(): BasePart?
 	return if camera then Stadium.groundAt(camera.CFrame.Position) else nil
 end
 
+-- Le stade du duel en cours, ou rien dans le lobby et la zone d'entraînement.
+function Stadium.duel(): BasePart?
+	local ground = Stadium.here()
+	local map = ground and ground.Parent
+	if map == Workspace:FindFirstChild("Map") or map == Workspace:FindFirstChild("Entrainement") then
+		return nil
+	end
+	return ground
+end
+
 -- Vrai si ce qui se passe à cet endroit est dans le même stade que le joueur.
 function Stadium.isHere(position: Vector3): boolean
 	local ground = Stadium.groundAt(position)

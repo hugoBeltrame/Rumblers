@@ -1,5 +1,5 @@
 --!strict
--- Le public : un bruit de fond qui monte avec l'action, et des réactions à ce qui se passe dans le match.
+-- Le public, seulement pendant un duel : un bruit de fond qui monte avec l'action, et des réactions à ce qui se passe dans le match.
 -- Les sons sont dans src/shared/SoundIds.luau (Crowd...). Tant qu'ils valent 0, le public est muet.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,7 +35,7 @@ local quietUntil = 0
 
 function Crowd.react(event: string)
 	local reaction = REACTIONS[event]
-	if not reaction then
+	if not reaction or not Stadium.duel() then
 		return
 	end
 	excitement = math.min(1, excitement + reaction.Excitement)
@@ -61,13 +61,9 @@ function Crowd.start()
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		excitement = math.max(0, excitement - dt / settings.CalmTime)
-		local ground = Stadium.here()
 		local target = 0
-		if ground then
-			local inLobby = ground.Parent == Workspace:FindFirstChild("Map")
-			target = if inLobby
-				then settings.LobbyVolume
-				else settings.QuietVolume + (settings.LoudVolume - settings.QuietVolume) * excitement
+		if Stadium.duel() then
+			target = settings.QuietVolume + (settings.LoudVolume - settings.QuietVolume) * excitement
 		end
 		target *= ClientSettings.values.Volume / 100
 		ambience.Volume += (target - ambience.Volume) * (1 - math.exp(-4 * dt))

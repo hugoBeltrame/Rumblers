@@ -3,8 +3,14 @@
 -- Colle le numéro d'un son Roblox à la place du 0. Tant qu'il vaut 0, le son est simplement ignoré.
 
 local SoundIds = {
+	-- Tous les sons de combat, dans un seul fichier : sons/coups.ogg (fabriqué par tools/build_sounds.py).
+	Bank = 0,
+
+	-- Pour remplacer un de ces sons par un autre, mets son numéro ici.
 	Swing = 0, -- coup dans le vide
 	HeavySwing = 0,
+	KickSwing = 0, -- frontkick dans le vide
+	SlamDive = 0, -- départ du coup de pied vers le sol
 	Light = 0, -- coup normal qui touche
 	Heavy = 0, -- gros coup qui touche
 	Blocked = 0,

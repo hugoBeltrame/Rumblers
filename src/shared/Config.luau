@@ -251,17 +251,18 @@ Config.Scene = {
 }
 
 Config.Crowd = {
-	LobbyVolume = 0.08,
-	QuietVolume = 0.18, -- bruit de fond quand il ne se passe rien
-	LoudVolume = 0.6, -- au maximum de l'excitation
+	-- Le public ne s'entend que pendant un duel, et reste derrière la musique et les coups.
+	QuietVolume = 0.05, -- bruit de fond quand il ne se passe rien
+	LoudVolume = 0.14, -- au maximum de l'excitation
+	Reactions = { CrowdOoh = 0.12, CrowdRoar = 0.18, CrowdCheer = 0.2 } :: { [string]: number }, -- volume des cris
 	CalmTime = 9, -- secondes pour que le public se calme
 	ReactionPause = 2.5, -- temps minimum entre deux « ooh »
 }
 
 Config.Music = {
-	Volume = 0.35,
-	DuckTime = 4.5, -- secondes de musique plus basse après un K.O.
-	DuckedShare = 0.35, -- ce qu'il reste du volume pendant ce temps
+	Volume = 0.5,
+	DuckTime = 2.5, -- secondes de musique plus basse après un K.O.
+	DuckedShare = 0.6, -- ce qu'il reste du volume pendant ce temps
 	FadeSpeed = 3, -- plus grand = le volume change plus vite
 }
 

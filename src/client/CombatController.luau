@@ -29,6 +29,8 @@ local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
 
 local settings = Config.Combat
 local SLAM_SHAKE_DISTANCE = 35
+-- Les coups dont le bruit dans le vide n'est pas celui d'un poing.
+local SWING_SOUNDS: { [string]: string } = { FrontKick = "KickSwing", GroundSlam = "SlamDive" }
 
 type Attack = {
 	Id: string,
@@ -114,7 +116,7 @@ local function startAttack(id: string)
 	lastPunchEnd = if punch then os.clock() + duration else 0
 
 	current.Animations:play(id, duration)
-	Sounds.play(if data.Heavy then "HeavySwing" else "Swing")
+	Sounds.play(SWING_SOUNDS[id] or (if data.Heavy then "HeavySwing" else "Swing"))
 	CameraController.shake(if data.Heavy then 1.6 else 0.7)
 	MovementController.lunge(CameraController.look(), data.Lunge, data.Windup + data.Active)
 end

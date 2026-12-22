@@ -9,3 +9,7 @@ Chaque fichier mélange une foule fabriquée par ordinateur et une vraie foule d
 # Musique de combat
 
 `musique_combat.mp3` : « Brute Force », vitalezzz (licence CC0) : https://opengameart.org/content/brute-force
+
+# Sons de combat
+
+`coups.ogg` : fabriqué entièrement par `tools/build_sounds.py`, aucun enregistrement extérieur.
