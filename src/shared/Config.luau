@@ -252,17 +252,17 @@ Config.Scene = {
 
 Config.Crowd = {
 	-- Le public ne s'entend que pendant un duel, et reste derrière la musique et les coups.
-	QuietVolume = 0.05, -- bruit de fond quand il ne se passe rien
-	LoudVolume = 0.09, -- au maximum de l'excitation
-	Reactions = { CrowdOoh = 0.07, CrowdRoar = 0.1, CrowdCheer = 0.1 } :: { [string]: number }, -- volume des cris
+	QuietVolume = 0.012, -- bruit de fond quand il ne se passe rien
+	LoudVolume = 0.022, -- au maximum de l'excitation
+	Reactions = { CrowdOoh = 0.018, CrowdRoar = 0.025, CrowdCheer = 0.025 } :: { [string]: number }, -- volume des cris
 	CalmTime = 9, -- secondes pour que le public se calme
 	ReactionPause = 2.5, -- temps minimum entre deux « ooh »
 }
 
-Config.HitVolume = 0.5 -- volume de tous les sons de combat ensemble (0 à 1)
+Config.HitVolume = 0.2 -- volume de tous les sons de combat ensemble (0 à 1)
 
 Config.Music = {
-	Volume = 0.12,
+	Volume = 0.03,
 	DuckTime = 2.5, -- secondes de musique plus basse après un K.O.
 	DuckedShare = 0.6, -- ce qu'il reste du volume pendant ce temps
 	FadeSpeed = 3, -- plus grand = le volume change plus vite
@@ -272,7 +272,7 @@ Config.Announcer = {
 	VoiceId = "11", -- voix Roblox « Narrator ». "3" et "5" : hommes américains
 	Pitch = -2,
 	Speed = 0.92,
-	Volume = 0.35,
+	Volume = 0.09,
 	Pause = 5, -- temps minimum entre deux annonces parlées (Roblox en limite le nombre)
 	BannerTime = 3.5,
 }
