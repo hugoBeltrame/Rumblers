@@ -1,0 +1,16 @@
+{
+  "className": "Folder",
+  "children": [
+    {"name": "Sol", "className": "Part", "properties": {"Anchored": true, "Size": [200, 2, 200], "CFrame": [0, -1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.35, 0.37, 0.45], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "Spawn", "className": "SpawnLocation", "properties": {"Anchored": true, "Size": [12, 1, 12], "CFrame": [0, 0.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.85, 0.87, 0.93], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth", "Neutral": true, "Duration": 0}},
+    {"name": "MurNord", "className": "Part", "properties": {"Anchored": true, "Size": [200, 30, 2], "CFrame": [0, 15, -100, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.85, 0.87, 0.93], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "MurSud", "className": "Part", "properties": {"Anchored": true, "Size": [200, 30, 2], "CFrame": [0, 15, 100, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.85, 0.87, 0.93], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "MurOuest", "className": "Part", "properties": {"Anchored": true, "Size": [2, 30, 200], "CFrame": [-100, 15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.85, 0.87, 0.93], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "MurEst", "className": "Part", "properties": {"Anchored": true, "Size": [2, 30, 200], "CFrame": [100, 15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.85, 0.87, 0.93], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "WallRunGauche", "className": "Part", "properties": {"Anchored": true, "Size": [2, 24, 80], "CFrame": [-59, 12, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.25, 0.6, 1], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "WallRunDroit", "className": "Part", "properties": {"Anchored": true, "Size": [2, 24, 80], "CFrame": [-41, 12, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [0.25, 0.6, 1], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "MurStun", "className": "Part", "properties": {"Anchored": true, "Size": [40, 14, 2], "CFrame": [0, 7, -46, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [1, 0.55, 0.2], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "PlateformeBasse", "className": "Part", "properties": {"Anchored": true, "Size": [20, 6, 20], "CFrame": [50, 3, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [1, 0.55, 0.2], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}},
+    {"name": "PlateformeHaute", "className": "Part", "properties": {"Anchored": true, "Size": [20, 12, 20], "CFrame": [50, 6, 42, 1, 0, 0, 0, 1, 0, 0, 0, 1], "Color": [1, 0.55, 0.2], "Material": "SmoothPlastic", "TopSurface": "Smooth", "BottomSurface": "Smooth"}}
+  ]
+}

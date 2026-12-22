@@ -1,0 +1,318 @@
+--!strict
+-- Lance les coups du joueur, cherche qui est touché et prévient le serveur, qui vérifie tout.
+
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local CombatRules = require(Shared.CombatRules)
+local Config = require(Shared.Config)
+local Hitbox = require(Shared.Hitbox)
+local Mover = require(Shared.Mover)
+
+local CameraController = require(script.Parent.CameraController)
+local Effects = require(script.Parent.Effects)
+local LocalFighter = require(script.Parent.LocalFighter)
+local MovementController = require(script.Parent.MovementController)
+
+local CombatRequest = ReplicatedStorage.Remotes.CombatRequest
+local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
+
+local settings = Config.Combat
+
+type Attack = {
+	Id: string,
+	Data: Config.Attack,
+	Seq: number,
+	StartedAt: number,
+	Hits: { [Model]: boolean },
+	Checked: boolean,
+}
+
+local CombatController = {}
+
+local seq = 0
+local attack: Attack? = nil
+local lastPunch = 0
+local lastPunchEnd = 0
+local lastKickWasLeft = false
+local cooldowns: { [string]: number } = {}
+local dodgeReadyAt = 0
+local pressedAt: number? = nil
+local charging = false
+local blockHeld = false
+local blockSent = false
+local blockSentAt = 0
+local buffered: { Run: () -> (), Expires: number }? = nil
+
+local function canAct(): boolean
+	return LocalFighter.current ~= nil
+		and attack == nil
+		and MovementController.mode ~= "Dodge"
+		and not LocalFighter.isStunned()
+		and not LocalFighter.isKnockedOut()
+end
+
+local function sendBlock(blocking: boolean)
+	blockSent = blocking
+	blockSentAt = os.clock()
+	CombatRequest:FireServer("Block", blocking)
+end
+
+local function stopCharge()
+	if charging then
+		charging = false
+		CombatRequest:FireServer("ChargeCancel")
+	end
+	pressedAt = nil
+end
+
+-- Fait l'action maintenant, ou dès que possible si on a appuyé un tout petit peu trop tôt.
+local function runOrBuffer(readyAt: number, run: () -> ())
+	local now = os.clock()
+	if canAct() and now >= readyAt then
+		buffered = nil
+		run()
+	elseif readyAt - now < settings.InputBuffer then
+		buffered = {
+			Run = function()
+				runOrBuffer(readyAt, run)
+			end,
+			Expires = now + settings.InputBuffer,
+		}
+	end
+end
+
+local function startAttack(id: string)
+	local current = LocalFighter.current
+	if not current then
+		return
+	end
+	if blockSent then
+		sendBlock(false)
+	end
+	local data = Config.Attacks[id]
+	local duration = CombatRules.duration(data)
+	seq += 1
+	attack = { Id = id, Data = data, Seq = seq, StartedAt = os.clock(), Hits = {}, Checked = false }
+	CombatRequest:FireServer("Attack", id, seq)
+
+	local punch = CombatRules.punchIndex(id)
+	lastPunch = punch or 0
+	lastPunchEnd = if punch then os.clock() + duration else 0
+
+	current.Animations:play(id, duration)
+	CameraController.shake(if data.Heavy then 1.6 else 0.7)
+	MovementController.lunge(CameraController.look(), data.Lunge, data.Windup + data.Active)
+end
+
+function CombatController.pressPunch()
+	pressedAt = os.clock()
+end
+
+function CombatController.releasePunch()
+	if not pressedAt then
+		return
+	end
+	pressedAt = nil
+	if charging then
+		charging = false
+		if canAct() then
+			startAttack("ChargedPunch")
+		else
+			CombatRequest:FireServer("ChargeCancel")
+		end
+		return
+	end
+	runOrBuffer(0, function()
+		startAttack(`Punch{CombatRules.nextPunch(lastPunch, lastPunchEnd, os.clock())}`)
+	end)
+end
+
+function CombatController.kick()
+	stopCharge()
+	local id, key
+	if MovementController.mode == "Slide" then
+		id, key = "SlideKick", "SlideKick"
+	elseif MovementController.isAirborne() then
+		id, key = "AirKick", "AirKick"
+	else
+		id, key = if lastKickWasLeft then "KickRight" else "KickLeft", "Kick"
+	end
+	runOrBuffer(cooldowns[key] or 0, function()
+		if key == "Kick" then
+			lastKickWasLeft = id == "KickLeft"
+		end
+		cooldowns[key] = os.clock() + Config.Attacks[id].Cooldown
+		startAttack(id)
+	end)
+end
+
+function CombatController.frontKick()
+	stopCharge()
+	runOrBuffer(cooldowns.FrontKick or 0, function()
+		cooldowns.FrontKick = os.clock() + Config.Attacks.FrontKick.Cooldown
+		startAttack("FrontKick")
+	end)
+end
+
+function CombatController.setBlock(held: boolean)
+	blockHeld = held
+	if held then
+		stopCharge()
+	end
+end
+
+function CombatController.dodge()
+	stopCharge()
+	runOrBuffer(dodgeReadyAt, function()
+		local current = LocalFighter.current
+		local animation = MovementController.dodge()
+		if current and animation then
+			dodgeReadyAt = os.clock() + settings.DodgeCooldown
+			blockSent = false -- le serveur baisse la garde pendant l'esquive
+			CombatRequest:FireServer("Dodge")
+			current.Animations:play(animation, Config.Movement.DodgeDuration)
+		end
+	end)
+end
+
+-- Pour l'interface : 0 = pas de charge, 1 = maximum
+function CombatController.chargeAlpha(): number
+	return if charging and pressedAt then CombatRules.chargeAlpha(os.clock() - pressedAt) else 0
+end
+
+-- Pour l'interface : secondes restantes avant le prochain frontkick
+function CombatController.frontKickCooldown(): number
+	return math.max(0, (cooldowns.FrontKick or 0) - os.clock())
+end
+
+local function updateAttack(current: LocalFighter.Current, active: Attack, now: number)
+	local elapsed = now - active.StartedAt
+	local data = active.Data
+	local inWindow = elapsed >= data.Windup and elapsed <= data.Windup + data.Active
+	-- Sur un ordinateur qui rame, on vérifie quand même au moins une fois.
+	if inWindow or (elapsed > data.Windup and not active.Checked) then
+		local origin, look = current.Root.Position, CameraController.look()
+		if not active.Checked then
+			active.Checked = true
+			Hitbox.showDebug(origin, look, data)
+		end
+		for _, target in Hitbox.find(current.Character, origin, look, data) do
+			if not active.Hits[target] then
+				active.Hits[target] = true
+				CombatRequest:FireServer("Hit", active.Seq, target)
+			end
+		end
+	end
+	if elapsed >= CombatRules.duration(data) then
+		attack = nil
+	end
+end
+
+local function updateCharge(now: number)
+	if not pressedAt then
+		return
+	end
+	local held = now - pressedAt
+	if not charging and held >= settings.PunchHoldThreshold and canAct() then
+		if blockSent then
+			sendBlock(false)
+		end
+		charging = true
+		-- La charge commence maintenant, même si le clic a été pressé pendant un autre coup.
+		pressedAt = now - settings.PunchHoldThreshold
+		CombatRequest:FireServer("ChargeStart")
+	elseif charging and held >= settings.ChargeAutoRelease then
+		CombatController.releasePunch()
+	end
+end
+
+local function updateBlock(current: LocalFighter.Current, now: number)
+	local shouldBlock = blockHeld and not charging and canAct() and (LocalFighter.get("Guard") or 0) > 0
+	if shouldBlock ~= blockSent then
+		sendBlock(shouldBlock)
+	elseif blockSent and now - blockSentAt > 0.5 and not LocalFighter.get("Blocking") then
+		sendBlock(true) -- le serveur avait refusé, on redemande
+	end
+	current.Animations:setHold("BlockHold", blockSent)
+	current.Animations:setHold("ChargeHold", charging)
+end
+
+local function update()
+	local current = LocalFighter.current
+	if not current then
+		return
+	end
+	local now = os.clock()
+
+	if LocalFighter.isStunned() or LocalFighter.isKnockedOut() then
+		attack = nil
+		buffered = nil
+		stopCharge()
+	end
+	if attack then
+		updateAttack(current, attack, now)
+	end
+	if buffered then
+		if now > buffered.Expires then
+			buffered = nil
+		elseif canAct() then
+			buffered.Run()
+		end
+	end
+	updateCharge(now)
+	updateBlock(current, now)
+
+	local multiplier = 1
+	if attack then
+		multiplier = attack.Data.MoveMultiplier
+	elseif charging then
+		multiplier = settings.ChargeMoveMultiplier
+	elseif blockSent then
+		multiplier = settings.BlockMoveMultiplier
+	end
+	MovementController.combatMultiplier = multiplier
+end
+
+local function onEvent(kind: string, ...: any)
+	local current = LocalFighter.current
+	if kind == "Impact" then
+		local position: Vector3, impact: string, attacker: Model?, target: Model? = ...
+		Effects.impact(position, impact, target)
+		if current and target == current.Character then
+			CameraController.shake(if impact == "Light" or impact == "Blocked" then 2 else 5)
+		elseif current and attacker == current.Character and impact ~= "Dodged" then
+			Effects.hitMarker()
+		end
+	elseif not current then
+		return
+	elseif kind == "Knockback" then
+		local direction: Vector3, distance: number, duration: number = ...
+		Mover.knockback(current.Root, direction, distance, duration)
+	elseif kind == "Reaction" then
+		local animation: string = ...
+		current.Animations:play(animation)
+		if animation == "KO" and not current.Animations:has("KO") then
+			current.Humanoid.PlatformStand = true
+		end
+	end
+end
+
+function CombatController.reset()
+	attack = nil
+	lastPunch = 0
+	pressedAt = nil
+	charging = false
+	blockSent = false
+	buffered = nil
+	cooldowns = {}
+	dodgeReadyAt = 0
+end
+
+function CombatController.start()
+	CombatEvent.OnClientEvent:Connect(onEvent)
+	RunService.Heartbeat:Connect(update)
+end
+
+return CombatController

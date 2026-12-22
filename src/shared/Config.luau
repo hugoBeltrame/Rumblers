@@ -1,0 +1,160 @@
+--!strict
+-- stylua: ignore start
+-- TOUS LES RÉGLAGES DU JEU SONT ICI.
+-- Distances en studs, durées en secondes. La vie d'un joueur est de 100.
+
+export type Attack = {
+	Damage: number, -- dégâts
+	GuardDamage: number, -- ce que le coup enlève à la barre de garde s'il est bloqué
+	Windup: number, -- temps avant que le coup puisse toucher
+	Active: number, -- temps pendant lequel le coup peut toucher
+	Recovery: number, -- temps après le coup avant de pouvoir refaire une action
+	Range: number, -- portée devant le joueur
+	Width: number, -- largeur de la zone touchée
+	Height: number, -- hauteur de la zone touchée
+	Knockback: number, -- distance de recul de l'ennemi
+	Stun: number, -- temps pendant lequel l'ennemi ne peut rien faire
+	Lunge: number, -- petite avancée du joueur quand il frappe
+	MoveMultiplier: number, -- vitesse pendant le coup (1 = normale)
+	Cooldown: number, -- temps minimum entre deux fois ce coup
+	Heavy: boolean, -- gros effet cartoon
+	WallStun: boolean, -- étourdit si l'ennemi est projeté contre un mur
+}
+
+local Config = {}
+
+Config.Camera = {
+	Mode = "FirstPerson", -- "FirstPerson" ou "ThirdPerson"
+	FieldOfView = 80,
+	SprintFieldOfView = 88,
+	SlideFieldOfView = 94,
+	ThirdPersonDistance = 9,
+	ThirdPersonShoulder = 1.75,
+	CrouchDrop = 1.4, -- de combien la caméra descend accroupi ou en glissade
+	WallRunTilt = 10, -- inclinaison en degrés
+}
+
+Config.Movement = {
+	WalkSpeed = 18,
+	SprintSpeed = 27,
+	CrouchSpeed = 9,
+	JumpPower = 50,
+
+	SlideSpeed = 44, -- vitesse au début de la glissade
+	SlideEndSpeed = 18,
+	SlideDuration = 0.8,
+	SlideCooldown = 0.5,
+
+	WallRunSpeed = 30,
+	WallRunDuration = 1.6,
+	WallRunRise = 7, -- monte un peu au début, puis redescend
+	WallRunDistance = 2.6, -- distance maximum entre le joueur et le mur
+	WallRunMinHeight = 4.2,
+	WallJumpUp = 48,
+	WallJumpPush = 34,
+	WallJumpPushTime = 0.3,
+
+	DodgeDistance = 9,
+	DodgeDuration = 0.22,
+}
+
+Config.Combat = {
+	MaxHealth = 100,
+	RegenDelay = 6, -- secondes sans prendre de coup avant de récupérer de la vie
+	RegenPerSecond = 5,
+
+	PunchHoldThreshold = 0.18, -- clic plus court = coup normal, plus long = coup chargé
+	MaxChargeTime = 1, -- charge maximum
+	ChargeAutoRelease = 1.6, -- le coup part tout seul après ce temps
+	ChargeMoveMultiplier = 0.55,
+	ChargeDamageBonus = 20, -- dégâts ajoutés à charge maximum
+	ChargeKnockbackBonus = 5,
+	ComboWindow = 0.6, -- temps pour continuer le combo après un coup
+	InputBuffer = 0.25, -- un clic un peu trop tôt est gardé en mémoire
+
+	BlockAngle = 75, -- on bloque ce qui arrive à moins de 75° devant soi
+	BlockDamageMultiplier = 0.15,
+	BlockKnockbackMultiplier = 0.5,
+	BlockMoveMultiplier = 0.5,
+	MaxGuard = 100,
+	GuardRegenDelay = 1.5,
+	GuardRegenPerSecond = 25,
+	GuardBreakStun = 1.2,
+
+	DodgeInvulnerability = 0.3,
+	DodgeCooldown = 1.1,
+
+	KnockbackDuration = 0.3,
+	WallStunDuration = 1.5,
+	WallStunImmunity = 4, -- évite d'être étourdi contre un mur en boucle
+	StunMoveMultiplier = 0.2,
+
+	KnockoutDuration = 3, -- temps au sol avant de réapparaître
+	MaxTargetsPerAttack = 4,
+
+	-- Tolérance réseau du serveur
+	LatencyTolerance = 0.3,
+	RangeTolerance = 6,
+}
+
+Config.Attacks = {
+	-- Combo de 4 coups de poing : gauche, droite, crochet, uppercut
+	Punch1 = {
+		Damage = 6, GuardDamage = 10, Windup = 0.07, Active = 0.1, Recovery = 0.13,
+		Range = 6, Width = 4.5, Height = 5, Knockback = 1, Stun = 0.25, Lunge = 1.5,
+		MoveMultiplier = 0.8, Cooldown = 0, Heavy = false, WallStun = false,
+	},
+	Punch2 = {
+		Damage = 6, GuardDamage = 10, Windup = 0.07, Active = 0.1, Recovery = 0.13,
+		Range = 6, Width = 4.5, Height = 5, Knockback = 1, Stun = 0.25, Lunge = 1.5,
+		MoveMultiplier = 0.8, Cooldown = 0, Heavy = false, WallStun = false,
+	},
+	Punch3 = {
+		Damage = 8, GuardDamage = 14, Windup = 0.1, Active = 0.12, Recovery = 0.16,
+		Range = 6, Width = 6, Height = 5, Knockback = 1.5, Stun = 0.32, Lunge = 2,
+		MoveMultiplier = 0.7, Cooldown = 0, Heavy = false, WallStun = false,
+	},
+	Punch4 = {
+		Damage = 12, GuardDamage = 22, Windup = 0.13, Active = 0.12, Recovery = 0.35,
+		Range = 6, Width = 5, Height = 6.5, Knockback = 5, Stun = 0.45, Lunge = 2.5,
+		MoveMultiplier = 0.5, Cooldown = 0, Heavy = true, WallStun = false,
+	},
+	ChargedPunch = {
+		Damage = 12, GuardDamage = 45, Windup = 0.08, Active = 0.14, Recovery = 0.4,
+		Range = 7, Width = 5, Height = 5.5, Knockback = 4, Stun = 0.5, Lunge = 5,
+		MoveMultiplier = 0.4, Cooldown = 0, Heavy = true, WallStun = false,
+	},
+	-- Kick classique : alterne gauche et droite
+	KickLeft = {
+		Damage = 10, GuardDamage = 18, Windup = 0.12, Active = 0.12, Recovery = 0.22,
+		Range = 7.5, Width = 6, Height = 5, Knockback = 2, Stun = 0.35, Lunge = 2,
+		MoveMultiplier = 0.6, Cooldown = 0.6, Heavy = false, WallStun = false,
+	},
+	KickRight = {
+		Damage = 10, GuardDamage = 18, Windup = 0.12, Active = 0.12, Recovery = 0.22,
+		Range = 7.5, Width = 6, Height = 5, Knockback = 2, Stun = 0.35, Lunge = 2,
+		MoveMultiplier = 0.6, Cooldown = 0.6, Heavy = false, WallStun = false,
+	},
+	-- Frontkick : repousse, et étourdit contre un mur
+	FrontKick = {
+		Damage = 8, GuardDamage = 35, Windup = 0.16, Active = 0.12, Recovery = 0.35,
+		Range = 8, Width = 4.5, Height = 5, Knockback = 9, Stun = 0.4, Lunge = 2,
+		MoveMultiplier = 0.35, Cooldown = 2.5, Heavy = true, WallStun = true,
+	},
+	AirKick = {
+		Damage = 12, GuardDamage = 22, Windup = 0.1, Active = 0.25, Recovery = 0.25,
+		Range = 7.5, Width = 5, Height = 6.5, Knockback = 4, Stun = 0.4, Lunge = 5,
+		MoveMultiplier = 1, Cooldown = 1, Heavy = true, WallStun = false,
+	},
+	SlideKick = {
+		Damage = 9, GuardDamage = 15, Windup = 0.06, Active = 0.3, Recovery = 0.25,
+		Range = 6.5, Width = 6, Height = 4.5, Knockback = 3, Stun = 0.45, Lunge = 0,
+		MoveMultiplier = 1, Cooldown = 1, Heavy = false, WallStun = false,
+	},
+} :: { [string]: Attack }
+
+Config.Debug = {
+	ShowHitboxes = true, -- montre la zone des coups, seulement dans Studio
+}
+
+return Config

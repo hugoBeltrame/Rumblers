@@ -1,0 +1,334 @@
+--!strict
+-- Le serveur décide de tout : qui a touché qui, les dégâts, le recul, les étourdissements et les K.O.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local AnimationPlayer = require(Shared.AnimationPlayer)
+local CombatRules = require(Shared.CombatRules)
+local Config = require(Shared.Config)
+local Fighter = require(Shared.Fighter)
+local Hitbox = require(Shared.Hitbox)
+local Mover = require(Shared.Mover)
+
+local CombatRequest = ReplicatedStorage.Remotes.CombatRequest
+local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
+
+type Entry = {
+	Model: Model,
+	Humanoid: Humanoid,
+	Root: BasePart,
+	Fighter: Fighter.Fighter,
+	Player: Player?,
+	-- Seulement pour les mannequins : le client d'un joueur joue ses propres animations.
+	Animations: AnimationPlayer.AnimationPlayer?,
+	OnKnockOut: () -> (),
+}
+
+local CombatService = {}
+local entries: { [Model]: Entry } = {}
+local npcSeq = 0
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+-- Les attributs sont visibles par tous les clients (interface, effets, animations).
+local function publish(entry: Entry)
+	local fighter = entry.Fighter
+	local model = entry.Model
+	model:SetAttribute("Blocking", fighter.blocking)
+	model:SetAttribute("Charging", fighter:isCharging())
+	model:SetAttribute("StunnedUntil", fighter.stunnedUntil)
+	model:SetAttribute("HeavyStun", fighter.heavyStun)
+	model:SetAttribute("Guard", math.round(fighter:guardAt(now())))
+	model:SetAttribute("KO", fighter.knockedOut)
+end
+
+function CombatService.register(model: Model, player: Player?, onKnockOut: () -> ())
+	local humanoid = model:WaitForChild("Humanoid", 10) :: Humanoid?
+	local root = model:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	if not humanoid or not root or not model:IsDescendantOf(Workspace) then
+		return
+	end
+
+	humanoid.BreakJointsOnDeath = false
+	humanoid.MaxHealth = Config.Combat.MaxHealth
+	humanoid.Health = Config.Combat.MaxHealth
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = Config.Movement.JumpPower
+
+	local entry: Entry = {
+		Model = model,
+		Humanoid = humanoid,
+		Root = root,
+		Fighter = Fighter.new(),
+		Player = player,
+		Animations = if player then nil else AnimationPlayer.new(humanoid),
+		OnKnockOut = onKnockOut,
+	}
+	entries[model] = entry
+	model:SetAttribute("Fighter", true)
+	publish(entry)
+
+	model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(Workspace) then
+			entries[model] = nil
+		end
+	end)
+end
+
+function CombatService.isReady(model: Model): boolean
+	local entry = entries[model]
+	return entry ~= nil and not entry.Fighter.knockedOut and not entry.Fighter:isStunned(now())
+end
+
+local function react(entry: Entry, animation: string)
+	if entry.Player then
+		CombatEvent:FireClient(entry.Player, "Reaction", animation)
+	elseif entry.Animations then
+		entry.Animations:play(animation)
+	end
+end
+
+local function impact(entry: Entry, kind: string, attacker: Entry?)
+	CombatEvent:FireAllClients("Impact", entry.Root.Position, kind, attacker and attacker.Model, entry.Model)
+end
+
+local function fighterModels(): { Instance }
+	local models: { Instance } = {}
+	for model in entries do
+		table.insert(models, model)
+	end
+	return models
+end
+
+local function wallsOnly(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = fighterModels()
+	params.RespectCanCollide = true
+	return params
+end
+
+-- Cherche un mur sur le trajet du recul et étourdit l'ennemi au moment où il arrive dessus.
+local function scheduleWallStun(target: Entry, direction: Vector3, distance: number)
+	local wall = Workspace:Spherecast(target.Root.Position, 0.5, direction * (distance + 0.5), wallsOnly())
+	if not wall or math.abs(wall.Normal.Y) > 0.4 or wall.Normal:Dot(direction) > -0.5 then
+		return
+	end
+	-- 0,5 stud : écart entre le rayon de la sphère et l'épaisseur du personnage.
+	local travel = math.clamp(wall.Distance - 0.5, 0, distance)
+	local delay = CombatRules.timeToReach(travel, distance, Config.Combat.KnockbackDuration)
+	task.delay(delay, function()
+		if entries[target.Model] == target and target.Fighter:applyWallStun(now()) then
+			react(target, "WallStun")
+			impact(target, "WallStun")
+			publish(target)
+		end
+	end)
+end
+
+local function knockOut(entry: Entry)
+	entry.Fighter:knockOut()
+	-- La vie reste à 1 pour que Roblox ne lance pas sa propre mort : le K.O. est une animation.
+	entry.Humanoid.Health = 1
+	entry.Humanoid.WalkSpeed = 0
+	if entry.Animations and not entry.Animations:has("KO") then
+		entry.Humanoid.PlatformStand = true
+	end
+	react(entry, "KO")
+	impact(entry, "KO")
+	publish(entry)
+	task.delay(Config.Combat.KnockoutDuration, entry.OnKnockOut)
+end
+
+local function horizontal(vector: Vector3): Vector3?
+	local flat = Vector3.new(vector.X, 0, vector.Z)
+	return if flat.Magnitude > 0.01 then flat.Unit else nil
+end
+
+local function resolveHit(attacker: Entry, target: Entry, attackId: string, chargeAlpha: number)
+	local toTarget = horizontal(target.Root.Position - attacker.Root.Position)
+		or horizontal(attacker.Root.CFrame.LookVector)
+		or Vector3.zAxis
+	local facing = horizontal(target.Root.CFrame.LookVector) or Vector3.zAxis
+	local inFront = CombatRules.isInFront(facing:Dot(-toTarget))
+
+	local result = target.Fighter:receiveHit(now(), attackId, chargeAlpha, inFront)
+	if result.Outcome == "Ignored" then
+		return
+	elseif result.Outcome == "Dodged" then
+		impact(target, "Dodged", attacker)
+		return
+	end
+
+	local attack = Config.Attacks[attackId]
+	local kind: string = result.Outcome
+	if result.Outcome == "Hit" then
+		kind = if attack.Heavy then "Heavy" else "Light"
+	end
+	impact(target, kind, attacker)
+
+	local health = target.Humanoid.Health - result.Damage
+	if health <= 0 then
+		knockOut(target)
+	else
+		target.Humanoid.Health = health
+		if result.Outcome == "Blocked" then
+			react(target, "BlockHit")
+		elseif result.Outcome == "GuardBreak" then
+			react(target, "GuardBreak")
+		elseif attack.WallStun then
+			react(target, "Knockback")
+		else
+			react(target, if attack.Heavy then "HitHeavy" else "HitLight")
+		end
+	end
+	publish(target)
+
+	if result.Knockback > 0 then
+		local duration = Config.Combat.KnockbackDuration
+		if target.Player then
+			CombatEvent:FireClient(target.Player, "Knockback", toTarget, result.Knockback, duration)
+		else
+			Mover.knockback(target.Root, toTarget, result.Knockback, duration)
+		end
+		if attack.WallStun and health > 0 and result.Outcome ~= "Blocked" then
+			scheduleWallStun(target, toTarget, result.Knockback)
+		end
+	end
+end
+
+-- Le client dit qui il a touché, le serveur vérifie que c'est possible.
+local function onHitClaim(attacker: Entry, seq: number, targetModel: Model)
+	local target = entries[targetModel]
+	if not target or target == attacker then
+		return
+	end
+	local offset = target.Root.Position - attacker.Root.Position
+	-- Vérifie d'abord la distance maximale de tous les coups, avant de consommer le coup.
+	if offset.Magnitude > 30 or Workspace:Raycast(attacker.Root.Position, offset, wallsOnly()) then
+		return
+	end
+	local attackId, chargeAlpha = attacker.Fighter:claimHit(now(), seq, targetModel)
+	if not attackId then
+		return
+	end
+	local attack = Config.Attacks[attackId]
+	if offset.Magnitude > attack.Range + Config.Combat.RangeTolerance then
+		return
+	end
+	resolveHit(attacker, target, attackId, chargeAlpha)
+end
+
+local function onRequest(player: Player, action: unknown, a: unknown, b: unknown)
+	local character = player.Character
+	local entry = character and entries[character]
+	if not entry then
+		return
+	end
+	local fighter = entry.Fighter
+
+	if action == "Attack" and typeof(a) == "string" and typeof(b) == "number" then
+		fighter:tryAttack(now(), a, b)
+	elseif action == "Hit" and typeof(a) == "number" and typeof(b) == "Instance" and b:IsA("Model") then
+		onHitClaim(entry, a, b)
+		return
+	elseif action == "ChargeStart" then
+		fighter:startCharge(now())
+	elseif action == "ChargeCancel" then
+		fighter:cancelCharge()
+	elseif action == "Block" and typeof(a) == "boolean" then
+		fighter:setBlocking(now(), a)
+	elseif action == "Dodge" then
+		fighter:tryDodge(now())
+	else
+		return
+	end
+	publish(entry)
+end
+
+-- Fait frapper un mannequin.
+function CombatService.npcAttack(model: Model, attackId: string)
+	local entry = entries[model]
+	if not entry then
+		return
+	end
+	npcSeq += 1
+	local seq = npcSeq
+	if not entry.Fighter:tryAttack(now(), attackId, seq) then
+		return
+	end
+	local attack = Config.Attacks[attackId]
+	if entry.Animations then
+		entry.Animations:play(attackId, CombatRules.duration(attack))
+	end
+	task.delay(attack.Windup, function()
+		local look = entry.Root.CFrame.LookVector
+		Hitbox.showDebug(entry.Root.Position, look, attack)
+		for _, targetModel in Hitbox.find(model, entry.Root.Position, look, attack) do
+			onHitClaim(entry, seq, targetModel)
+		end
+	end)
+end
+
+function CombatService.npcBlock(model: Model)
+	local entry = entries[model]
+	if entry and not entry.Fighter.blocking and entry.Fighter:setBlocking(now(), true) then
+		if entry.Animations then
+			entry.Animations:setHold("BlockHold", true)
+		end
+		publish(entry)
+	end
+end
+
+local function startRegeneration()
+	while true do
+		local dt = task.wait(0.2)
+		for _, entry in entries do
+			local fighter = entry.Fighter
+			if not fighter.knockedOut then
+				if now() - fighter.lastHurt > Config.Combat.RegenDelay then
+					entry.Humanoid.Health += Config.Combat.RegenPerSecond * dt
+				end
+				entry.Model:SetAttribute("Guard", math.round(fighter:guardAt(now())))
+			end
+		end
+	end
+end
+
+local function onCharacter(player: Player, character: Model)
+	CombatService.register(character, player, function()
+		if player.Parent and player.Character == character then
+			player:LoadCharacterAsync()
+		end
+	end)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		warn(
+			"Rumblers est fait pour des personnages R15 : change le type d'avatar dans les paramètres du jeu."
+		)
+	end
+end
+
+function CombatService.start()
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			onCharacter(player, character)
+		end)
+		if player.Character then
+			onCharacter(player, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayer, player)
+	end
+	CombatRequest.OnServerEvent:Connect(onRequest)
+	task.spawn(startRegeneration)
+end
+
+return CombatService

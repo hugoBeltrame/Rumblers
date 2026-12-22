@@ -1,0 +1,51 @@
+--!strict
+-- LE SEUL ENDROIT OÙ METTRE LES ANIMATIONS.
+-- Quand une animation Blender est publiée sur Roblox, colle son numéro ici à la place du 0.
+-- Tant que le numéro vaut 0, le jeu marche quand même, sans cette animation.
+-- La vitesse des coups s'adapte toute seule à la durée réglée dans Config.luau.
+
+local AnimationIds = {
+	-- Déplacements (animations en boucle)
+	Idle = 0, -- garde, à l'arrêt
+	Walk = 0,
+	Run = 0,
+	Fall = 0,
+	CrouchIdle = 0,
+	CrouchWalk = 0,
+	Slide = 0,
+	WallRunLeft = 0, -- mur à gauche
+	WallRunRight = 0, -- mur à droite
+
+	-- Déplacements (jouées une fois)
+	Jump = 0,
+	WallJump = 0,
+	DodgeForward = 0,
+	DodgeBack = 0,
+	DodgeLeft = 0,
+	DodgeRight = 0,
+
+	-- Attaques
+	Punch1 = 0,
+	Punch2 = 0,
+	Punch3 = 0,
+	Punch4 = 0,
+	ChargeHold = 0, -- en boucle pendant la charge
+	ChargedPunch = 0,
+	KickLeft = 0,
+	KickRight = 0,
+	FrontKick = 0,
+	AirKick = 0,
+	SlideKick = 0,
+
+	-- Défense et réactions
+	BlockHold = 0, -- en boucle
+	BlockHit = 0,
+	GuardBreak = 0,
+	HitLight = 0,
+	HitHeavy = 0,
+	Knockback = 0,
+	WallStun = 0,
+	KO = 0, -- sans cette animation, le personnage tombe simplement au sol
+}
+
+return AnimationIds :: { [string]: number }
