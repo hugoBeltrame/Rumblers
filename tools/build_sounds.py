@@ -218,7 +218,7 @@ SOUNDS = {
     "Heavy": (0.95, [heavy(1.0), heavy(0.9)]),
     "Slam": (1.0, [slam()]),
     "Blocked": (0.6, [blocked()]),
-    "GuardBreak": (0.85, [guard_break()]),
+    "Countered": (0.85, [guard_break()]),
     "Dodged": (0.45, [finish(whoosh(0.28, [900, 3200, 1500], width=0.4, peak=0.3))]),
     "WallStun": (0.95, [wall()]),
     "KO": (1.0, [knock_out()]),

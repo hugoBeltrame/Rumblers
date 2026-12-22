@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local ActionIcons = require(script.Parent.ActionIcons)
 local IconShapes = require(script.Parent.IconShapes)
 local NeonFx = require(script.Parent.NeonFx)
 
@@ -189,7 +190,8 @@ function Ui.icon(parent: Instance, name: string, position: UDim2, size: number, 
 	icon.Size = UDim2.fromOffset(size, size)
 	icon.BackgroundTransparency = 1
 	local grid = IconShapes.GRID
-	for x, y, width, height in string.gmatch((MORE_ICONS :: any)[name] or (IconShapes :: any)[name], "(%d+) (%d+) (%d+) (%d+)") do
+	local shape: string = (MORE_ICONS :: any)[name] or (ActionIcons :: any)[name] or (IconShapes :: any)[name]
+	for x, y, width, height in string.gmatch(shape, "(%d+) (%d+) (%d+) (%d+)") do
 		local part = Instance.new("Frame")
 		part.BorderSizePixel = 0
 		part.BackgroundColor3 = color

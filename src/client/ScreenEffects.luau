@@ -99,7 +99,7 @@ function ScreenEffects.hurt(attacker: Model?, impact: string)
 	if impact == "Dodged" then
 		return
 	end
-	local blocked = impact == "Blocked"
+	local blocked = impact == "Blocked" or impact == "Countered"
 	flashColor = if blocked then BLOCK_BLUE else RED
 	flash = if blocked or impact == "Light" then 0.35 else 0.6
 	if attacker and attacker ~= Players.LocalPlayer.Character then

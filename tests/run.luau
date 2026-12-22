@@ -155,7 +155,7 @@ end)
 test("le bot saute et plonge à moyenne distance", function()
 	local brain, slams = BotBrain.new(math.random), 0
 	for i = 1, 20 * 60 do
-		local decision = brain:decide(i * 0.05, { Distance = 10, TargetAttacking = false, Ready = true })
+		local decision = brain:decide(i * 0.05, { Distance = 10, TargetAttacking = false, Ready = true, CanBlock = true })
 		slams += if decision.Slam then 1 else 0
 	end
 	assert(slams >= 4 and slams <= 18, `{slams}`)
@@ -194,16 +194,31 @@ test("le blocage protège devant, pas derrière", function()
 	assert(CombatRules.isInFront(1) and not CombatRules.isInFront(0))
 end)
 
-test("la garde se brise puis revient", function()
+test("le blocage arrête tout, puis se recharge", function()
 	local f = Fighter.new()
+	local max, cooldown = Config.Combat.BlockMaxTime, Config.Combat.BlockCooldown
 	f:setBlocking(10, true)
-	assert(f:receiveHit(10, "ChargedPunch", 0, true).Outcome == "Blocked")
-	assert(f:receiveHit(10.1, "ChargedPunch", 0, true).Outcome == "Blocked")
-	assert(f:receiveHit(10.2, "ChargedPunch", 0, true).Outcome == "GuardBreak")
-	assert(f:isStunned(11) and f.heavyStun)
-	assert(not f:setBlocking(11, true))
-	near(f:guardAt(10.2 + Config.Combat.GuardRegenDelay), 0)
-	near(f:guardAt(10.2 + Config.Combat.GuardRegenDelay + 2), 50)
+	near(f:receiveHit(10.1, "Punch4", 0, true).Damage, 0)
+	f:setBlocking(10.5, true) -- redemander ne prolonge pas
+	assert(f:isBlocking(10 + max - 0.01) and not f:isBlocking(10 + max))
+	assert(f:receiveHit(10 + max, "Punch1", 0, true).Outcome == "Hit")
+	assert(not f:setBlocking(10 + max + cooldown - 0.5, true) and f:setBlocking(10 + max + cooldown, true))
+	-- Le relâcher plus tôt lance aussi la recharge
+	f:setBlocking(20, false)
+	f:setBlocking(30, true)
+	f:setBlocking(30.5, false)
+	assert(not f:setBlocking(32, true) and f:setBlocking(30.5 + cooldown, true))
+end)
+
+test("un gros coup sur un blocage étourdit celui qui le donne", function()
+	for _, id in { "ChargedPunch", "FrontKick", "GroundSlam" } do
+		local blocker, attacker = Fighter.new(), Fighter.new()
+		blocker:setBlocking(10, true)
+		local result = blocker:receiveHit(10.1, id, 1, true)
+		assert(result.Outcome == "Countered" and result.Damage == 0 and not blocker:isStunned(10.1), id)
+		attacker:applyCounter(10.1)
+		assert(attacker:isStunned(11) and attacker.heavyStun and not attacker:tryAttack(11, "Punch1", 1))
+	end
 end)
 
 test("l'esquive rend intouchable un court instant, avec recharge", function()
@@ -262,13 +277,13 @@ test("le bot approche, ses combos sont acceptés par les règles, et il se défe
 		return seed / 2147483647
 	end
 	local brain, fighter = BotBrain.new(random), Fighter.new()
-	local far = brain:decide(0, { Distance = 30, TargetAttacking = false, Ready = true })
+	local far = brain:decide(0, { Distance = 30, TargetAttacking = false, Ready = true, CanBlock = true })
 	assert(far.Move == "Approach" and not far.Attack)
 
 	local tried, accepted, blocks, dodges = 0, 0, 0, 0
 	for i = 1, 20 * 120 do
 		local now = 10 + i * 0.05
-		local decision = brain:decide(now, { Distance = 4, TargetAttacking = i % 40 < 5, Ready = true })
+		local decision = brain:decide(now, { Distance = 4, TargetAttacking = i % 40 < 5, Ready = true, CanBlock = true })
 		fighter:setBlocking(now, decision.Block)
 		if decision.Dodge then
 			dodges += 1
@@ -284,7 +299,7 @@ test("le bot approche, ses combos sont acceptés par les règles, et il se défe
 	assert(tried > 60 and blocks > 0 and dodges > 0, `{tried} {blocks} {dodges}`)
 	-- Seuls les kicks encore en recharge peuvent être refusés.
 	assert(accepted / tried > 0.8, `{accepted}/{tried}`)
-	assert(not brain:decide(500, { Distance = 4, TargetAttacking = false, Ready = false }).Attack)
+	assert(not brain:decide(500, { Distance = 4, TargetAttacking = false, Ready = false, CanBlock = true }).Attack)
 end)
 
 test("groupe : inviter, accepter, quitter, changer de chef", function()

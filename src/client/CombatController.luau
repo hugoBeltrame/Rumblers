@@ -56,6 +56,8 @@ local charging = false
 local blockHeld = false
 local blockSent = false
 local blockSentAt = 0
+local blockUntil = 0
+local blockReadyAt = 0
 local buffered: { Run: () -> (), Expires: number }? = nil
 
 local function canAct(): boolean
@@ -67,8 +69,20 @@ local function canAct(): boolean
 		and not LocalFighter.isFrozen()
 end
 
+local function stopBlock()
+	if blockSent then
+		blockSent = false
+		blockReadyAt = os.clock() + settings.BlockCooldown
+	end
+end
+
 local function sendBlock(blocking: boolean)
-	blockSent = blocking
+	if not blocking then
+		stopBlock()
+	elseif not blockSent then
+		blockSent = true
+		blockUntil = os.clock() + settings.BlockMaxTime
+	end
 	blockSentAt = os.clock()
 	CombatRequest:FireServer("Block", blocking)
 end
@@ -182,6 +196,7 @@ local function groundSlam()
 		local ground = GroundSlam.groundBelow(landedAt, 7, { current.Character })
 		if ground then
 			slamEffects(ground, current)
+			CameraController.tremble(4.5, 0.6)
 		end
 	end)
 end
@@ -235,7 +250,7 @@ function CombatController.dodge()
 		local animation = MovementController.dodge()
 		if current and animation then
 			dodgeReadyAt = os.clock() + settings.DodgeCooldown
-			blockSent = false -- le serveur baisse la garde pendant l'esquive
+			stopBlock() -- le serveur baisse la garde pendant l'esquive
 			CombatRequest:FireServer("Dodge")
 			current.Animations:play(animation, Config.Movement.DodgeDuration)
 		end
@@ -247,12 +262,22 @@ function CombatController.chargeAlpha(): number
 	return if charging and pressedAt then CombatRules.chargeAlpha(os.clock() - pressedAt) else 0
 end
 
--- Pour l'interface : secondes restantes avant de pouvoir refaire ce coup (ou l'esquive, « Dodge »)
+-- Pour l'interface : secondes restantes avant de pouvoir refaire ce coup (ou « Dodge » et « Block »)
 function CombatController.cooldown(id: string): number
 	if id == "Dodge" then
 		return math.max(0, dodgeReadyAt - os.clock())
+	elseif id == "Block" then
+		return math.max(0, blockReadyAt - os.clock())
 	end
 	return math.max(0, (cooldowns[id] or 0) - os.clock())
+end
+
+-- Pour l'interface : ce qu'il reste de blocage, ou où en est sa recharge (0 à 1)
+function CombatController.blockAlpha(): number
+	if blockSent then
+		return math.clamp((blockUntil - os.clock()) / settings.BlockMaxTime, 0, 1)
+	end
+	return 1 - CombatController.cooldown("Block") / settings.BlockCooldown
 end
 
 local function updateAttack(current: LocalFighter.Current, active: Attack, now: number)
@@ -299,7 +324,8 @@ local function updateCharge(now: number)
 end
 
 local function updateBlock(current: LocalFighter.Current, now: number)
-	local shouldBlock = blockHeld and not charging and canAct() and (LocalFighter.get("Guard") or 0) > 0
+	local ready = if blockSent then now < blockUntil else now >= blockReadyAt
+	local shouldBlock = blockHeld and ready and not charging and canAct()
 	if shouldBlock ~= blockSent then
 		sendBlock(shouldBlock)
 	elseif blockSent and now - blockSentAt > 0.5 and not LocalFighter.get("Blocking") then
@@ -349,8 +375,8 @@ end
 local function onEvent(kind: string, ...: any)
 	local current = LocalFighter.current
 	if kind == "Impact" then
-		local position: Vector3, impact: string, attacker: Model?, target: Model? = ...
-		Effects.impact(position, impact, target)
+		local position: Vector3, impact: string, attacker: Model?, target: Model?, attackId: string? = ...
+		Effects.impact(position, impact, if impact == "Countered" then attacker else target)
 		if target and (not current or target ~= current.Character) then
 			EnemyBars.hit(target, impact)
 		end
@@ -361,13 +387,25 @@ local function onEvent(kind: string, ...: any)
 				KnockOutEffects.play(position, target)
 				Announcer.knockOut(target, attacker)
 				Music.duck()
-			elseif impact == "WallStun" or impact == "GuardBreak" then
+			elseif impact == "WallStun" or impact == "Countered" then
 				SceneEffects.pulse()
 			end
 		end
 		if current and target == current.Character then
 			ScreenEffects.hurt(attacker, impact)
-			CameraController.shake(if impact == "Light" or impact == "Blocked" then 2 else 5)
+			local soft = impact == "Light" or impact == "Blocked" or impact == "Countered"
+			if impact == "Dodged" then
+				CameraController.shake(1)
+			elseif attackId == "GroundSlam" and not soft then
+				-- La secousse de l'impact au sol est déjà partie dans slamEffects.
+				CameraController.tremble(5.5, 0.7)
+			else
+				CameraController.shake(if soft then 2 else 5)
+				CameraController.tremble(if soft then 1.4 else 2.8, if soft then 0.25 else 0.4)
+			end
+		elseif current and attacker == current.Character and impact == "Countered" then
+			CameraController.shake(4)
+			CameraController.tremble(3, 0.5)
 		elseif current and attacker == current.Character and impact ~= "Dodged" then
 			Effects.hitMarker()
 		end
@@ -397,6 +435,7 @@ function CombatController.reset()
 	pressedAt = nil
 	charging = false
 	blockSent = false
+	blockReadyAt = 0
 	buffered = nil
 	cooldowns = {}
 	dodgeReadyAt = 0

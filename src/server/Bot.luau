@@ -212,6 +212,7 @@ function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isAct
 				Distance = offset.Magnitude,
 				TargetAttacking = now < attackUntil,
 				Ready = ready,
+				CanBlock = CombatService.canBlock(model),
 			})
 
 			CombatService.npcSetBlock(model, decision.Block)

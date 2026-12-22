@@ -41,6 +41,7 @@ local CameraController = {
 local tilt = 0
 local drop = 0
 local punch = Vector3.zero -- secousse en degrés (haut/bas, gauche/droite, inclinaison)
+local tremor = { Amount = 0, Duration = 1, StartedAt = 0 }
 local cleanCFrame: CFrame? = nil
 local armsDrop = 0
 
@@ -48,6 +49,20 @@ function CameraController.shake(amount: number)
 	local strength = amount * ClientSettings.values.Shake / 100
 	local side = if math.random() < 0.5 then -1 else 1
 	punch += Vector3.new(strength, side * strength * 0.4, side * strength * 0.6)
+end
+
+local function tremorStrength(): number
+	local left = 1 - (os.clock() - tremor.StartedAt) / tremor.Duration
+	return if left > 0 then tremor.Amount * left * left else 0
+end
+
+-- L'écran tremble pendant `duration` secondes, de moins en moins fort. `amount` : en degrés, au début.
+function CameraController.tremble(amount: number, duration: number)
+	local strength = amount * ClientSettings.values.Shake / 100
+	-- Un petit coup ne calme pas un gros tremblement déjà en cours.
+	if strength > tremorStrength() then
+		tremor = { Amount = strength, Duration = duration, StartedAt = os.clock() }
+	end
 end
 
 -- Direction visée. Ne tient pas compte des secousses.
@@ -76,8 +91,15 @@ local function afterCamera(dt: number)
 	punch *= math.exp(-12 * dt)
 	camera.FieldOfView += (CameraController.fieldOfView - camera.FieldOfView) * smooth
 
+	local strength = tremorStrength()
+	local time = os.clock() * 24
+	local wobble = Vector3.new(math.noise(time, 0.5), math.noise(time, 10.5), math.noise(time, 20.5)) * 2 * strength
+	local turn = punch + wobble
+
 	cleanCFrame = camera.CFrame
-	camera.CFrame *= EYE * CFrame.Angles(math.rad(punch.X), math.rad(punch.Y), math.rad(punch.Z + tilt))
+	camera.CFrame *= EYE
+		* CFrame.new(wobble.Y * 0.04, wobble.X * 0.04, 0)
+		* CFrame.Angles(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z + tilt))
 	if firstPerson then
 		-- Le moteur tourne le personnage d'après ces deux points : ils ne doivent jamais se toucher.
 		camera.Focus = cleanCFrame * EYE * EYE

@@ -12,6 +12,7 @@ export type View = {
 	Distance: number,
 	TargetAttacking: boolean,
 	Ready: boolean, -- le bot peut agir (pas étourdi)
+	CanBlock: boolean, -- son blocage est rechargé
 }
 
 export type Decision = {
@@ -92,7 +93,7 @@ function BotBrain.decide(self: BotBrain, now: number, view: View): Decision
 			decision.Dodge = true
 			self._combo = 0
 			return decision
-		elseif roll < settings.DodgeChance + settings.BlockChance then
+		elseif view.CanBlock and roll < settings.DodgeChance + settings.BlockChance then
 			self._blockUntil = now + settings.BlockTime
 			self._combo = 0
 		end

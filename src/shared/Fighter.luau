@@ -9,7 +9,7 @@ local Fighter = {}
 Fighter.__index = Fighter
 
 export type HitResult = {
-	Outcome: "Ignored" | "Dodged" | "Blocked" | "GuardBreak" | "Hit",
+	Outcome: "Ignored" | "Dodged" | "Blocked" | "Countered" | "Hit",
 	Damage: number,
 	Knockback: number,
 }
@@ -37,9 +37,8 @@ type Fields = {
 	_lastPunch: number,
 	_lastPunchEnd: number,
 	_dodgeUntil: number,
-	_guard: number,
-	_guardTime: number,
-	_guardRegenAt: number,
+	_blockUntil: number,
+	_blockReadyAt: number,
 	_wallStunImmuneUntil: number,
 }
 
@@ -60,9 +59,8 @@ function Fighter.new(): Fighter
 		_lastPunch = 0,
 		_lastPunchEnd = -math.huge,
 		_dodgeUntil = -math.huge,
-		_guard = Config.Combat.MaxGuard,
-		_guardTime = 0,
-		_guardRegenAt = 0,
+		_blockUntil = 0,
+		_blockReadyAt = 0,
 		_wallStunImmuneUntil = 0,
 	}
 	return setmetatable(fields, Fighter)
@@ -70,6 +68,21 @@ end
 
 function Fighter.isStunned(self: Fighter, now: number): boolean
 	return now < self.stunnedUntil
+end
+
+-- Toute fin de blocage lance la recharge, même si c'est un coup ou une esquive qui l'arrête.
+local function endBlock(self: Fighter, now: number)
+	if self.blocking then
+		self.blocking = false
+		self._blockReadyAt = now + Config.Combat.BlockCooldown
+	end
+end
+
+function Fighter.isBlocking(self: Fighter, now: number): boolean
+	if now >= self._blockUntil then
+		endBlock(self, self._blockUntil)
+	end
+	return self.blocking
 end
 
 local function canStart(self: Fighter, now: number): boolean
@@ -92,7 +105,7 @@ local function reserve(self: Fighter, now: number, key: string, cooldown: number
 end
 
 function Fighter.startCharge(self: Fighter, now: number)
-	if canStart(self, now) and not self.blocking then
+	if canStart(self, now) and not self:isBlocking(now) then
 		self._chargeStart = now
 	end
 end
@@ -107,7 +120,7 @@ end
 
 function Fighter.tryAttack(self: Fighter, now: number, attackId: string, seq: number): boolean
 	local attack = Config.Attacks[attackId]
-	if not attack or not canStart(self, now) or self.blocking then
+	if not attack or not canStart(self, now) or self:isBlocking(now) then
 		return false
 	end
 
@@ -204,14 +217,18 @@ function Fighter.landSlam(self: Fighter, now: number, seq: number): boolean
 end
 
 function Fighter.setBlocking(self: Fighter, now: number, blocking: boolean): boolean
-	if blocking and (not canStart(self, now) or self:guardAt(now) <= 0) then
+	if self:isBlocking(now) == blocking then
+		return true
+	elseif not blocking then
+		endBlock(self, now)
+		return true
+	elseif not canStart(self, now) or now + Config.Combat.LatencyTolerance < self._blockReadyAt then
 		return false
 	end
-	self.blocking = blocking
-	if blocking then
-		self._chargeStart = nil
-		self._attack = nil
-	end
+	self.blocking = true
+	self._blockUntil = now + Config.Combat.BlockMaxTime
+	self._chargeStart = nil
+	self._attack = nil
 	return true
 end
 
@@ -234,28 +251,23 @@ function Fighter.tryDodge(self: Fighter, now: number): boolean
 	if not reserve(self, now, "Dodge", Config.Combat.DodgeCooldown, Config.Movement.DodgeDuration) then
 		return false
 	end
-	self.blocking = false
+	endBlock(self, now)
 	self._chargeStart = nil
 	self._attack = nil
 	self._dodgeUntil = now + Config.Combat.DodgeInvulnerability
 	return true
 end
 
-function Fighter.guardAt(self: Fighter, now: number): number
-	local regenTime = now - math.max(self._guardTime, self._guardRegenAt)
-	if regenTime > 0 and not self.blocking then
-		self._guard =
-			math.min(Config.Combat.MaxGuard, self._guard + regenTime * Config.Combat.GuardRegenPerSecond)
-	end
-	self._guardTime = now
-	return self._guard
+-- Pour le bot : le blocage est-il rechargé ?
+function Fighter.canBlock(self: Fighter, now: number): boolean
+	return self:isBlocking(now) or now >= self._blockReadyAt
 end
 
 local function stun(self: Fighter, now: number, duration: number, heavy: boolean)
 	-- Un petit coup ne raccourcit et n'allège jamais un étourdissement déjà en cours.
 	self.heavyStun = heavy or (self.heavyStun and self:isStunned(now))
 	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
-	self.blocking = false
+	endBlock(self, now)
 	self._chargeStart = nil
 	if self._attack and self._attack.Id == "GroundSlam" then
 		self._busyUntil = now -- plongeon interrompu : le reste de la chute ne compte plus
@@ -287,25 +299,22 @@ function Fighter.receiveHit(
 		damage += Config.Combat.ChargeDamageBonus * chargeAlpha
 		knockback += Config.Combat.ChargeKnockbackBonus * chargeAlpha
 	end
-	self.lastHurt = now
-
-	if self.blocking and inFront then
-		self._guard = math.max(0, self:guardAt(now) - attack.GuardDamage * share)
-		self._guardRegenAt = now + Config.Combat.GuardRegenDelay
-		damage *= Config.Combat.BlockDamageMultiplier
-		if self._guard > 0 then
-			return {
-				Outcome = "Blocked",
-				Damage = damage,
-				Knockback = knockback * Config.Combat.BlockKnockbackMultiplier,
-			}
-		end
-		stun(self, now, Config.Combat.GuardBreakStun, true)
-		return { Outcome = "GuardBreak", Damage = damage, Knockback = knockback }
+	if self:isBlocking(now) and inFront then
+		return {
+			Outcome = if Config.Combat.CounteredAttacks[attackId] then "Countered" else "Blocked",
+			Damage = 0,
+			Knockback = knockback * Config.Combat.BlockKnockbackMultiplier,
+		}
 	end
 
+	self.lastHurt = now
 	stun(self, now, attack.Stun, false)
 	return { Outcome = "Hit", Damage = damage, Knockback = knockback }
+end
+
+-- Ce combattant a frappé un blocage avec un gros coup.
+function Fighter.applyCounter(self: Fighter, now: number)
+	stun(self, now, Config.Combat.CounterStun, true)
 end
 
 function Fighter.applyWallStun(self: Fighter, now: number): boolean

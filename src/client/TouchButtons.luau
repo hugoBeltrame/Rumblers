@@ -27,13 +27,14 @@ local LAYOUT: { Layout } = {
 	{ Name = "Esquive", Title = "DASH", X = 268, Y = 186, Size = 76, Combat = false },
 	{ Name = "Garde", Title = "GARDE", X = 164, Y = 230, Size = 76, Combat = true },
 }
-local ICONS = { Poing = "Poing", Kick = "Kick", Accroupi = "Glisse", Esquive = "Esquive", Garde = "Garde" }
+local ICONS = { Poing = "Poing", Kick = "PiedAvant", Accroupi = "Glisse", Esquive = "Dash", Garde = "Garde" }
 
 type Button = {
 	Layout: Layout,
 	Item: TextButton,
 	Stroke: UIStroke,
 	Icon: Frame,
+	AirIcon: Frame?, -- à la place de l'autre quand on est en l'air
 	Title: TextLabel,
 	Wait: TextLabel,
 }
@@ -81,6 +82,7 @@ local function createButton(parent: Instance, layout: Layout): Button
 	item.AutoButtonColor = false
 	local color = if layout.Name == "Poing" then Ui.PINK else Ui.BLUE
 	local stroke, icon, title = circle(item, color, ICONS[layout.Name], layout.Title, layout.Size)
+	local airIcon = if layout.Name == "Kick" then Ui.icon(item, "PiedSol", icon.Position, icon.Size.X.Offset, Ui.TEXT) else nil
 	local wait = Ui.title(item, "", UDim2.new(), UDim2.fromScale(1, 1), 24)
 	item.Parent = parent
 
@@ -105,7 +107,15 @@ local function createButton(parent: Instance, layout: Layout): Button
 			end
 		end)
 	end)
-	return { Layout = layout, Item = item, Stroke = stroke, Icon = icon, Title = title, Wait = wait }
+	return {
+		Layout = layout,
+		Item = item,
+		Stroke = stroke,
+		Icon = icon,
+		AirIcon = airIcon,
+		Title = title,
+		Wait = wait,
+	}
 end
 
 local function waitTime(name: string): number
@@ -113,6 +123,9 @@ local function waitTime(name: string): number
 		return CombatController.cooldown(
 			if MovementController.isAirborne() then "GroundSlam" else "FrontKick"
 		)
+	end
+	if name == "Garde" then
+		return CombatController.cooldown("Block")
 	end
 	return if name == "Esquive" then CombatController.cooldown("Dodge") else 0
 end
@@ -122,7 +135,11 @@ local function update(button: Button)
 	local ready = wait <= 0
 	local color = if not ready then Ui.GREY elseif button.Layout.Name == "Poing" then Ui.PINK else Ui.BLUE
 	button.Stroke.Color = color
-	button.Icon.Visible = ready
+	local air = button.AirIcon ~= nil and MovementController.isAirborne()
+	button.Icon.Visible = ready and not air
+	if button.AirIcon then
+		button.AirIcon.Visible = ready and air
+	end
 	button.Title.Visible = ready
 	button.Wait.Text = if ready then "" else string.format("%.1f", wait)
 	if button.Layout.Name == "Kick" then

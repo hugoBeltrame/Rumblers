@@ -5,7 +5,6 @@
 
 export type Attack = {
 	Damage: number, -- dégâts
-	GuardDamage: number, -- ce que le coup enlève à la barre de garde s'il est bloqué
 	Windup: number, -- temps avant que le coup puisse toucher
 	Active: number, -- temps pendant lequel le coup peut toucher
 	Recovery: number, -- temps après le coup avant de pouvoir refaire une action
@@ -109,14 +108,15 @@ Config.Combat = {
 	ComboWindow = 0.6, -- temps pour continuer le combo après un coup
 	InputBuffer = 0.25, -- un clic un peu trop tôt est gardé en mémoire
 
+	-- Le blocage arrête tous les dégâts, mais pas longtemps.
 	BlockAngle = 75, -- on bloque ce qui arrive à moins de 75° devant soi
-	BlockDamageMultiplier = 0.15,
+	BlockMaxTime = 2, -- secondes de blocage au maximum
+	BlockCooldown = 3, -- secondes à attendre avant de pouvoir rebloquer
 	BlockKnockbackMultiplier = 0.5,
 	BlockMoveMultiplier = 0.6,
-	MaxGuard = 100,
-	GuardRegenDelay = 1.5,
-	GuardRegenPerSecond = 25,
-	GuardBreakStun = 1.2,
+	-- Celui qui frappe un blocage avec un de ces coups est étourdi.
+	CounteredAttacks = { ChargedPunch = true, FrontKick = true, GroundSlam = true } :: { [string]: boolean },
+	CounterStun = 1.5,
 
 	DodgeInvulnerability = 0.3,
 	DodgeCooldown = 1.1,
@@ -137,41 +137,41 @@ Config.Combat = {
 Config.Attacks = {
 	-- Combo de 4 coups de poing : gauche, droite, crochet, uppercut. On frappe sans ralentir, même en sprintant.
 	Punch1 = {
-		Damage = 9, GuardDamage = 12, Windup = 0.06, Active = 0.1, Recovery = 0.11,
+		Damage = 9, Windup = 0.06, Active = 0.1, Recovery = 0.11,
 		Range = 6.5, Width = 5, Height = 5.5, Knockback = 0, Stun = 0.14, Lunge = 2,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch2 = {
-		Damage = 9, GuardDamage = 12, Windup = 0.06, Active = 0.1, Recovery = 0.11,
+		Damage = 9, Windup = 0.06, Active = 0.1, Recovery = 0.11,
 		Range = 6.5, Width = 5, Height = 5.5, Knockback = 0, Stun = 0.14, Lunge = 2,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch3 = {
-		Damage = 11, GuardDamage = 16, Windup = 0.08, Active = 0.1, Recovery = 0.13,
+		Damage = 11, Windup = 0.08, Active = 0.1, Recovery = 0.13,
 		Range = 6.5, Width = 6, Height = 5.5, Knockback = 0, Stun = 0.18, Lunge = 3,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch4 = {
-		Damage = 16, GuardDamage = 26, Windup = 0.1, Active = 0.12, Recovery = 0.24,
+		Damage = 16, Windup = 0.1, Active = 0.12, Recovery = 0.24,
 		Range = 6.5, Width = 5.5, Height = 6.5, Knockback = 6, Stun = 0.35, Lunge = 4,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = true, WallStun = false,
 	},
 	ChargedPunch = {
-		Damage = 14, GuardDamage = 45, Windup = 0.07, Active = 0.14, Recovery = 0.28,
+		Damage = 14, Windup = 0.07, Active = 0.14, Recovery = 0.28,
 		Range = 7.5, Width = 5.5, Height = 5.5, Knockback = 5, Stun = 0.4, Lunge = 8,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = true, WallStun = false,
 	},
 	-- Frontkick : repousse, et étourdit contre un mur
 	FrontKick = {
-		Damage = 12, GuardDamage = 35, Windup = 0.11, Active = 0.12, Recovery = 0.24,
+		Damage = 12, Windup = 0.11, Active = 0.12, Recovery = 0.24,
 		Range = 8, Width = 5, Height = 5.5, Knockback = 10, Stun = 0.4, Lunge = 4,
 		MoveMultiplier = 0.85, Cooldown = 2, Heavy = true, WallStun = true,
 	},
 	-- En l'air : plonge vers le sol et frappe tout autour de l'impact (voir Config.Slam)
-	-- Damage, GuardDamage et Knockback sont les valeurs au centre, Range est le rayon de l'impact.
+	-- Damage et Knockback sont les valeurs au centre, Range est le rayon de l'impact.
 	-- Active est la durée maximum du plongeon.
 	GroundSlam = {
-		Damage = 28, GuardDamage = 50, Windup = 0.1, Active = 1.5, Recovery = 0.2,
+		Damage = 28, Windup = 0.1, Active = 1.5, Recovery = 0.2,
 		Range = 12, Width = 0, Height = 0, Knockback = 9, Stun = 0.45, Lunge = 0,
 		MoveMultiplier = 1, Cooldown = 3, Heavy = true, WallStun = false,
 	},

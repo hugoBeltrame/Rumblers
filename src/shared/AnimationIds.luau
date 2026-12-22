@@ -41,7 +41,7 @@ local AnimationIds = {
 	-- Défense et réactions
 	BlockHold = 71972532465592, -- en boucle
 	BlockHit = 114121856487229,
-	GuardBreak = 0,
+	Countered = 0, -- étourdi parce que son gros coup a été bloqué
 	HitLight = 0,
 	HitHeavy = 0,
 	Knockback = 0,

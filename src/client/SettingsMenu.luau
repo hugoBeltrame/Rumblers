@@ -36,7 +36,7 @@ type KeyGroup = { Title: string, Lines: { KeyLine } }
 local KEY_GROUPS: { KeyGroup } = {
 	{ Title = "COMBAT", Lines = {
 		{ Title = "Coup de poing (maintenir : chargé)", Action = "Poing", Pad = "R2", Touch = "Poing" },
-		{ Title = "Garde (maintenir)", Action = "Garde", Pad = "L2", Touch = "Garde" },
+		{ Title = "Blocage (2 s maximum)", Action = "Garde", Pad = "L2", Touch = "Garde" },
 		{ Title = "Frontkick, impact au sol en l'air", Action = "Kick", Pad = "X", Touch = "Kick" },
 		{ Title = "Dash", Action = "Esquive", Pad = "R1", Touch = "Dash" },
 	} },

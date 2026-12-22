@@ -14,7 +14,7 @@ local MAX_DISTANCE = 90
 local WHITE = Color3.new(1, 1, 1)
 local FLASH_COLORS: { [string]: Color3 } = {
 	Blocked = Color3.fromRGB(90, 180, 255),
-	GuardBreak = Color3.fromRGB(190, 110, 255),
+	Countered = Color3.fromRGB(190, 110, 255),
 	Dodged = Color3.fromRGB(160, 160, 160),
 }
 

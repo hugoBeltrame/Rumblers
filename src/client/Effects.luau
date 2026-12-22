@@ -16,7 +16,7 @@ local STYLES: { [string]: Style } = {
 	Light = { Words = { "PAF!", "TAC!", "POW!" }, Color = Color3.fromRGB(255, 225, 70), Size = 3 },
 	Heavy = { Words = { "BAM!", "BOOM!", "KAPOW!" }, Color = Color3.fromRGB(255, 120, 40), Size = 5 },
 	Blocked = { Words = { "BLOC!" }, Color = Color3.fromRGB(110, 190, 255), Size = 2.5 },
-	GuardBreak = { Words = { "CRAC!" }, Color = Color3.fromRGB(190, 110, 255), Size = 5 },
+	Countered = { Words = { "CONTRÉ!" }, Color = Color3.fromRGB(190, 110, 255), Size = 5 },
 	Dodged = { Words = { "RATÉ!" }, Color = Color3.fromRGB(235, 235, 235), Size = 0 },
 	WallStun = { Words = { "SPLAT!" }, Color = Color3.fromRGB(255, 80, 80), Size = 6 },
 	Slam = { Words = { "BOUM!" }, Color = Color3.fromRGB(255, 140, 50), Size = 0 },
@@ -93,6 +93,7 @@ local function stunStars(target: Model, duration: number)
 	Debris:AddItem(gui, duration)
 end
 
+-- `target` : celui qui voit les étoiles, si ce coup étourdit.
 function Effects.impact(position: Vector3, kind: string, target: Model?)
 	local style = STYLES[kind]
 	if not style then
@@ -105,8 +106,8 @@ function Effects.impact(position: Vector3, kind: string, target: Model?)
 	Sounds.playAt(kind, position)
 	if target and kind == "WallStun" then
 		stunStars(target, Config.Combat.WallStunDuration)
-	elseif target and kind == "GuardBreak" then
-		stunStars(target, Config.Combat.GuardBreakStun)
+	elseif target and kind == "Countered" then
+		stunStars(target, Config.Combat.CounterStun)
 	end
 end
 

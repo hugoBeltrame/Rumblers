@@ -60,12 +60,11 @@ end
 local function publish(entry: Entry)
 	local fighter = entry.Fighter
 	local model = entry.Model
-	model:SetAttribute("Blocking", fighter.blocking)
+	model:SetAttribute("Blocking", fighter:isBlocking(now()))
 	model:SetAttribute("Charging", fighter:isCharging())
 	model:SetAttribute("AttackUntil", fighter:attackUntil())
 	model:SetAttribute("StunnedUntil", fighter.stunnedUntil)
 	model:SetAttribute("HeavyStun", fighter.heavyStun)
-	model:SetAttribute("Guard", math.round(fighter:guardAt(now())))
 	model:SetAttribute("KO", fighter.knockedOut)
 	local shield = model:FindFirstChildOfClass("ForceField")
 	if shield and now() >= fighter.protectedUntil then
@@ -162,6 +161,11 @@ function CombatService.isReady(model: Model): boolean
 	return entry ~= nil and not entry.Fighter.knockedOut and not entry.Fighter:isStunned(now())
 end
 
+function CombatService.canBlock(model: Model): boolean
+	local entry = entries[model]
+	return entry ~= nil and entry.Fighter:canBlock(now())
+end
+
 local function react(entry: Entry, animation: string)
 	if entry.Player then
 		CombatEvent:FireClient(entry.Player, "Reaction", animation)
@@ -170,8 +174,9 @@ local function react(entry: Entry, animation: string)
 	end
 end
 
-local function impact(entry: Entry, kind: string, attacker: Entry?)
-	CombatEvent:FireAllClients("Impact", entry.Root.Position, kind, attacker and attacker.Model, entry.Model)
+local function impact(entry: Entry, kind: string, attacker: Entry?, attackId: string?)
+	local from = attacker and attacker.Model
+	CombatEvent:FireAllClients("Impact", entry.Root.Position, kind, from, entry.Model, attackId)
 end
 
 local function fighterModels(): { Instance }
@@ -258,20 +263,25 @@ local function resolveHit(
 	if result.Outcome == "Hit" then
 		kind = if attack.Heavy then "Heavy" else "Light"
 	end
-	impact(target, kind, attacker)
+	impact(target, kind, attacker, attackId)
+	if result.Outcome == "Countered" then
+		attacker.Fighter:applyCounter(now())
+		react(attacker, "Countered")
+		publish(attacker)
+	end
 
-	for _, listener in damageListeners do
-		listener(attacker.Model, math.min(result.Damage, target.Humanoid.Health))
+	if result.Damage > 0 then
+		for _, listener in damageListeners do
+			listener(attacker.Model, math.min(result.Damage, target.Humanoid.Health))
+		end
 	end
 	local health = target.Humanoid.Health - result.Damage
 	if health <= 0 then
 		knockOut(target, attacker)
 	else
 		target.Humanoid.Health = health
-		if result.Outcome == "Blocked" then
+		if result.Outcome ~= "Hit" then
 			react(target, "BlockHit")
-		elseif result.Outcome == "GuardBreak" then
-			react(target, "GuardBreak")
 		elseif attack.WallStun then
 			react(target, "Knockback")
 		else
@@ -287,7 +297,7 @@ local function resolveHit(
 		else
 			Mover.knockback(target.Root, toTarget, result.Knockback, duration)
 		end
-		if attack.WallStun and health > 0 and result.Outcome ~= "Blocked" then
+		if attack.WallStun and health > 0 and result.Outcome == "Hit" then
 			scheduleWallStun(target, toTarget, result.Knockback)
 		end
 	end
@@ -446,7 +456,7 @@ function CombatService.npcSetBlock(model: Model, blocking: boolean)
 	if not entry then
 		return
 	end
-	if entry.Fighter.blocking == blocking or not entry.Fighter:setBlocking(now(), blocking) then
+	if entry.Fighter:isBlocking(now()) == blocking or not entry.Fighter:setBlocking(now(), blocking) then
 		return
 	end
 	if entry.Animations then
@@ -489,7 +499,12 @@ local function startRegeneration()
 				if now() - fighter.lastHurt > Config.Combat.RegenDelay then
 					entry.Humanoid.Health += Config.Combat.RegenPerSecond * dt
 				end
-				entry.Model:SetAttribute("Guard", math.round(fighter:guardAt(now())))
+				-- Un blocage tenu trop longtemps s'arrête tout seul.
+				local blocking = fighter:isBlocking(now())
+				entry.Model:SetAttribute("Blocking", blocking)
+				if entry.Animations then
+					entry.Animations:setHold("BlockHold", blocking)
+				end
 			end
 		end
 	end

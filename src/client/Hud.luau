@@ -1,11 +1,10 @@
 --!strict
--- Interface de combat : vie, garde, viseur, charge, coups à la suite et temps d'attente des coups spéciaux.
+-- Interface de combat : vie, blocage, viseur, charge, coups à la suite et temps d'attente des coups spéciaux.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
-local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Announcer = require(script.Parent.Announcer)
 local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
@@ -72,9 +71,9 @@ local function createAbility(
 	box.Size = UDim2.fromOffset(70, 70)
 	local stroke = Ui.neon(box, Ui.BLUE, 6)
 	box.Parent = parent
-	local picture = Ui.icon(box, icon, UDim2.new(0.5, -16, 0, 8), 32, Ui.SKY)
+	local picture = Ui.icon(box, icon, UDim2.new(0.5, -21, 0, 5), 42, Ui.SKY)
 	local wait = Ui.title(box, "", UDim2.fromOffset(0, 6), UDim2.new(1, 0, 0, 36), 22)
-	local key = Ui.title(box, "", UDim2.new(0, 0, 1, -25), UDim2.new(1, 0, 0, 20), 13)
+	local key = Ui.title(box, "", UDim2.new(0, 0, 1, -22), UDim2.new(1, 0, 0, 20), 13)
 	return { Id = id, Action = action, Box = box, Stroke = stroke, Icon = picture, Key = key, Wait = wait }
 end
 
@@ -110,14 +109,15 @@ function Hud.start()
 	local abilities = Instance.new("Frame")
 	abilities.AnchorPoint = Vector2.new(1, 1)
 	abilities.Position = UDim2.new(1, -24, 1, -22)
-	abilities.Size = UDim2.fromOffset(234, 70)
+	abilities.Size = UDim2.fromOffset(316, 70)
 	abilities.BackgroundTransparency = 1
 	abilities.Parent = gui
 	Ui.autoScale(abilities)
 	local boxes = {
-		createAbility(abilities, 1, "Kick", "FrontKick", "Kick"),
-		createAbility(abilities, 2, "Impact", "GroundSlam", "Kick"),
-		createAbility(abilities, 3, "Esquive", "Dodge", "Esquive"),
+		createAbility(abilities, 1, "Garde", "Block", "Garde"),
+		createAbility(abilities, 2, "PiedAvant", "FrontKick", "Kick"),
+		createAbility(abilities, 3, "PiedSol", "GroundSlam", "Kick"),
+		createAbility(abilities, 4, "Dash", "Dodge", "Esquive"),
 	}
 
 	-- Les coups réussis à la suite, à droite du viseur
@@ -165,7 +165,8 @@ function Hud.start()
 		health.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
 		health.BackgroundColor3 = if share < 0.3 then Ui.PINK else Ui.BLUE
 		healthText.Text = tostring(math.ceil(points))
-		guard.Size = UDim2.fromScale((LocalFighter.get("Guard") or 0) / Config.Combat.MaxGuard, 1)
+		guard.Size = UDim2.fromScale(CombatController.blockAlpha(), 1)
+		guard.BackgroundColor3 = if CombatController.cooldown("Block") > 0 then Ui.GREY else Ui.PINK
 
 		local alpha = CombatController.chargeAlpha()
 		chargeBack.Visible = alpha > 0

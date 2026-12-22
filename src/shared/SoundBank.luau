@@ -12,7 +12,7 @@ local SoundBank: { [string]: Entry } = {
 	Heavy = { Volume = 0.95, Regions = { NumberRange.new(4.700, 5.450), NumberRange.new(5.600, 6.350) } },
 	Slam = { Volume = 1.0, Regions = { NumberRange.new(6.500, 8.200) } },
 	Blocked = { Volume = 0.6, Regions = { NumberRange.new(8.350, 8.630) } },
-	GuardBreak = { Volume = 0.85, Regions = { NumberRange.new(8.780, 9.780) } },
+	Countered = { Volume = 0.85, Regions = { NumberRange.new(8.780, 9.780) } },
 	Dodged = { Volume = 0.45, Regions = { NumberRange.new(9.930, 10.210) } },
 	WallStun = { Volume = 0.95, Regions = { NumberRange.new(10.360, 11.460) } },
 	KO = { Volume = 1.0, Regions = { NumberRange.new(11.610, 13.210) } },
