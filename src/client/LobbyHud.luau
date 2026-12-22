@@ -16,15 +16,16 @@ local Ui = require(script.Parent.Ui)
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 
 local PAGES: { Ui.Page } = {
-	{ Id = "Duel", Title = "DUEL", Icon = "Poing" },
-	{ Id = "Solo", Title = "SOLO", Icon = "Training" },
+	{ Id = "Duel", Title = "MATCH", Icon = "Poing" },
+	{ Id = "Solo", Title = "TRAINING", Icon = "Training" },
 }
 
+-- Players : le nombre de bonshommes dessinés sur la carte, un par joueur de l'équipe
 local DUELS = {
-	{ Title = "1V1", Text = "Seul contre un joueur", Mode = "1V1", Icon = "Poing", Color = Ui.BLUE },
-	{ Title = "2V2", Text = "À deux contre deux", Mode = "2V2", Icon = "Kick", Color = Ui.PINK },
-	{ Title = "3V3", Text = "À trois contre trois", Mode = "3V3", Icon = "Groupe", Color = Ui.PINK },
-	{ Title = "4V4", Text = "La grosse bagarre", Mode = "4V4", Icon = "KO", Color = Ui.BLUE },
+	{ Title = "1V1", Text = "Seul contre un joueur", Mode = "1V1", Players = 1, Color = Ui.BLUE },
+	{ Title = "2V2", Text = "À deux contre deux", Mode = "2V2", Players = 2, Color = Ui.PINK },
+	{ Title = "3V3", Text = "À trois contre trois", Mode = "3V3", Players = 3, Color = Ui.PINK },
+	{ Title = "4V4", Text = "La grosse bagarre", Mode = "4V4", Players = 4, Color = Ui.BLUE },
 }
 
 local LobbyHud = {}
@@ -131,24 +132,24 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		LobbyRequest:FireServer(action, mode)
 	end
 	local function drawPlay()
-		play.title.Text = "JOUER  /  " .. (if play.page == "Duel" then "DUEL" else "SOLO")
+		play.title.Text = "JOUER  /  " .. (if play.page == "Duel" then "MATCH" else "TRAINING")
 		if PartyHud.size() > 1 then
 			local note = if PartyHud.isLeader()
 				then "Tout ton groupe part avec toi"
-				else "Le duel part quand le chef de ton groupe est là aussi"
+				else "Le match part quand le chef de ton groupe est là aussi"
 			play.row(0, note, true)
 		end
 		if play.page == "Duel" then
 			local cards = play.cards(1, 272)
 			for index, duel in DUELS do
-				Ui.card(cards, index, duel.Title, duel.Text, duel.Icon, duel.Color, function()
+				Ui.card(cards, index, duel.Title, duel.Text, "Joueur", duel.Color, function()
 					go("Duel", duel.Mode)
-				end)
+				end, duel.Players)
 			end
 			return
 		end
 		local cards = play.cards(1, 130)
-		Ui.card(cards, 1, "BOTS", "Un duel contre des bots", "Bot", Ui.PINK, function()
+		Ui.card(cards, 1, "BOTS", "Un match contre des bots", "Bot", Ui.PINK, function()
 			go("Duel", "BOTS")
 		end)
 		if Place.inZone() then

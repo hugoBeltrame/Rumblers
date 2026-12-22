@@ -29,6 +29,7 @@ local Ui = {
 
 -- Icônes dessinées à la main, en plus de celles de IconShapes
 local MORE_ICONS = {
+	Joueur = "15 4 10 17,13 5 14 15,12 7 16 11,13 23 14 13,10 24 20 12,7 26 26 10,5 29 30 7,4 32 32 4",
 	Volume = "4 14 7 12,11 12 3 16,14 9 3 22,17 6 3 28,24 15 2 10,28 11 2 18,32 7 2 26",
 }
 
@@ -387,7 +388,7 @@ function Ui.slider(
 	end
 end
 
--- Une grande carte à choisir : gros titre, petite phrase et icône.
+-- Une grande carte à choisir : gros titre, petite phrase et icône. `count` répète l'icône, en plus petit.
 function Ui.card(
 	parent: Instance,
 	order: number,
@@ -395,7 +396,8 @@ function Ui.card(
 	text: string,
 	icon: string,
 	color: Color3,
-	onClick: () -> ()
+	onClick: () -> (),
+	count: number?
 ): TextButton
 	local item = Ui.button(parent, "", UDim2.new(), UDim2.new(), color, onClick)
 	item.LayoutOrder = order
@@ -405,7 +407,13 @@ function Ui.card(
 	Ui.glowText(heading, color, 3)
 	local note = Ui.label(item, text, UDim2.new(0, 18, 1, -40), UDim2.new(1, -36, 0, 26), 17)
 	note.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.55)
-	Ui.icon(item, icon, UDim2.new(1, -66, 0, 14), 48, color)
+	if count then
+		for index = 1, count do
+			Ui.icon(item, icon, UDim2.new(1, -16 - index * 34, 0, 20), 34, color)
+		end
+	else
+		Ui.icon(item, icon, UDim2.new(1, -66, 0, 14), 48, color)
+	end
 	-- Deux coins épais, comme un viseur
 	for _, corner in { { 0, 0 }, { 1, 1 } } do
 		for _, size in { UDim2.fromOffset(26, 4), UDim2.fromOffset(4, 26) } do
