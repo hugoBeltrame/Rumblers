@@ -495,6 +495,20 @@ local function startRegeneration()
 	end
 end
 
+-- Le skin de base : tête et bras jaunes, torse bleu, jambes vertes.
+local function wearBasicSkin(humanoid: Humanoid)
+	local yellow, blue, green = Color3.fromRGB(245, 205, 48), Color3.fromRGB(13, 105, 172), Color3.fromRGB(75, 151, 75)
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = yellow
+	description.LeftArmColor, description.RightArmColor = yellow, yellow
+	description.LeftLegColor, description.RightLegColor = green, green
+	description.TorsoColor = blue
+	local ok, message = pcall(humanoid.ApplyDescriptionAsync, humanoid, description)
+	if not ok then
+		warn("Skin de base impossible : " .. tostring(message))
+	end
+end
+
 local function onCharacter(player: Player, character: Model)
 	CombatService.register(character, player, function()
 		if player.Parent and player.Character == character and CombatService.canRespawn(player) then
@@ -502,6 +516,9 @@ local function onCharacter(player: Player, character: Model)
 		end
 	end)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and not player.CanLoadCharacterAppearance then
+		task.spawn(wearBasicSkin, humanoid)
+	end
 	if humanoid and humanoid.RigType ~= Enum.HumanoidRigType.R15 then
 		warn(
 			"Rumblers est fait pour des personnages R15 : change le type d'avatar dans les paramètres du jeu."
@@ -512,6 +529,9 @@ end
 function CombatService.start()
 	Workspace.Gravity = Config.Movement.Gravity
 	local function onPlayer(player: Player)
+		if table.find(Config.BasicSkinPlayers, player.UserId) then
+			player.CanLoadCharacterAppearance = false -- voir wearBasicSkin
+		end
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(player, character)
 		end)

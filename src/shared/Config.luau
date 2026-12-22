@@ -23,6 +23,9 @@ export type Attack = {
 
 local Config = {}
 
+-- Les joueurs qui ont le skin de base de Roblox au lieu du leur (numéros de compte). Vide la liste pour revoir ton skin.
+Config.BasicSkinPlayers = { 5395754597 }
+
 Config.Camera = {
 	Mode = "FirstPerson", -- "FirstPerson" ou "ThirdPerson"
 	-- Ajoutés au champ de vision choisi par le joueur (src/shared/PlayerSettings.luau)
@@ -272,7 +275,7 @@ Config.Announcer = {
 }
 
 Config.Debug = {
-	ShowHitboxes = true, -- montre la zone des coups, seulement dans Studio
+	ShowHitboxes = false, -- montre la zone des coups, seulement dans Studio
 }
 
 return Config
