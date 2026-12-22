@@ -26,6 +26,11 @@ local SoundIds = {
 	CrowdOoh = 0, -- gros coup, mur, début de manche : sons/stade_ooh.ogg
 	CrowdRoar = 0, -- K.O. : sons/stade_cri_ko.ogg
 	CrowdCheer = 0, -- fin du duel : sons/stade_victoire.ogg
+
+	-- Les musiques de combat, une au hasard par duel (on peut en ajouter : Music4, Music5...)
+	Music1 = 0,
+	Music2 = 0,
+	Music3 = 0,
 }
 
 return SoundIds :: { [string]: number }

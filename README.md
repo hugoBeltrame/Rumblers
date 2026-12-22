@@ -48,9 +48,15 @@ compté. Les portails orange ramènent au lobby. Dans le lobby, les coups ne fon
 
 ## Les sons du public
 
-Les fichiers sont dans `sons/` (de vraies foules, libres de droits : voir `sons/CREDITS.md`). Pour les entendre dans le jeu : les importer
+Les fichiers sont dans `sons/` (fabriqués par `tools/build_sounds.py`). Pour les entendre dans le jeu : les importer
 dans Roblox avec le compte qui publie le jeu, puis coller leurs numéros dans `src/shared/SoundIds.luau` (`Crowd...`).
 L'annonceur n'a besoin d'aucun fichier : c'est la voix de synthèse de Roblox.
+
+## La musique de combat
+
+Un morceau est tiré au hasard à chaque duel, et il baisse quelques secondes après un K.O. pour laisser parler
+l'annonceur. Importer les morceaux dans Roblox, puis coller leurs numéros dans `SoundIds.luau` (`Music1`, `Music2`...).
+Chaque joueur règle son volume avec P, « Musique (%) ».
 
 ## Les groupes
 

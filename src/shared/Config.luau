@@ -229,6 +229,13 @@ Config.Crowd = {
 	ReactionPause = 2.5, -- temps minimum entre deux « ooh »
 }
 
+Config.Music = {
+	Volume = 0.35,
+	DuckTime = 4.5, -- secondes de musique plus basse après un K.O.
+	DuckedShare = 0.35, -- ce qu'il reste du volume pendant ce temps
+	FadeSpeed = 3, -- plus grand = le volume change plus vite
+}
+
 Config.Announcer = {
 	VoiceId = "11", -- voix Roblox « Narrator ». "3" et "5" : hommes américains
 	Pitch = -2,
