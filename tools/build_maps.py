@@ -90,6 +90,7 @@ class Map:
         self.name, self.attributes, self.origin, self.parts = name, attributes, origin, []
         self.turned = False
         self.first, self.second = NEONS[name]
+        self.wall_style, self.floor_style = dict(color=WHITE), dict(color=FLOOR)
 
     def pair(self, build):
         build()
@@ -334,11 +335,11 @@ class Map:
         door : (largeur, hauteur) d'une ouverture dans le mur du fond (-z).
         side_doors : pareil, au milieu des deux murs de côté.
         low : hauteur de la partie pleine ; au-dessus le mur est une vitre, aussi solide que lui."""
-        self.part("Sol", [w, 2, d], [0, -1, 0], color=FLOOR)
+        self.part("Sol", [w, 2, d], [0, -1, 0], **self.floor_style)
         solid = low or wall
 
         def wall_part(size_x, size_z, x, z):
-            self.part("Mur", [size_x, solid + 2, size_z], [x, solid / 2 - 1, z])
+            self.part("Mur", [size_x, solid + 2, size_z], [x, solid / 2 - 1, z], **self.wall_style)
             if low:
                 self.part(
                     "Vitre", [size_x, wall - low, size_z], [x, (wall + low) / 2, z], color=self.first, grid=False,
@@ -354,7 +355,7 @@ class Map:
                 width = (w + 2 * thick - door[0]) / 2
                 for left in (-1, 1):
                     wall_part(width, thick, left * (door[0] + width) / 2, z)
-                self.part("Mur", [door[0], wall - door[1], thick], [0, (wall + door[1]) / 2, z])
+                self.part("Mur", [door[0], wall - door[1], thick], [0, (wall + door[1]) / 2, z], **self.wall_style)
             else:
                 wall_part(w + 2 * thick, thick, 0, z)
             x = side * (w + thick) / 2
@@ -362,7 +363,7 @@ class Map:
                 length = (d - side_doors[0]) / 2
                 for end in (-1, 1):
                     wall_part(thick, length, x, end * (side_doors[0] + length) / 2)
-                self.part("Mur", [thick, wall - side_doors[1], side_doors[0]], [x, (wall + side_doors[1]) / 2, 0])
+                self.part("Mur", [thick, wall - side_doors[1], side_doors[0]], [x, (wall + side_doors[1]) / 2, 0], **self.wall_style)
             else:
                 wall_part(thick, d, x, 0)
             hidden = dict(grid=False, Transparency=1, CanQuery=False, CastShadow=False)
@@ -378,12 +379,12 @@ class Map:
 
     def room(self, x, z, w, d, h, side, thick=5):
         """Une salle avec un toit, collée au hall : `side` (-1 ou 1) dit de quel côté, ce mur-là reste ouvert."""
-        self.part("SolSalle", [w, 2, d], [x, -1, z], color=FLOOR)
-        self.part("Toit", [w + thick, 2, d + 2 * thick], [x + side * thick / 2, h + 1, z])
+        self.part("SolSalle", [w, 2, d], [x, -1, z], **self.floor_style)
+        self.part("Toit", [w + thick, 2, d + 2 * thick], [x + side * thick / 2, h + 1, z], **self.wall_style)
         walls = [([w, h + 2, thick], [x, h / 2 - 1, z + end * (d + thick) / 2]) for end in (-1, 1)]
         walls.append(([thick, h + 2, d + 2 * thick], [x + side * (w + thick) / 2, h / 2 - 1, z]))
         for size, position in walls:
-            self.part("Mur", size, position)
+            self.part("Mur", size, position, **self.wall_style)
         # Un filet de néon au pied et en haut des murs, à l'intérieur
         for y, color in ((0.3, self.first), (h - 0.4, self.second)):
             for end in (-1, 1):
@@ -510,6 +511,154 @@ def tours():
     return m
 
 
+INK = [0.05, 0.06, 0.13]
+WOOD = [0.52, 0.36, 0.2]
+RED = [1.0, 0.2, 0.28]
+
+
+def panel_edge(m, place, yaw, u, y, out, w, h, color, tube=0.35):
+    """Un cadre de néon autour d'un panneau."""
+    for side in (-1, 1):
+        m.neon([tube, h + tube, tube], place(u + side * w / 2, y, out), color, yaw, name="Cadre")
+        m.neon([w, tube, tube], place(u, y + side * h / 2, out), color, yaw, name="Cadre")
+
+
+def halo(m, x, z, y, width, color, steps=7, step=1.3):
+    """Un cône de lumière qui monte du sol, comme un hologramme."""
+    for i in range(steps):
+        size = width * (1 + i * 0.06)
+        m.neon(
+            [step, size, size], [x, y + (i + 0.5) * step, z], color, upright=True, name="Halo",
+            Transparency=min(0.9 + i * 0.013, 0.98),
+        )
+
+
+def chevrons(m, start, direction, count, spacing, color):
+    """Des flèches de lumière au sol, qui avancent dans le sens à suivre. direction : (x, z)."""
+    dx, dz = direction
+    for i in range(count):
+        x, z = start[0] + dx * i * spacing, start[1] + dz * i * spacing
+        for side in (-1, 1):
+            tail = [x - dx * 2.4 - dz * side * 2.6, 0.3, z - dz * 2.4 + dx * side * 2.6]
+            m.neon_line(tail, [x, 0.3, z], 0.5, color, phase=i / count, name="Fleche")
+
+
+def fist(m, x, z, yaw, color):
+    """Un poing géant en blocs blancs, sur son socle lumineux."""
+    place = frame(x, z, yaw)
+    thumb = 1 if yaw > 0 else -1  # une main gauche et une main droite
+    m.part("Socle", [2, 15, 15], [x, 1, z], color=INK, grid=False, upright=True)
+    m.neon([0.4, 15.6, 15.6], [x, 1.5, z], color, upright=True, name="AnneauSocle")
+    m.neon([0.4, 16.4, 16.4], [x, 0.3, z], color, upright=True, name="AnneauSocle")
+
+    def block(size, u, y, out, shade=WHITE, grid=False):
+        m.part("Poing", size, place(u, y, out), yaw, shade, grid)
+
+    soft, shadow = mix(WHITE, BLUE, 0.18), [0.42, 0.45, 0.6]
+    block([4.6, 6, 4.4], 0, 5, -1, grid=True)
+    m.neon([5.4, 1.2, 5.2], place(0, 7.9, -1), color, yaw, name="Bracelet")
+    block([8.4, 7.4, 4.6], 0, 12.2, -1.2, grid=True)
+    block([8, 6.6, 0.6], 0, 12.4, 1.3, shadow)  # l'ombre entre les doigts
+    for i, (top, low) in enumerate(((16.2, 11.2), (16.7, 10.9), (16.3, 11.1), (15.5, 11.5))):
+        u = (-3.2 + i * 2.14) * thumb
+        # Chaque doigt : la phalange du dessus, puis celle qui se replie
+        block([1.85, 2.2, 3.4], u, top - 1.1, 2)
+        block([1.85, top - low - 2.4, 2.8], u, (top - 2.4 + low) / 2, 2, soft)
+    block([5.4, 2.1, 2.2], -1.1 * thumb, 9.7, 3.4)
+    block([2.2, 3.6, 3], -4.1 * thumb, 10.4, 1.8, soft)
+
+
+def boxing_ring(m, x, z, size=20):
+    """Un petit ring : on peut monter dessus et se battre pour rire."""
+    m.block(x, z, size, 2.4, size, name="Ring")
+    m.part("Tapis", [size - 2.4, 0.2, size - 2.4], [x, 2.5, z], color=[0.3, 0.45, 0.95])
+    m.part("Rond", [0.2, 8, 8], [x, 2.55, z], color=WHITE, grid=False, upright=True)
+    half = size / 2 - 0.8
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            corner = RED if sx == sz else m.first
+            m.part("Poteau", [1.1, 6.5, 1.1], [x + sx * half, 5.6, z + sz * half], color=INK, grid=False)
+            m.neon([1.4, 4, 1.4], [x + sx * half, 6, z + sz * half], corner, name="Coin")
+    for y, color in ((4.4, RED), (5.8, WHITE), (7.2, m.first)):
+        for side in (-1, 1):
+            m.neon([2 * half, 0.25, 0.25], [x, y, z + side * half], color, name="Corde")
+            m.neon([0.25, 0.25, 2 * half], [x + side * half, y, z], color, name="Corde")
+
+
+def arcade(m, x, z, yaw, color, text):
+    """Une borne d'arcade."""
+    place = frame(x, z, yaw)
+    m.part("Borne", [4.4, 8.6, 3], place(0, 4.3, -0.6), yaw, INK, False)
+    m.part("Borne", [4.4, 3.4, 2], place(0, 1.7, 1.6), yaw, INK, False)
+    for side in (-1, 1):
+        m.neon([0.25, 8.6, 3.2], place(side * 2.3, 4.3, -0.6), color, yaw, name="Filet")
+    m.part("Ecran", [3.8, 3, 0.2], place(0, 5.6, 1), yaw, mix(INK, color, 0.35), False, Material="Neon", CanCollide=False)
+    m.write(text, WHITE)
+    m.neon([4.4, 1.3, 0.8], place(0, 8, 1.2), color, yaw, name="Fronton")
+    m.part("Pupitre", [4.2, 0.4, 1.8], place(0, 3.6, 1.7), yaw, DARK, False, CanCollide=False)
+    for u, tint in ((-1.2, RED), (0.3, YELLOW), (1.1, [0.3, 1, 0.5])):
+        m.neon([0.45, 0.5, 0.45], place(u, 3.95, 1.9), tint, yaw, name="Bouton")
+
+
+def crate(m, x, z, size, yaw=0, base=0):
+    m.part("Caisse", [size, size, size], [x, base + size / 2, z], yaw, WOOD, False)
+    for y in (0.35, size - 0.35):
+        m.part("Planche", [size + 0.3, 0.7, size + 0.3], [x, base + y, z], yaw, mix(WOOD, BLACK, 0.35), False, CanCollide=False)
+    place = frame(x, z, yaw)
+    for out in (-1, 1):
+        m.neon_line(
+            place(-size / 2 + 0.4, base + 0.8, out * (size / 2 + 0.05)), place(size / 2 - 0.4, base + size - 0.8, out * (size / 2 + 0.05)),
+            0.5, mix(WOOD, BLACK, 0.35), Material="SmoothPlastic", name="Planche",
+        )
+
+
+def punching_bags(m, x, z, count=3, spacing=7):
+    """Un portique avec des sacs de frappe."""
+    width = (count - 1) * spacing + 7
+    for side in (-1, 1):
+        m.part("Portique", [1, 13, 1], [x + side * width / 2, 6.5, z], color=INK, grid=False)
+    m.part("Portique", [width + 1, 1, 1], [x, 13, z], color=INK, grid=False)
+    for i in range(count):
+        bag = x + (i - (count - 1) / 2) * spacing
+        m.part("Chaine", [0.25, 3, 0.25], [bag, 11.4, z], color=DARK, **DECOR)
+        m.part("Sac", [6.5, 2.8, 2.8], [bag, 6.7, z], color=[0.75, 0.1, 0.16], grid=False, upright=True)
+        for y in (4.4, 9):
+            m.part("Bande", [0.6, 3, 3], [bag, y, z], color=WHITE, upright=True, **DECOR)
+
+
+def lounge(m, x, z):
+    """Un coin pour attendre ses amis : deux canapés autour d'une table lumineuse."""
+    m.part("TapisRond", [0.2, 24, 24], [x, 0.1, z], color=mix(INK, m.second, 0.25), grid=False, upright=True)
+    m.neon([0.15, 24.8, 24.8], [x, 0.09, z], m.second, upright=True, name="AnneauSalon")
+    for side in (-1, 1):
+        px = x + side * 7.5
+        m.part("Canape", [4, 1.8, 13], [px, 0.9, z], color=[0.22, 0.2, 0.42], grid=False)
+        m.part("Canape", [1.4, 4.4, 13], [px + side * 2, 2.2, z], color=[0.22, 0.2, 0.42], grid=False)
+        for end in (-1, 1):
+            m.part("Canape", [4, 2.8, 1.3], [px, 1.4, z + end * 6.2], color=[0.16, 0.14, 0.33], grid=False)
+        m.neon([4.2, 0.25, 13.2], [px, 0.2, z], m.second, name="Filet")
+    m.part("Table", [1.6, 6, 6], [x, 0.8, z], color=INK, grid=False, upright=True)
+    m.neon([0.25, 6.2, 6.2], [x, 1.6, z], m.first, upright=True, name="AnneauTable")
+    halo(m, x, z, 1.7, 3.6, m.first, steps=3, step=1.3)
+
+
+def truss(m, x, y, start, end, lamps, color):
+    """Une poutre de scène métallique le long de z, avec ses projecteurs éteints vers le bas."""
+    metal = dict(Material="SmoothPlastic", name="Poutre")
+    for dx, dy in ((-1, 0), (1, 0), (0, 1.8)):
+        m.neon_line([x + dx, y + dy, start], [x + dx, y + dy, end], 0.4, DARK, **metal)
+    count = 12
+    step = (end - start) / count
+    for i in range(count):
+        for side in (-1, 1):
+            low, high = start + (i + (i % 2)) * step, start + (i + 1 - (i % 2)) * step
+            m.neon_line([x + side, y, low], [x, y + 1.8, high], 0.25, DARK, **metal)
+    for i in range(lamps):
+        z = start + (i + 0.5) * (end - start) / lamps
+        m.part("Lampe", [2, 2.4, 2.4], [x, y - 1.6, z], color=BLACK, upright=True, **DECOR)
+        m.neon([0.3, 2, 2], [x, y - 2.8, z], color if i % 2 else WHITE, phase=i / lamps, upright=True, name="Lampe")
+
+
 def booth(m, x, z, yaw, title, key, size, bots=False):
     """Un stand de duel : une plateforme ronde et un compteur par équipe, sous un auvent.
     (x, z) : le milieu du stand, au pied du mur. yaw : vers où il regarde (0 = +z)."""
@@ -526,8 +675,9 @@ def booth(m, x, z, yaw, title, key, size, bots=False):
     m.block(*at(0, 9.5), 32, 1.5, 19, yaw, base=20, name="Auvent")
     for side in (-1, 1):
         m.block(*at(side * 14.7, 17.5), 2.6, 20, 2.6, yaw, name="Pilier")
-    m.part("Enseigne", [22, 5, 1.5], place(0, 17.5, 19.4), yaw, NAVY, False)
-    m.write(title)
+    m.part("Enseigne", [22, 5, 1.5], place(0, 17.5, 19.4), yaw, INK, False)
+    m.write(title, WHITE if bots else mix(WHITE, m.first, 0.35))
+    panel_edge(m, frame(*at(0, 0), yaw), yaw, 0, 17.5, 20.3, 22, 5, [0.35, 1, 0.55] if bots else m.first)
     m.part("Lampe", [0.4, 7, 7], place(0, 19.7, 9.5), color=[1, 0.95, 0.8], grid=False, upright=True, Material="Neon")
     m.parts[-1]["children"] = [{
         "name": "Lumiere", "className": "SpotLight",
@@ -540,8 +690,10 @@ def booth(m, x, z, yaw, title, key, size, bots=False):
             f"Plateforme_{key}_{team}", [0.6, 10, 10], place(along, 1.1, 9.5), color=color, grid=False, upright=True,
             tag="PlateformeDuel", attrs={"Stand": key, "Equipe": team, "Taille": size, "Bots": bots},
         )
-        m.part(f"Compteur_{key}_{team}", [9, 9, 0.4], place(along, 9, 0.4), yaw, WHITE, False)
-        m.write("SOLO" if bots else f"0/{size}", NAVY)
+        m.part(f"Compteur_{key}_{team}", [9, 7, 0.4], place(along, 9.5, 0.4), yaw, INK, False)
+        m.write("SOLO" if bots else f"0/{size}", mix(color, WHITE, 0.3))
+        panel_edge(m, frame(*at(0, 0), yaw), yaw, along, 9.5, 0.7, 9, 7, color)
+        halo(m, *at(along, 9.5), 1.5, 9.4, color)
 
 
 # Les lettres de néon : des traits entre des points d'une case de 1 x 1 (y vers le haut)
@@ -553,40 +705,61 @@ LETTERS = {
     "N": [((0, 0), (0, 1)), ((0.06, 0.95), (0.94, 0.05)), ((1, 0), (1, 1))],
     "G": [((1, 1), (0.1, 1)), ((0, 0.92), (0, 0.08)), ((0.1, 0), (0.92, 0)), ((1, 0.03), (1, 0.45)), ((1, 0.48), (0.5, 0.48))],
     "Z": [((0, 1), (1, 1)), ((0.97, 0.94), (0.03, 0.06)), ((0, 0), (1, 0))],
+    "D": [((0, 0), (0, 1)), ((0.06, 1), (0.7, 1)), ((0.7, 1), (1, 0.75)), ((1, 0.75), (1, 0.25)), ((1, 0.25), (0.7, 0)), ((0.7, 0), (0.06, 0))],
+    "U": [((0, 1), (0, 0.04)), ((0.06, 0), (0.94, 0)), ((1, 0.04), (1, 1))],
+    "L": [((0, 1), (0, 0.04)), ((0.06, 0), (1, 0))],
+    "S": [((1, 1), (0.06, 1)), ((0, 0.96), (0, 0.54)), ((0.06, 0.5), (0.94, 0.5)), ((1, 0.46), (1, 0.04)), ((0.94, 0), (0, 0))],
+    "B": [((0, 0), (0, 1)), ((0.06, 1), (0.85, 1)), ((0.9, 0.95), (0.9, 0.55)), ((0.06, 0.5), (0.95, 0.5)), ((1, 0.45), (1, 0.05)), ((0.95, 0), (0.06, 0))],
+    "O": [((0.06, 1), (0.94, 1)), ((0, 0.95), (0, 0.05)), ((0.06, 0), (0.94, 0)), ((1, 0.05), (1, 0.95))],
+    "X": [((0, 1), (1, 0)), ((1, 1), (0, 0))],
     "E": [((0, 0), (0, 1)), ((0.16, 1), (1, 1)), ((0.16, 0.5), (0.85, 0.5)), ((0.16, 0), (1, 0))],
 }
 
 
-def neon_text(m, text, y, z, width, height, gap, color):
-    """Un mot en tubes de néon, centré sur x = 0 et lisible depuis +z. Le « O » est une cible rouge."""
+def frame(x, z, yaw):
+    """Un repère posé dans la map : place(u, y, out) avec u vers la droite et out vers celui qui regarde."""
+    a = math.radians(yaw)
+
+    def place(u, y, out=0.0):
+        return [x + u * math.cos(a) + out * math.sin(a), y, z - u * math.sin(a) + out * math.cos(a)]
+
+    return place
+
+
+def neon_text(m, text, place, y, width, height, gap, color, tube=0.56, cible=False):
+    """Un mot en tubes de néon, centré sur le repère `place`. cible : le « O » devient une cible rouge."""
     widths = [0 if letter == "I" else width for letter in text]
     x = -(sum(widths) + gap * (len(text) - 1)) / 2
     for letter, letter_width in zip(text, widths):
-        if letter == "O":
-            target(m, x + width / 2, y + height / 2, z, height / 2 + 0.3)
-        for start, end in LETTERS.get(letter, []):
-            points = [[x + px * letter_width, y + py * height] for px, py in (start, end)]
-            m.neon_line([*points[0], z], [*points[1], z], 0.56, color, name="Lettre")
-            # Le cœur du tube, presque blanc
-            m.neon_line([*points[0], z + 0.3], [*points[1], z + 0.3], 0.22, mix(color, WHITE, 0.75), name="Lettre")
+        if letter == "O" and cible:
+            target(m, place, x + width / 2, y + height / 2, height / 2 + 0.3)
+        else:
+            for start, end in LETTERS[letter]:
+                points = [(x + px * letter_width, y + py * height) for px, py in (start, end)]
+                m.neon_line(place(*points[0]), place(*points[1]), tube, color, name="Lettre")
+                # Le cœur du tube, presque blanc
+                m.neon_line(
+                    place(*points[0], tube * 0.54), place(*points[1], tube * 0.54), tube * 0.4,
+                    mix(color, WHITE, 0.75), name="Lettre",
+                )
         x += letter_width + gap
 
 
-def target(m, x, y, z, radius):
+def target(m, place, x, y, radius):
     red = [1.0, 0.2, 0.3]
     for share, sides in ((1, 16), (0.52, 10)):
         ring = [
-            [x + math.cos(i / sides * 2 * math.pi) * radius * share, y + math.sin(i / sides * 2 * math.pi) * radius * share, z]
+            place(x + math.cos(i / sides * 2 * math.pi) * radius * share, y + math.sin(i / sides * 2 * math.pi) * radius * share)
             for i in range(sides + 1)
         ]
         for start, end in zip(ring, ring[1:]):
             m.neon_line(start, end, 0.5, red, name="Cible")
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         m.neon_line(
-            [x + dx * radius * 0.7, y + dy * radius * 0.7, z], [x + dx * radius * 1.2, y + dy * radius * 1.2, z],
+            place(x + dx * radius * 0.7, y + dy * radius * 0.7), place(x + dx * radius * 1.2, y + dy * radius * 1.2),
             0.4, red, name="Cible",
         )
-    m.neon([0.8, 0.8, 0.5], [x, y, z], red, name="Cible")
+    m.neon([0.8, 0.8, 0.5], place(x, y), red, name="Cible")
 
 
 def training_gate(m):
@@ -632,8 +805,9 @@ def training_gate(m):
     for x, z, w, h in ((-8, -121, 9, 7), (3, -124, 8, 12), (11, -118, 6, 5)):
         m.block(x, z, w, h, 6)
 
-    neon_text(m, "TRAINING", 18.6, -81, 3.5, 6, 2, CYAN)
-    neon_text(m, "ZONE", 10, -81, 4.4, 6, 2.4, CYAN)
+    place_text = frame(0, -81, 0)
+    neon_text(m, "TRAINING", place_text, 18.6, 3.5, 6, 2, CYAN)
+    neon_text(m, "ZONE", place_text, 10, 4.4, 6, 2.4, CYAN, cible=True)
     m.part("CompteurZone", [16, 2.4, 0.4], [0, 6.6, -81], **DECOR, Transparency=1)
     m.write("0 JOUEUR", WHITE)
 
@@ -679,27 +853,46 @@ def training_gate(m):
     )
 
 
+def ceiling_rings(m, x, z, y):
+    """Un lustre : trois anneaux de néon suspendus."""
+    for radius, dy, color in ((14, 0, m.first), (10, -1.5, mix(m.first, m.second, 0.5)), (6, -3, m.second)):
+        points = [
+            [x + math.cos(i / 20 * 2 * math.pi) * radius, y + dy, z + math.sin(i / 20 * 2 * math.pi) * radius] for i in range(21)
+        ]
+        for i, (start, end) in enumerate(zip(points, points[1:])):
+            m.neon_line(start, end, 0.5, color, phase=i / 20, name="Lustre")
+
+
 def lobby():
     """Trois espaces. Au milieu, le hall où on apparaît, avec la porte de l'entraînement sous la pyramide.
     À gauche la salle des duels, à droite la salle des box."""
     m = Map("Lobby")
+    # Une salle de nuit : le même quadrillage que nos blocs, mais en sombre, pour que les blocs blancs et les néons ressortent
+    m.wall_style = dict(color=[0.15, 0.16, 0.27], grid_color=[0.45, 0.6, 1.0], grid_transparency=0.84)
+    m.floor_style = dict(color=[0.13, 0.14, 0.22], grid_color=[0.4, 0.6, 1.0], grid_transparency=0.8, Reflectance=0.06)
     m.shell(120, 140, wall=44, ceiling=62, door=(44, 30), side_doors=(36, 24))
     m.part("Spawn", [16, 1, 16], [0, 0.1, 48], color=WHITE)
     m.parts[-1]["className"] = "SpawnLocation"
     m.parts[-1]["properties"].update({"Neutral": True, "Duration": 0})
 
     # Des tapis au sol montrent les trois chemins
-    m.part("Tapis", [18, 0.2, 110], [0, 0.1, -15], color=[0.72, 0.84, 0.98])
+    m.part("Tapis", [18, 0.2, 110], [0, 0.1, -15], color=[0.2, 0.3, 0.55], grid_color=CYAN, grid_transparency=0.6)
+    for side in (-1, 1):
+        m.neon([0.5, 0.3, 110], [side * 9, 0.15, -15], m.first, name="BordTapis")
+    chevrons(m, (0, 26), (0, -1), 9, 10, m.first)
     for side, title, color in ((-1, "DUELS", m.first), (1, "BOX", m.second)):
-        m.part("Tapis", [58, 0.2, 14], [side * 38, 0.1, 0], color=mix(WHITE, color, 0.35))
+        m.part("Tapis", [58, 0.2, 14], [side * 38, 0.1, 0], color=mix(INK, color, 0.3), grid_color=color, grid_transparency=0.6)
+        chevrons(m, (side * 16, 0), (side, 0), 6, 8, color)
         for z in (-7, 7):
             m.neon([58, 0.3, 0.5], [side * 38, 0.15, z], color, name="BordTapis")
         # Entrée de la salle : un cadre de néon et son nom au-dessus
         for z in (-18, 18):
             m.neon([5.6, 24, 0.6], [side * 62.5, 12, z], color, name="CadreSalle")
         m.neon([5.6, 0.6, 36], [side * 62.5, 24, 0], color, name="CadreSalle")
-        m.part("Enseigne", [30, 7, 1], [side * 45.4, 21.3, 0], -90 * side, NAVY, False)
-        m.write(title, color)
+        m.part("Enseigne", [32, 9, 1], [side * 45.4, 21.5, 0], -90 * side, INK, False)
+        sign_place = frame(side * 44.6, 0, -90 * side)
+        panel_edge(m, sign_place, -90 * side, 0, 21.5, 0, 32, 9, color)
+        neon_text(m, title, sign_place, 19, 3.4, 5, 2, color)
 
         # Galerie au-dessus des entrées : on y monte par la rampe, et deux tyroliennes la relient à l'autre
         m.block(side * 53, -8, 14, 2, 64, base=25, name="Galerie")
@@ -707,7 +900,6 @@ def lobby():
             m.block(side * 47.5, z, 3, 25, 3, name="Pilier")
         m.ramp(side * 53, 46, 12, 27, 44, 180)
         m.wallrun(side * 59.8, -8, 0.4, 12, 60, base=29)
-        m.wallrun(side * 33, -48, 3, 20, 30)
         for i in range(8):
             x, height = side * (14 + i * 5), 12 + 16 * abs(math.sin(i * 1.7 + 1))
             m.neon([1.4, height, 0.4], [x, 7 + height / 2, 69.7], mix(m.first, m.second, i / 7), phase=i / 8)
@@ -717,6 +909,35 @@ def lobby():
     m.zipline([-49, 36.5, 16], [49, 35, -10], (27, 27))
     m.zipline([49, 36.5, -18], [-49, 35, -34], (27, 27))
 
+    # Le chemin de la porte, gardé par deux poings géants
+    fist(m, -23, -30, 14, m.first)
+    fist(m, 23, -30, -14, m.second)
+    # Autour du départ : un salon et des bornes d'arcade d'un côté, un ring et des sacs de frappe de l'autre
+    lounge(m, -28, 38)
+    for i, (text, color) in enumerate((("K.O.", RED), ("PUNCH", m.first), ("COMBO", YELLOW), ("KICK", m.second))):
+        arcade(m, -39 + i * 6.5, 66.5, 180, color, text)
+    boxing_ring(m, 28, 37)
+    punching_bags(m, 28, 61)
+    for x, z, size, yaw, base in (
+        (-36, -63, 5, 8, 0), (-42, -64, 4, -12, 0), (-37, -63.5, 3.4, 25, 5), (36, -62, 5, -10, 0), (42, -63, 5, 6, 0), (39, -63, 4, 18, 5),
+    ):
+        crate(m, x, z, size, yaw, base)
+    for side in (-1, 1):
+        truss(m, side * 36, 41, -62, 62, 6, m.first if side < 0 else m.second)
+        # Montants lumineux sur les murs du hall
+        for z in (-66, 66):
+            m.part("Montant", [3, 44, 3], [side * 58.4, 22, z], color=INK, grid=False)
+            m.neon([0.5, 40, 0.5], [side * 56.8, 22, z - math.copysign(1.6, z)], m.first if z < 0 else m.second, name="Filet")
+        m.light([side * 28, 24, 38], m.second if side < 0 else m.first, 46, 0.9)
+        m.light([side * 14, 27, -8], WHITE, 40, 0.8)
+    m.light([0, 26, -52], [1, 0.95, 0.85], 44, 0.9)
+    # Deux panneaux d'avertissement à côté de la porte
+    gate_wall = frame(0, -69.4, 0)
+    m.part("Panneau", [6, 4.6, 0.3], gate_wall(30.4, 18), color=[0.8, 0.12, 0.15], grid=False)
+    m.write("ATTENTION ! ZONE DE COMBAT")
+    m.part("Panneau", [6, 3.6, 0.3], gate_wall(30.4, 13), color=YELLOW, grid=False)
+    m.write("NE PAS BLOQUER LA PORTE", BLACK)
+
     # Salle des duels : les stands en U, tous visibles depuis l'entrée
     m.room(-120, 0, 110, 120, 32, -1)
     booth(m, -92, -60, 0, "1V1", "1V1_A", 1)
@@ -725,17 +946,31 @@ def lobby():
     booth(m, -175, 18, 90, "3V3", "3V3", 3)
     booth(m, -132, 60, 180, "4V4", "4V4", 4)
     booth(m, -92, 60, 180, "BOTS", "BOTS", 4, bots=True)
-    m.part("RondCentral", [0.2, 30, 30], [-112, 0.1, 0], color=mix(WHITE, m.first, 0.35), grid=False, upright=True)
-    m.neon([0.15, 31, 31], [-112, 0.08, 0], m.first, phase=0, upright=True, name="AnneauSalle")
+    m.part("RondCentral", [0.2, 30, 30], [-112, 0.1, 0], color=mix(INK, m.first, 0.3), grid=False, upright=True)
+    m.neon([0.15, 31, 31], [-112, 0.08, 0], m.first, upright=True, name="AnneauSalle")
+    ceiling_rings(m, -112, 0, 27)
+    chevrons(m, (-74, 0), (-1, 0), 3, 8, m.first)
+    duel_wall = frame(-174.2, 0, 90)
+    neon_text(m, "DUELS", duel_wall, 23.8, 4, 6, 2.6, m.first)
+    for z in (-45, 45):
+        m.light([-112, 16, z], m.first if z < 0 else m.second, 44, 1.2)
 
     # Salle des box : six socles et une estrade, vides pour l'instant
     m.room(120, 0, 110, 120, 32, 1)
     for i in range(6):
         x, z = 86 + (i % 3) * 26, -34 if i < 3 else 34
         m.part(f"EmplacementBox_{i + 1}", [1.2, 14, 14], [x, 0.6, z], grid=False, upright=True, tag="Emplacement")
-        m.neon([0.5, 15, 15], [x, 0.3, z], m.second, phase=i / 6, upright=True, name="AnneauBox")
+        m.neon([0.5, 15, 15], [x, 0.3, z], m.second, upright=True, name="AnneauBox")
+        halo(m, x, z, 1.2, 12, m.second if i % 2 else m.first, steps=8, step=1.8)
+        # Une niche au mur derrière chaque socle
+        wall_z = math.copysign(59.4, z)
+        m.part("Niche", [18, 20, 0.6], [x, 11, wall_z], color=INK, grid=False)
+        panel_edge(m, frame(x, wall_z, 0 if z < 0 else 180), 0, 0, 11, 0.5, 18, 20, m.second if i % 2 else m.first)
     m.part("EspaceLibre_1", [20, 1, 60], [163, 0.5, 0], tag="Emplacement")
     m.neon([20.6, 0.5, 60.6], [163, 0.3, 0], m.second, name="AnneauEspace")
+    neon_text(m, "BOX", frame(174.2, 0, -90), 20, 6, 8, 3.4, m.second, tube=0.8)
+    ceiling_rings(m, 112, 0, 27)
+    chevrons(m, (74, 0), (1, 0), 3, 8, m.second)
 
     # La grande pyramide au-dessus de la porte
     m.part("SolStade", [480, 1, 420], [0, -3, -60], color=BLACK, **DECOR)
@@ -754,11 +989,15 @@ def lobby():
             )
 
     # Tableau des joueurs du serveur
-    m.part("Classement", [26, 19, 1], [-46.5, 33, -69.4], color=NAVY, grid=False)
-    m.write("EN LIGNE")
-    m.part("Conseils", [26, 19, 1], [46.5, 33, -69.4], color=NAVY, grid=False)
-    m.write("PASSE LA PORTE POUR T'ENTRAÎNER AVEC TOUT LE SERVEUR", CYAN)
-
+    for u, name, title, text, color in (
+        (-46.5, "Classement", "CLASSEMENT", "EN LIGNE", m.first),
+        (46.5, "Conseils", "ENTRAÎNEMENT", "PASSE LA PORTE POUR T'ENTRAÎNER AVEC TOUT LE SERVEUR", m.second),
+    ):
+        m.part(name, [20, 17, 1], gate_wall(u, 21), color=INK, grid=False)
+        m.write(text, WHITE)
+        panel_edge(m, gate_wall, 0, u, 21, 0.7, 20.8, 17.8, color, tube=0.6)
+        m.part("Titre", [15, 3.4, 1.2], gate_wall(u, 31.6, 0.3), color=RED if u < 0 else NAVY, grid=False)
+        m.write(title)
     training_gate(m)
     return m
 

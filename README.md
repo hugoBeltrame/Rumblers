@@ -36,6 +36,9 @@ de bots. Le premier à 5 manches gagne.
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
 
+Le décor du lobby (poings géants, ring, bornes d'arcade, salon, sacs de frappe...) est dans `tools/build_maps.py` : une fonction
+par objet, placés dans `lobby()`.
+
 Le lobby a trois espaces : le hall de départ avec la porte de l'entraînement, la salle des duels à gauche et la salle
 des box à droite. Dans celle-ci, les 6 socles (`EmplacementBox_1` à `6`) et l'estrade (`EspaceLibre_1`) sont vides
 exprès : ils attendent les box, la boutique, etc.
