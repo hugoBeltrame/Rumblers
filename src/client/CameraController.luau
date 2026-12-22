@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local ClientSettings = require(script.Parent.ClientSettings)
 local LocalFighter = require(script.Parent.LocalFighter)
 
 local settings = Config.Camera
@@ -32,7 +33,7 @@ local CameraController = {
 	-- Valeurs voulues, changées par MovementController
 	tilt = 0,
 	drop = 0,
-	fieldOfView = settings.FieldOfView,
+	fieldOfView = ClientSettings.values.FieldOfView,
 }
 
 local tilt = 0
@@ -40,7 +41,8 @@ local drop = 0
 local punch = Vector3.zero -- secousse en degrés (haut/bas, gauche/droite, inclinaison)
 local cleanCFrame: CFrame? = nil
 
-function CameraController.shake(strength: number)
+function CameraController.shake(amount: number)
+	local strength = amount * ClientSettings.values.Shake / 100
 	local side = if math.random() < 0.5 then -1 else 1
 	punch += Vector3.new(strength, side * strength * 0.4, side * strength * 0.6)
 end

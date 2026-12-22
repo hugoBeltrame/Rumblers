@@ -19,7 +19,8 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les sons | `src/shared/SoundIds.luau` |
 | les manches, le temps, la force du bot | `src/shared/Config.luau` (`Match` et `Bot`) |
 | les maps | `tools/build_maps.py`, puis `python3 tools/build_maps.py` |
-| les touches | `src/client/Controls.luau` |
+| les touches et réglages par défaut | `src/shared/PlayerSettings.luau` |
+| la manette et les boutons du téléphone | `src/client/Controls.luau` |
 | les mannequins | `src/server/TrainingDummies.luau` |
 
 ## Les duels
@@ -36,6 +37,8 @@ grande. Un duel entre membres d'un même groupe ne compte pas dans les statistiq
 
 ## Touches
 
+Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision avec P.
+
 | Action | Clavier (AZERTY) | Manette |
 | --- | --- | --- |
 | Poing / coup chargé | clic / clic maintenu | R2 |
@@ -45,6 +48,7 @@ grande. Un duel entre membres d'un même groupe ne compte pas dans les statistiq
 | Esquive | A | R1 |
 | Sprint | Maj | L3 |
 | Accroupi, ou glissade en sprintant | C ou Ctrl | B |
+| Réglages | P | flèche bas |
 | Menu de groupe | G | flèche haut |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |

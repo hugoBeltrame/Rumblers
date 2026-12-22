@@ -61,7 +61,7 @@ local function sendBlock(blocking: boolean)
 	CombatRequest:FireServer("Block", blocking)
 end
 
-local function stopCharge()
+function CombatController.cancelCharge()
 	if charging then
 		charging = false
 		CombatRequest:FireServer("ChargeCancel")
@@ -133,7 +133,7 @@ function CombatController.releasePunch()
 end
 
 function CombatController.kick()
-	stopCharge()
+	CombatController.cancelCharge()
 	local id: string, key: string
 	if MovementController.mode == "Slide" then
 		id, key = "SlideKick", "SlideKick"
@@ -152,7 +152,7 @@ function CombatController.kick()
 end
 
 function CombatController.frontKick()
-	stopCharge()
+	CombatController.cancelCharge()
 	runOrBuffer(cooldowns.FrontKick or 0, function()
 		cooldowns.FrontKick = os.clock() + Config.Attacks.FrontKick.Cooldown
 		startAttack("FrontKick")
@@ -162,12 +162,12 @@ end
 function CombatController.setBlock(held: boolean)
 	blockHeld = held
 	if held then
-		stopCharge()
+		CombatController.cancelCharge()
 	end
 end
 
 function CombatController.dodge()
-	stopCharge()
+	CombatController.cancelCharge()
 	runOrBuffer(dodgeReadyAt, function()
 		local current = LocalFighter.current
 		local animation = MovementController.dodge()
@@ -252,7 +252,7 @@ local function update()
 	if LocalFighter.isStunned() or LocalFighter.isKnockedOut() then
 		attack = nil
 		buffered = nil
-		stopCharge()
+		CombatController.cancelCharge()
 	end
 	if attack then
 		updateAttack(current, attack, now)

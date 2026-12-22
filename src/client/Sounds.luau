@@ -6,6 +6,7 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local SoundIds = require(game:GetService("ReplicatedStorage").Shared.SoundIds)
+local ClientSettings = require(script.Parent.ClientSettings)
 
 local MAX_DURATION = 6
 
@@ -18,6 +19,7 @@ local function create(name: string): Sound?
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = `rbxassetid://{id}`
+	sound.Volume = 0.5 * ClientSettings.values.Volume / 100
 	-- Petite variation pour que les coups ne sonnent pas tous pareil
 	sound.PlaybackSpeed = 0.93 + math.random() * 0.14
 	return sound

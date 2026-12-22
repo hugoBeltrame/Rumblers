@@ -6,6 +6,7 @@ local Config = require("../src/shared/Config")
 local Fighter = require("../src/shared/Fighter")
 local MatchRules = require("../src/shared/MatchRules")
 local Parties = require("../src/shared/Parties")
+local PlayerSettings = require("../src/shared/PlayerSettings")
 
 local passed, failed = 0, 0
 local function test(name: string, run: () -> ())
@@ -263,6 +264,33 @@ test("équipes : un groupe reste ensemble, sauf s'il est trop grand", function()
 	assert(show({ { "a", "b" }, { "c" } }, 2) == "non")
 	assert(show({ { "a", "b", "c" }, { "d", "e" }, { "f", "g" } }, 2) == "de/fg")
 	assert(select(2, MatchRules.makeTeams({ { "a", "b" } }, 1)) == 1)
+end)
+
+test("réglages : valeurs abîmées corrigées", function()
+	local ranges = PlayerSettings.Ranges
+	local clean = PlayerSettings.sanitize
+	assert(clean(nil).FieldOfView == 80 and clean("x").Sensitivity == 1)
+	assert(
+		clean({ FieldOfView = 9999 }).FieldOfView == 100 and clean({ FieldOfView = 0 / 0 }).FieldOfView == 80
+	)
+	assert(clean({ Sensitivity = -math.huge }).Sensitivity == 0.1 and clean({ Volume = "10" }).Volume == 100)
+	near(PlayerSettings.clamp(ranges[1], 1.1 + 0.1), 1.2)
+	assert(clean({ Keys = { Kick = "Escape" } }).Keys.Kick == "E")
+	local same = PlayerSettings.default()
+	same.Keys.Kick = "F" -- déjà prise par le frontkick
+	assert(clean(same).Keys.Kick == "E")
+	for _, action in PlayerSettings.Actions do
+		assert(PlayerSettings.isAllowed(action.Key), action.Name)
+	end
+end)
+
+test("réglages : changer une touche, échange si elle est prise", function()
+	local keys = PlayerSettings.default().Keys
+	assert(PlayerSettings.rebind(keys, "Kick", "R") and keys.Kick == "R")
+	assert(PlayerSettings.rebind(keys, "Kick", "F") and keys.Kick == "F" and keys.Frontkick == "R")
+	assert(PlayerSettings.rebind(keys, "Kick", "F") and keys.Kick == "F")
+	assert(not PlayerSettings.rebind(keys, "Kick", "W") and not PlayerSettings.rebind(keys, "Rien", "R"))
+	assert(PlayerSettings.sanitize({ Keys = keys }).Keys.Frontkick == "R")
 end)
 
 print(`{passed} tests réussis, {failed} ratés`)

@@ -13,6 +13,7 @@ local Hitbox = require(Shared.Hitbox)
 local Mover = require(Shared.Mover)
 
 local CameraController = require(script.Parent.CameraController)
+local ClientSettings = require(script.Parent.ClientSettings)
 local LocalFighter = require(script.Parent.LocalFighter)
 local Sounds = require(script.Parent.Sounds)
 
@@ -67,6 +68,7 @@ end
 local function isSprinting(current: LocalFighter.Current): boolean
 	local direction = current.Humanoid.MoveDirection
 	local wants = MovementController.sprintHeld
+		or ClientSettings.values.AutoSprint
 		or UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	return wants
 		and direction.Magnitude > 0.1
@@ -417,11 +419,13 @@ local function update()
 	CameraController.tilt = if MovementController.mode == "WallRun"
 		then (if wallOnLeft then -camera.WallRunTilt else camera.WallRunTilt)
 		else 0
-	CameraController.fieldOfView = if sliding
-		then camera.SlideFieldOfView
-		elseif MovementController.mode == "Zipline" then camera.SlideFieldOfView
-		elseif sprinting or MovementController.mode == "WallRun" then camera.SprintFieldOfView
-		else camera.FieldOfView
+	local bonus = 0
+	if sliding or MovementController.mode == "Zipline" then
+		bonus = camera.SlideFieldOfViewBonus
+	elseif sprinting or MovementController.mode == "WallRun" then
+		bonus = camera.SprintFieldOfViewBonus
+	end
+	CameraController.fieldOfView = ClientSettings.values.FieldOfView + bonus
 
 	current.Animations:setLoop(chooseLoop(current, sprinting and not crouched))
 end

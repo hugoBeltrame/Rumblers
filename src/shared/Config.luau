@@ -25,9 +25,9 @@ local Config = {}
 
 Config.Camera = {
 	Mode = "FirstPerson", -- "FirstPerson" ou "ThirdPerson"
-	FieldOfView = 80,
-	SprintFieldOfView = 88,
-	SlideFieldOfView = 94,
+	-- Ajoutés au champ de vision choisi par le joueur (src/shared/PlayerSettings.luau)
+	SprintFieldOfViewBonus = 8,
+	SlideFieldOfViewBonus = 14,
 	ThirdPersonDistance = 9,
 	ThirdPersonShoulder = 1.75,
 	CrouchDrop = 1.4, -- de combien la caméra descend accroupi ou en glissade

@@ -7,14 +7,19 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local Effects = require(script.Parent.Effects)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MatchHud = require(script.Parent.MatchHud)
 
-local KEYS_TEXT = "Clic : poing (maintenir = chargé)   Clic droit : garde   E : kick   F : frontkick\n"
-	.. "Q (A en AZERTY) : esquive   Maj : sprint   C : accroupi / glissade   Espace près d'un mur : wall run\n"
-	.. "Espace près d'une barre ou d'une tyrolienne : s'accrocher   G : groupe"
+local function keysText(): string
+	local key = ClientSettings.keyName
+	return `{key("Poing")} : poing (maintenir = chargé)   {key("Garde")} : garde   {key("Kick")} : kick   `
+		.. `{key("Frontkick")} : frontkick\n{key("Esquive")} : esquive   {key("Sprint")} : sprint   `
+		.. `{key("Accroupi")} : accroupi / glissade   Espace près d'un mur : wall run\n`
+		.. `Espace près d'une barre ou d'une tyrolienne : s'accrocher   {key("Groupe")} : groupe   P : réglages`
+end
 
 local Hud = {}
 
@@ -66,7 +71,11 @@ function Hud.start()
 	local cooldown = MatchHud.text(gui, UDim2.new(0.5, 0, 1, -76), UDim2.fromOffset(300, 22), 18)
 
 	local keys = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 110), UDim2.fromOffset(900, 64), 16)
-	keys.Text = KEYS_TEXT
+	local function showKeys()
+		keys.Text = keysText()
+	end
+	ClientSettings.onChanged(showKeys)
+	showKeys()
 	MatchHud.start(gui)
 
 	local crosshair = Instance.new("Frame")

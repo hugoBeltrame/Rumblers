@@ -2,12 +2,15 @@
 local Players = game:GetService("Players")
 
 local CameraController = require(script.Parent.CameraController)
+local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local Controls = require(script.Parent.Controls)
 local Hud = require(script.Parent.Hud)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
 local PartyHud = require(script.Parent.PartyHud)
+
+local SettingsMenu = require(script.Parent.SettingsMenu)
 
 local player = Players.LocalPlayer
 
@@ -28,3 +31,5 @@ CombatController.start()
 Controls.start()
 Hud.start()
 PartyHud.start()
+SettingsMenu.start()
+ClientSettings.start() -- en dernier : applique les réglages à tout le reste
