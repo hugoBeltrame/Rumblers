@@ -26,6 +26,7 @@ local LOOPS = {
 	Slide = true,
 	WallRunLeft = true,
 	WallRunRight = true,
+	Zipline = true,
 }
 
 function AnimationPlayer.new(humanoid: Humanoid): AnimationPlayer

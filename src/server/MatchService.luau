@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -27,7 +28,7 @@ type Participant = {
 }
 
 type Match = {
-	Arena: Instance,
+	Arena: Model,
 	Participants: { Participant },
 	Scores: { number },
 	Fighting: boolean,
@@ -39,7 +40,13 @@ type Queue = { Pad: BasePart, Title: string, TeamSize: number, Bot: boolean, Rea
 local MatchService = {}
 local matchOf: { [Player]: Match } = {}
 local fighterOf: { [Model]: { Match: Match, Participant: Participant } } = {}
-local freeArenas: { Instance } = {}
+
+-- Chaque duel joue sur sa propre copie de map, loin du lobby et des autres duels.
+local MAX_MATCHES = 8
+local POSITION_SPACING = 600
+local usedPositions: { [number]: boolean } = {}
+local lastMap: string? = nil
+local random = Random.new()
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -66,8 +73,7 @@ end
 local function spawnPoint(match: Match, participant: Participant): CFrame
 	local mine = match.Arena:FindFirstChild(`Depart{participant.Team}`) :: BasePart
 	local other = match.Arena:FindFirstChild(`Depart{3 - participant.Team}`) :: BasePart
-	local offset = Vector3.new(0, 0, (participant.Slot - 1) * 6)
-	return CFrame.lookAt(mine.Position + offset, other.Position + offset)
+	return CFrame.lookAt(mine.Position, other.Position) * CFrame.new((participant.Slot - 1) * 6, 0, 0)
 end
 
 local function setFrozen(match: Match, frozen: boolean)
@@ -261,8 +267,46 @@ local function runMatch(match: Match)
 	finish(match, winner :: number)
 end
 
+local function freePosition(): number?
+	for position = 1, MAX_MATCHES do
+		if not usedPositions[position] then
+			return position
+		end
+	end
+	return nil
+end
+
+-- Une map au hasard, à la bonne taille, et si possible pas deux fois la même de suite.
+local function createArena(playerCount: number, position: number): Model
+	local choices: { Model } = {}
+	local lastChoice: Model? = nil
+	for _, map in ServerStorage:WaitForChild("Arenes"):GetChildren() do
+		local min: number = map:GetAttribute("JoueursMin") :: any or 0
+		local max: number = map:GetAttribute("JoueursMax") :: any or math.huge
+		if map:IsA("Model") and playerCount >= min and playerCount <= max then
+			if map.Name == lastMap then
+				lastChoice = map
+			else
+				table.insert(choices, map)
+			end
+		end
+	end
+	local chosen = if #choices > 0 then choices[random:NextInteger(1, #choices)] else lastChoice
+	assert(chosen, `aucune map pour {playerCount} joueurs`)
+	lastMap = chosen.Name
+	local arena = chosen:Clone()
+	arena:TranslateBy(Vector3.new(position * POSITION_SPACING, 0, 0))
+	arena.Parent = Workspace
+	return arena
+end
+
 local function startMatch(players: { Player }, teamSize: number, withBot: boolean)
-	local arena = table.remove(freeArenas) :: Instance
+	local position = freePosition()
+	if not position then
+		return
+	end
+	local arena = createArena(teamSize * 2, position)
+	usedPositions[position] = true
 	local match: Match = {
 		Arena = arena,
 		Participants = {},
@@ -327,7 +371,10 @@ local function startMatch(players: { Player }, teamSize: number, withBot: boolea
 				end
 			end
 		end
-		table.insert(freeArenas, arena)
+		-- Laisse aux joueurs le temps de revenir au lobby avant d'enlever le sol.
+		task.wait(2)
+		arena:Destroy()
+		usedPositions[position] = nil
 	end)
 end
 
@@ -377,7 +424,7 @@ local function runQueue(queue: Queue)
 		local status = `{math.min(#waiting, needed)}/{needed}`
 		if #waiting < needed then
 			queue.ReadySince = nil
-		elseif #freeArenas == 0 then
+		elseif not freePosition() then
 			queue.ReadySince = nil
 			status = "Arènes occupées"
 		else
@@ -451,12 +498,10 @@ function MatchService.start()
 	end)
 
 	local map = Workspace:WaitForChild("Map")
-	freeArenas = map:WaitForChild("Arenes"):GetChildren()
-	local pads = map:WaitForChild("Files")
 	local queues: { Queue } = {
-		{ Pad = pads:WaitForChild("Bot") :: BasePart, Title = "CONTRE UN BOT", TeamSize = 1, Bot = true },
-		{ Pad = pads:WaitForChild("Duel1v1") :: BasePart, Title = "DUEL 1V1", TeamSize = 1, Bot = false },
-		{ Pad = pads:WaitForChild("Duel2v2") :: BasePart, Title = "DUEL 2V2", TeamSize = 2, Bot = false },
+		{ Pad = map:WaitForChild("Bot") :: BasePart, Title = "CONTRE UN BOT", TeamSize = 1, Bot = true },
+		{ Pad = map:WaitForChild("Duel1v1") :: BasePart, Title = "DUEL 1V1", TeamSize = 1, Bot = false },
+		{ Pad = map:WaitForChild("Duel2v2") :: BasePart, Title = "DUEL 2V2", TeamSize = 2, Bot = false },
 	}
 	for _, queue in queues do
 		task.spawn(runQueue, queue)

@@ -18,6 +18,7 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les animations | `src/shared/AnimationIds.luau` |
 | les sons | `src/shared/SoundIds.luau` |
 | les manches, le temps, la force du bot | `src/shared/Config.luau` (`Match` et `Bot`) |
+| les maps | `tools/build_maps.py`, puis `python3 tools/build_maps.py` |
 | les touches | `src/client/Controls.luau` |
 | les mannequins | `src/server/TrainingDummies.luau` |
 
@@ -39,6 +40,8 @@ Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu 
 | Sprint | Maj | L3 |
 | Accroupi, ou glissade en sprintant | C ou Ctrl | B |
 | Wall run | sauter le long d'un mur en avançant | |
+| Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
+| Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |
 
 ## Tests
 

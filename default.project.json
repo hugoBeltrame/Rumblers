@@ -14,6 +14,15 @@
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },
+    "ServerStorage": {
+      "Arenes": {
+        "$className": "Folder",
+        "Cube": { "$path": "maps/Cube.model.json" },
+        "Diagonale": { "$path": "maps/Diagonale.model.json" },
+        "Canyon": { "$path": "maps/Canyon.model.json" },
+        "Tours": { "$path": "maps/Tours.model.json" }
+      }
+    },
     "StarterPlayer": {
       "$properties": {
         "EnableMouseLockOption": false
@@ -26,7 +35,7 @@
       }
     },
     "Workspace": {
-      "Map": { "$path": "map.model.json" },
+      "Map": { "$path": "maps/Lobby.model.json" },
       "$properties": {
         "StreamingEnabled": false
       }

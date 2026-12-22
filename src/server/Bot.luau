@@ -1,23 +1,112 @@
 --!strict
 -- Le corps du bot : il marche, se tourne vers sa cible et exécute les décisions de BotBrain.
 
+local PathfindingService = game:GetService("PathfindingService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BotBrain = require(Shared.BotBrain)
 local Config = require(Shared.Config)
+local Grips = require(Shared.Grips)
+local Mover = require(Shared.Mover)
 
 local CombatService = require(script.Parent.CombatService)
 local NpcFactory = require(script.Parent.NpcFactory)
 
 local STEP = 0.05
 local STUCK_TIME = 0.5
+local PATH_TIME = 0.5 -- temps entre deux calculs de chemin
+local BAR_SEARCH_DISTANCE = 60
+local BAR_FLIGHT_TIME = 0.55
+local BAR_MAX_SPEED = 58
 
 local Bot = {}
 
 local function flatDirection(vector: Vector3): Vector3?
 	local flat = Vector3.new(vector.X, 0, vector.Z)
 	return if flat.Magnitude > 0.05 then flat.Unit else nil
+end
+
+local function isClear(from: Vector3, to: Vector3, ignore: { Instance }): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return Workspace:Raycast(from, to - from, params) == nil
+end
+
+-- Renvoie une fonction qui donne la direction à suivre pour rejoindre la cible :
+-- tout droit si c'est dégagé, sinon par le chemin calculé, sinon en montant par une barre.
+local function createNavigator(model: Model, humanoid: Humanoid, root: BasePart)
+	local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
+	local waypoints: { PathWaypoint } = {}
+	local index = 1
+	local nextPathAt = 0
+	local bar: Grips.Grip? = nil
+	local dropDirection: Vector3? = nil
+
+	local function computePath(goal: Vector3): boolean
+		local ok = pcall(function()
+			path:ComputeAsync(root.Position, goal)
+		end)
+		local found = ok and path.Status == Enum.PathStatus.Success
+		waypoints = if found then path:GetWaypoints() else {}
+		index = 2 -- le premier point est la position actuelle
+		return found
+	end
+
+	return function(target: Model, targetRoot: BasePart, now: number): Vector3?
+		local offset = targetRoot.Position - root.Position
+		if humanoid.FloorMaterial == Enum.Material.Air then
+			return dropDirection or flatDirection(offset)
+		end
+		if offset.Y < -5 and Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
+			-- Cible juste en dessous : on garde la même direction pour tomber du bord.
+			dropDirection = dropDirection or flatDirection(root.CFrame.LookVector)
+			return dropDirection
+		end
+		dropDirection = nil
+		if math.abs(offset.Y) < 3 and isClear(root.Position, targetRoot.Position, { model, target }) then
+			nextPathAt = 0
+			return flatDirection(offset)
+		end
+
+		if now >= nextPathAt then
+			nextPathAt = now + PATH_TIME
+			bar = nil
+			-- Cible perchée et aucun chemin : le bot va se propulser avec une barre, comme un joueur.
+			if not computePath(targetRoot.Position) and offset.Y > 5 then
+				bar = Grips.nearest("Barre", targetRoot.Position, BAR_SEARCH_DISTANCE)
+				if bar then
+					computePath(Vector3.new(bar.Point.X, root.Position.Y, bar.Point.Z))
+				end
+			end
+		end
+
+		if bar then
+			local toBar = bar.Point - root.Position
+			if Vector3.new(toBar.X, 0, toBar.Z).Magnitude < 2.5 then
+				humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+				local direction = flatDirection(offset) or Vector3.zero
+				local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+				local speed = math.min(distance / BAR_FLIGHT_TIME, BAR_MAX_SPEED)
+				Mover.launch(root, direction * speed, Config.Movement.BarLaunchUp, BAR_FLIGHT_TIME)
+				return direction
+			end
+		end
+		while waypoints[index] do
+			local waypoint = waypoints[index]
+			local step = waypoint.Position - root.Position
+			if Vector3.new(step.X, 0, step.Z).Magnitude > 2 then
+				if waypoint.Action == Enum.PathWaypointAction.Jump then
+					humanoid.Jump = true
+				end
+				return flatDirection(step)
+			end
+			index += 1
+		end
+		return flatDirection(if bar then bar.Point - root.Position else offset)
+	end
 end
 
 -- `findTarget` donne le personnage à attaquer. `isActive` est faux pendant le décompte.
@@ -38,6 +127,7 @@ function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isAct
 	turn.CFrame = cframe.Rotation
 	turn.Parent = root
 
+	local navigate = createNavigator(model, humanoid, root)
 	local random = Random.new()
 	local brain = BotBrain.new(function()
 		return random:NextNumber()
@@ -80,10 +170,10 @@ function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isAct
 
 			local movement = Vector3.zero
 			if ready and decision.Move == "Approach" then
-				movement = direction
-				-- Bloqué par un obstacle : on le contourne par le côté.
+				movement = navigate(target, targetRoot, now) or direction
+				-- Toujours bloqué : on fait un pas de côté.
 				if now < sideStepUntil then
-					movement = (direction * 0.3 + direction:Cross(Vector3.yAxis) * side).Unit
+					movement = (movement * 0.3 + movement:Cross(Vector3.yAxis) * side).Unit
 				elseif root.AssemblyLinearVelocity.Magnitude < 3 then
 					stuckFor += STEP
 					if stuckFor > STUCK_TIME then

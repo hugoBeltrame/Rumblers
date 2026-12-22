@@ -15,10 +15,12 @@ local AnimationIds = {
 	Slide = 0,
 	WallRunLeft = 0, -- mur à gauche
 	WallRunRight = 0, -- mur à droite
+	Zipline = 0, -- accroché à une tyrolienne
 
 	-- Déplacements (jouées une fois)
 	Jump = 0,
 	WallJump = 0,
+	BarSwing = 0, -- s'accroche à une barre et se propulse
 	DodgeForward = 0,
 	DodgeBack = 0,
 	DodgeLeft = 0,

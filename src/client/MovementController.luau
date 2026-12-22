@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local CombatRules = require(Shared.CombatRules)
 local Config = require(Shared.Config)
+local Grips = require(Shared.Grips)
 local Hitbox = require(Shared.Hitbox)
 local Mover = require(Shared.Mover)
 
@@ -18,7 +19,10 @@ local Sounds = require(script.Parent.Sounds)
 local settings = Config.Movement
 local UP = Vector3.yAxis
 
-type Mode = "Normal" | "Slide" | "WallRun" | "Dodge"
+local HANDS_HEIGHT = 2.5
+local ZIPLINE_END = 3 -- on lâche un peu avant le poteau
+
+type Mode = "Normal" | "Slide" | "WallRun" | "Dodge" | "Bar" | "Zipline"
 
 local MovementController = {
 	mode = "Normal" :: Mode,
@@ -34,6 +38,8 @@ local wallNormal = Vector3.zero
 local lastWallNormal: Vector3? = nil -- on ne peut pas reprendre le même mur sans toucher le sol
 local wallOnLeft = false
 local lastTouchJump = 0
+local ziplineVelocity = Vector3.zero
+local grabReadyAt = 0
 
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
@@ -209,6 +215,92 @@ local function tryWallRun(current: LocalFighter.Current)
 	wallOnLeft = left ~= nil
 end
 
+-- Propulse le personnage en l'air.
+local function launch(current: LocalFighter.Current, horizontal: Vector3, up: number)
+	Mover.launch(current.Root, horizontal, up, settings.WallJumpPushTime)
+	grabReadyAt = os.clock() + settings.GrabCooldown
+end
+
+local function grabBar(current: LocalFighter.Current, grip: Grips.Grip)
+	local root = current.Root
+	local hang = grip.Point - UP * HANDS_HEIGHT
+	Mover.start(root, {
+		Duration = settings.BarSwingTime + 1,
+		Vertical = true,
+		Velocity = function(elapsed)
+			if elapsed >= settings.BarSwingTime then
+				local direction = flat(current.Humanoid.MoveDirection)
+				launch(current, direction * settings.BarLaunchForward, settings.BarLaunchUp)
+				return nil
+			end
+			return (hang - root.Position) * 14
+		end,
+		OnEnd = function()
+			endMode("Bar")
+		end,
+	})
+	MovementController.mode = "Bar"
+	lastWallNormal = nil -- une barre permet de reprendre le même mur
+	current.Animations:play("BarSwing")
+	Sounds.play("Bar")
+end
+
+local function grabZipline(current: LocalFighter.Current, grip: Grips.Grip)
+	local root = current.Root
+	-- On part vers le bout que l'on regarde, sauf si on y est déjà.
+	local target, from = grip.End, grip.Start
+	if CameraController.look():Dot(target - from) < 0 then
+		target, from = from, target
+	end
+	if (target - grip.Point).Magnitude < ZIPLINE_END * 2 then
+		target, from = from, target
+	end
+	local direction = (target - from).Unit
+	ziplineVelocity = direction * settings.ZiplineSpeed
+	local travelled = 0
+	local length = (target - grip.Point).Magnitude - ZIPLINE_END
+	Mover.start(root, {
+		Duration = length / settings.ZiplineSpeed + 1,
+		Vertical = true,
+		Velocity = function()
+			travelled = (root.Position + UP * settings.ZiplineHang - grip.Point):Dot(direction)
+			if travelled >= length then
+				launch(current, flat(ziplineVelocity) * 0.7, settings.ZiplineJumpUp * 0.5)
+				return nil
+			end
+			local hang = grip.Point + direction * travelled - UP * settings.ZiplineHang
+			return ziplineVelocity + (hang - root.Position) * 12
+		end,
+		OnEnd = function()
+			endMode("Zipline")
+		end,
+	})
+	MovementController.mode = "Zipline"
+	lastWallNormal = nil
+	Sounds.play("Zipline")
+end
+
+-- S'accroche à la barre ou à la tyrolienne la plus proche. Renvoie false s'il n'y en a pas.
+local function tryGrab(current: LocalFighter.Current): boolean
+	if os.clock() < grabReadyAt then
+		return false
+	end
+	local hands = current.Root.Position + UP * HANDS_HEIGHT
+	if MovementController.isAirborne() then
+		local bar = Grips.nearest("Barre", hands, settings.BarGrabDistance)
+		if bar then
+			grabBar(current, bar)
+			return true
+		end
+	end
+	local zipline = Grips.nearest("Tyrolienne", hands, settings.ZiplineGrabDistance)
+	if zipline then
+		grabZipline(current, zipline)
+		return true
+	end
+	return false
+end
+
 -- Un nouvel appui sur saut, pas une touche maintenue.
 local function onJumpPressed()
 	local current = LocalFighter.current
@@ -216,17 +308,16 @@ local function onJumpPressed()
 		return
 	end
 	local root = current.Root
-	if MovementController.mode == "WallRun" then
-		local normal = wallNormal
+	if MovementController.mode == "Bar" then
+		return
+	elseif MovementController.mode == "Zipline" then
+		launch(current, ziplineVelocity, settings.ZiplineJumpUp)
+		Sounds.play("Jump")
+	elseif tryGrab(current) then
+		return
+	elseif MovementController.mode == "WallRun" then
 		local forward = flat(root.AssemblyLinearVelocity) * 0.8
-		Mover.start(root, {
-			Duration = settings.WallJumpPushTime,
-			Velocity = function(elapsed)
-				local fade = 1 - 0.5 * elapsed / settings.WallJumpPushTime
-				return forward + normal * settings.WallJumpPush * fade
-			end,
-		})
-		root.AssemblyLinearVelocity = Vector3.new(0, settings.WallJumpUp, 0) + forward
+		launch(current, forward + wallNormal * settings.WallJumpPush, settings.WallJumpUp)
 		current.Animations:play("WallJump")
 		Sounds.play("Jump")
 	elseif not MovementController.isAirborne() then
@@ -250,6 +341,8 @@ local function chooseLoop(current: LocalFighter.Current, sprinting: boolean): st
 		return "Slide"
 	elseif MovementController.mode == "WallRun" then
 		return if wallOnLeft then "WallRunLeft" else "WallRunRight"
+	elseif MovementController.mode == "Zipline" then
+		return "Zipline"
 	elseif MovementController.isAirborne() then
 		return "Fall"
 	end
@@ -326,6 +419,7 @@ local function update()
 		else 0
 	CameraController.fieldOfView = if sliding
 		then camera.SlideFieldOfView
+		elseif MovementController.mode == "Zipline" then camera.SlideFieldOfView
 		elseif sprinting or MovementController.mode == "WallRun" then camera.SprintFieldOfView
 		else camera.FieldOfView
 

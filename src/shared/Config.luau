@@ -54,6 +54,19 @@ Config.Movement = {
 	WallJumpPush = 34,
 	WallJumpPushTime = 0.3,
 
+	-- Barres : sauter à côté en l'air pour s'accrocher et repartir plus haut
+	BarGrabDistance = 5.5,
+	BarSwingTime = 0.16,
+	BarLaunchUp = 75,
+	BarLaunchForward = 28,
+
+	-- Tyroliennes : sauter à côté pour s'accrocher, sauter encore pour lâcher
+	ZiplineGrabDistance = 7,
+	ZiplineSpeed = 58,
+	ZiplineHang = 3.4, -- distance entre le câble et le centre du personnage
+	ZiplineJumpUp = 45,
+	GrabCooldown = 0.35,
+
 	DodgeDistance = 9,
 	DodgeDuration = 0.22,
 }

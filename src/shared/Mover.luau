@@ -86,4 +86,15 @@ function Mover.knockback(root: BasePart, direction: Vector3, distance: number, d
 	})
 end
 
+-- Propulse en l'air, avec un élan horizontal qui diminue un peu.
+function Mover.launch(root: BasePart, horizontal: Vector3, up: number, duration: number)
+	Mover.start(root, {
+		Duration = duration,
+		Velocity = function(elapsed)
+			return horizontal * (1 - 0.4 * elapsed / duration)
+		end,
+	})
+	root.AssemblyLinearVelocity = horizontal + Vector3.yAxis * up
+end
+
 return Mover

@@ -13,7 +13,8 @@ local LocalFighter = require(script.Parent.LocalFighter)
 local MatchHud = require(script.Parent.MatchHud)
 
 local KEYS_TEXT = "Clic : poing (maintenir = chargé)   Clic droit : garde   E : kick   F : frontkick\n"
-	.. "Q (A en AZERTY) : esquive   Maj : sprint   C : accroupi / glissade   Espace près d'un mur : wall run"
+	.. "Q (A en AZERTY) : esquive   Maj : sprint   C : accroupi / glissade   Espace près d'un mur : wall run\n"
+	.. "Espace près d'une barre ou d'une tyrolienne : s'accrocher"
 
 local Hud = {}
 
@@ -64,7 +65,7 @@ function Hud.start()
 		bar(gui, UDim2.new(0.5, 0, 0.5, 46), UDim2.fromOffset(110, 8), Color3.fromRGB(255, 150, 40))
 	local cooldown = MatchHud.text(gui, UDim2.new(0.5, 0, 1, -76), UDim2.fromOffset(300, 22), 18)
 
-	local keys = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 90), UDim2.fromOffset(900, 44), 16)
+	local keys = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 110), UDim2.fromOffset(900, 64), 16)
 	keys.Text = KEYS_TEXT
 	MatchHud.start(gui)
 
