@@ -210,7 +210,7 @@ local function knockOut(entry: Entry, attacker: Entry)
 		entry.Humanoid.PlatformStand = true
 	end
 	react(entry, "KO")
-	impact(entry, "KO")
+	impact(entry, "KO", attacker)
 	publish(entry)
 	for _, listener in knockOutListeners do
 		listener(entry.Model, attacker.Model)

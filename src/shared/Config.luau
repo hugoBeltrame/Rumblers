@@ -204,6 +204,13 @@ Config.Scene = {
 	BeamSwing = 14, -- balancement des faisceaux, en degrés
 	BeamTime = 7,
 	ViewDistance = 450, -- au-delà, les lumières ne sont pas animées
+
+	SpotTime = 16, -- secondes pour qu'un projecteur fasse un aller-retour sur la map
+	SpotRadius = 9, -- taille du rond de lumière
+	SpotBrightness = 4,
+	LaserTime = 12,
+	LaserWidth = 0.18,
+	CelebrationTime = 2.8, -- durée du spectacle après un K.O.
 }
 
 Config.Debug = {

@@ -20,6 +20,7 @@ local neons: { [BasePart]: Neon } = {}
 local beams: { [BasePart]: Beam } = {}
 local nearNeons: { Neon } = {}
 local nearBeams: { Beam } = {}
+local celebrationEnd = 0
 
 local function phaseOf(part: BasePart): number
 	return part:GetAttribute("Phase") :: number? or 0
@@ -68,9 +69,11 @@ local function search(from: Vector3)
 end
 
 local function updateNeons(now: number)
+	-- Après un K.O. tout s'allume, puis redescend doucement.
+	local boost = math.clamp(celebrationEnd - now, 0, 1)
 	for _, neon in nearNeons do
 		local wave = 0.5 + 0.5 * math.cos((now / settings.WaveTime - neon.Phase) * 2 * math.pi)
-		neon.Part.Color = neon.Dark:Lerp(neon.Color, wave)
+		neon.Part.Color = neon.Dark:Lerp(neon.Color, math.max(wave, boost))
 	end
 end
 
@@ -81,6 +84,10 @@ local function updateBeams(now: number)
 		local tilt = CFrame.Angles(math.sin(angle) * swing, math.cos(angle) * swing, 0)
 		beam.Part.CFrame = beam.Base * tilt * beam.Offset
 	end
+end
+
+function SceneEffects.celebrate()
+	celebrationEnd = Workspace:GetServerTimeNow() + settings.CelebrationTime
 end
 
 function SceneEffects.start()

@@ -10,6 +10,7 @@ local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
 local PartyHud = require(script.Parent.PartyHud)
 local SceneEffects = require(script.Parent.SceneEffects)
+local SceneLights = require(script.Parent.SceneLights)
 local SettingsMenu = require(script.Parent.SettingsMenu)
 
 local player = Players.LocalPlayer
@@ -32,5 +33,6 @@ Controls.start()
 Hud.start()
 PartyHud.start()
 SceneEffects.start()
+SceneLights.start()
 SettingsMenu.start()
 ClientSettings.start() -- en dernier : applique les réglages à tout le reste

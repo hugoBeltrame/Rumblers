@@ -214,7 +214,7 @@ class Map:
         )
 
     def light(self, position, color, reach=60, brightness=1.2):
-        self.part("Projecteur", [1, 1, 1], position, **DECOR, Transparency=1)
+        self.part("Ambiance", [1, 1, 1], position, **DECOR, Transparency=1)
         self.parts[-1]["children"] = [{
             "name": "Lumiere", "className": "PointLight",
             "properties": {"Color": color, "Range": reach, "Brightness": brightness},
@@ -248,6 +248,20 @@ class Map:
                 tag="Faisceau", attrs={"Phase": round(i / count, 3)}, name="Faisceau", Transparency=0.8,
             )
 
+    def projector(self, x, y, z, phase, color):
+        """Projecteur qui se promène sur la map, animé par SceneLights."""
+        self.part("Support", [3, 3, 3], [x, y + 2.2, z], color=BLACK, **DECOR)
+        self.neon([2, 1.6, 2], [x, y, z], color, tag="Projecteur", attrs={"Phase": round(phase % 1, 3)}, name="Projecteur")
+
+    def lasers(self, y, z, spread, count, shift=0.0):
+        """Une rangée de lasers qui balayent la map, animés par SceneLights."""
+        for i in range(count):
+            x = (i / (count - 1) * 2 - 1) * spread
+            self.neon(
+                [0.8, 0.8, 0.8], [x, y, z], self.first if i % 2 else self.second,
+                tag="Laser", attrs={"Phase": round((shift + i / count) % 1, 3)}, name="Laser",
+            )
+
     def stadium(self, w, d, thick=5, rows=7, crowd=260):
         """Autour de l'arène : une scène avec sa pyramide à chaque bout, des gradins pleins de chaque côté."""
         chance = random.Random(self.name)  # toujours le même tirage, pour que le fichier ne change pas
@@ -274,6 +288,7 @@ class Map:
                         mix(self.first, self.second, i / 5), phase=i / 6, name="Egaliseur",
                     )
             self.beams(0, floor, z - base / 3, 8, w / 2)
+            self.lasers(floor + 1, -edge_z - 1, w * 0.4, 5, shift=0.1 if self.turned else 0)
             self.light([0, 20, -d / 2 + 16], self.second)
 
         def stand():
@@ -304,6 +319,11 @@ class Map:
             x = edge_x + 6
             self.part("Pylone", [3, 62, 3], [x, 28, z], color=BLACK, **DECOR)
             self.neon([3.4, 14, 3.4], [x, 52, z], self.first, phase=0.5, name="NeonPylone")
+            phase = (0.5 if self.turned else 0) + (0.25 if z > 0 else 0)
+            self.projector(x - 3, 42, z, phase, self.first if z > 0 else self.second)
+            if d > 200:
+                # Une très grande map a besoin de plus de projecteurs
+                self.projector(edge_x + 2, 48, z * 0.4, phase + 0.12, self.second if z > 0 else self.first)
 
         for build in (stage, stand, lambda: corner(edge_z + 4), lambda: corner(-edge_z - 4)):
             self.pair(build)
@@ -542,6 +562,9 @@ def lobby():
     m.part("Scene", [180, 4, 92], [0, 34, -168], color=BLACK, **DECOR)
     m.pyramid(0, -168, 84, 72, ground=36)
     m.beams(0, 38, -190, 10, 80, length=170)
+    m.lasers(46, -120, 80, 6)
+    for i, (x, z) in enumerate(((-88, 108), (88, 108), (-88, -108), (88, -108))):
+        m.projector(x, 47, z, i / 4, m.first if i % 2 else m.second)
     for side in (-1, 1):
         for i in range(6):
             height = 24 + 26 * abs(math.sin(i * 1.9 + 1))

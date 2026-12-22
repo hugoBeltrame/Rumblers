@@ -14,6 +14,7 @@ local CameraController = require(script.Parent.CameraController)
 local Effects = require(script.Parent.Effects)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
+local SceneLights = require(script.Parent.SceneLights)
 local Sounds = require(script.Parent.Sounds)
 
 local CombatRequest = ReplicatedStorage.Remotes.CombatRequest
@@ -283,6 +284,9 @@ local function onEvent(kind: string, ...: any)
 	if kind == "Impact" then
 		local position: Vector3, impact: string, attacker: Model?, target: Model? = ...
 		Effects.impact(position, impact, target)
+		if impact == "KO" then
+			SceneLights.knockOut(position, attacker)
+		end
 		if current and target == current.Character then
 			CameraController.shake(if impact == "Light" or impact == "Blocked" then 2 else 5)
 		elseif current and attacker == current.Character and impact ~= "Dodged" then
