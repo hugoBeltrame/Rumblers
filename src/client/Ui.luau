@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local ActionIcons = require(script.Parent.ActionIcons)
 local IconShapes = require(script.Parent.IconShapes)
 local NeonFx = require(script.Parent.NeonFx)
+local Sounds = require(script.Parent.Sounds)
 
 local Ui = {
 	INK = Color3.fromRGB(9, 11, 32), -- fond des panneaux
@@ -213,9 +214,25 @@ function Ui.tint(icon: Frame, color: Color3)
 	end
 end
 
+local quietUntil = 0
+
+-- Pas deux petits bips collés, ni un bip de survol juste après un clic (la page se redessine sous la souris).
+local function hoverSound()
+	if os.clock() >= quietUntil then
+		quietUntil = os.clock() + 0.05
+		Sounds.play("MenuHover")
+	end
+end
+
+local function clickSound()
+	quietUntil = os.clock() + 0.2
+	Sounds.play("MenuClick")
+end
+
 -- Au survol : le bord blanchit, le fond s'allume et un laser traverse le bouton.
 local function onHover(item: TextButton, stroke: UIStroke, color: Color3)
 	local function enter()
+		hoverSound()
 		stroke.Color = Color3.new(1, 1, 1)
 		stroke.Thickness = 3
 		item.BackgroundColor3 = Ui.INK:Lerp(color, 0.35)
@@ -252,6 +269,7 @@ function Ui.button(
 	local stroke = Ui.neon(item, color, 5)
 	if onClick then
 		item.Activated:Connect(function()
+			clickSound()
 			onClick()
 		end)
 		onHover(item, stroke, color)
@@ -345,6 +363,7 @@ function Ui.slider(
 		if not touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 			return
 		end
+		clickSound()
 		drag(input)
 		local moved = UserInputService.InputChanged:Connect(function(change: InputObject)
 			if
@@ -546,6 +565,7 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		tabs[page.Id] = { Label = label, Icon = icon, Y = y }
 		tab.MouseEnter:Connect(function()
+			hoverSound()
 			tab.BackgroundTransparency = 0.4
 			NeonFx.sweep(tab, Ui.PINK, 0.3, 50)
 		end)
@@ -553,6 +573,7 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 			tab.BackgroundTransparency = 0.7
 		end)
 		tab.Activated:Connect(function()
+			clickSound()
 			menu.openPage(page.Id)
 		end)
 	end
@@ -635,6 +656,8 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 		end
 		open = value
 		changes += 1
+		quietUntil = os.clock() + 0.2
+		Sounds.play(if open then "MenuOpen" else "MenuClose")
 		closeCurrent = if open then close else nil
 		backdrop.Modal = open -- la souris est rendue au jeu tout de suite
 		show.setOpen(open)

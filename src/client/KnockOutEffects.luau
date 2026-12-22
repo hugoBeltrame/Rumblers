@@ -98,10 +98,12 @@ local function keepBody(model: Model, ground: BasePart)
 	end
 	local body = copyBody(model)
 	local remaining = settings.BodyLightTime - COPY_DELAY
+	local expiresAt = os.clock() + remaining
 	Debris:AddItem(body, remaining)
 	model.AncestryChanged:Once(function()
 		-- Dans la map : il disparaît avec elle à la fin du duel.
-		if ground.Parent and ground:IsDescendantOf(Workspace) then
+		-- Trop tard (duel quitté longtemps après) : la copie est déjà supprimée.
+		if os.clock() < expiresAt - 0.1 and ground.Parent and ground:IsDescendantOf(Workspace) then
 			body.Parent = ground.Parent
 		end
 	end)

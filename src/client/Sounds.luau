@@ -64,21 +64,28 @@ local function create(name: string): Sound?
 	return sound
 end
 
--- Charge les sons d'avance : sinon le premier coup de chaque sorte arrive en retard.
+-- Charge les sons d'avance et les garde : Roblox oublie un son que plus rien n'utilise, et le coup suivant arrive en retard.
 function Sounds.start()
+	local reserve = Instance.new("Folder")
+	reserve.Name = "SonsPrets"
+	reserve.Parent = SoundService
 	local list = {}
-	for _, id in SoundIds do
-		if id ~= 0 then
+	local known: { [number]: boolean } = {}
+	local function keep(id: number)
+		if id ~= 0 and not known[id] then
+			known[id] = true
 			local sound = Instance.new("Sound")
 			sound.SoundId = `rbxassetid://{id}`
+			sound.Parent = reserve
 			table.insert(list, sound)
 		end
 	end
+	for _, id in SoundIds do
+		keep(id)
+	end
 	for _, takes in RecordedHits do
 		for _, take in takes do
-			local sound = Instance.new("Sound")
-			sound.SoundId = `rbxassetid://{take.Id}`
-			table.insert(list, sound)
+			keep(take.Id)
 		end
 	end
 	task.spawn(function()
