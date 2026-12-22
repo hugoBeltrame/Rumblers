@@ -13,6 +13,7 @@ local Mover = require(Shared.Mover)
 
 local CameraController = require(script.Parent.CameraController)
 local LocalFighter = require(script.Parent.LocalFighter)
+local Sounds = require(script.Parent.Sounds)
 
 local settings = Config.Movement
 local UP = Vector3.yAxis
@@ -143,6 +144,7 @@ local function startSlide(current: LocalFighter.Current)
 		end,
 	})
 	MovementController.mode = "Slide"
+	Sounds.play("Slide")
 end
 
 local function wallParams(current: LocalFighter.Current): RaycastParams
@@ -210,7 +212,7 @@ end
 -- Un nouvel appui sur saut, pas une touche maintenue.
 local function onJumpPressed()
 	local current = LocalFighter.current
-	if not current or LocalFighter.isStunned() or LocalFighter.isKnockedOut() then
+	if not current or LocalFighter.isStunned() or LocalFighter.isKnockedOut() or LocalFighter.isFrozen() then
 		return
 	end
 	local root = current.Root
@@ -226,6 +228,7 @@ local function onJumpPressed()
 		})
 		root.AssemblyLinearVelocity = Vector3.new(0, settings.WallJumpUp, 0) + forward
 		current.Animations:play("WallJump")
+		Sounds.play("Jump")
 	elseif not MovementController.isAirborne() then
 		if MovementController.mode == "Slide" then
 			-- Sauter en glissant garde l'élan.
@@ -238,6 +241,7 @@ local function onJumpPressed()
 			})
 		end
 		current.Animations:play("Jump")
+		Sounds.play("Jump")
 	end
 end
 
@@ -275,7 +279,8 @@ local function update()
 		return
 	end
 
-	local stunned = LocalFighter.isStunned()
+	local frozen = LocalFighter.isFrozen()
+	local stunned = LocalFighter.isStunned() or frozen
 	local airborne = MovementController.isAirborne()
 	if not airborne then
 		lastWallNormal = nil
@@ -303,7 +308,7 @@ local function update()
 	elseif sprinting then
 		speed = settings.SprintSpeed
 	end
-	if LocalFighter.isHeavilyStunned() then
+	if frozen or LocalFighter.isHeavilyStunned() then
 		speed = 0
 	elseif stunned then
 		speed *= Config.Combat.StunMoveMultiplier

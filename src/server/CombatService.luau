@@ -31,6 +31,20 @@ local CombatService = {}
 local entries: { [Model]: Entry } = {}
 local npcSeq = 0
 
+-- Changés par MatchService pour appliquer les règles du duel.
+CombatService.canHit = function(_attacker: Model, _target: Model): boolean
+	return true
+end
+CombatService.canRespawn = function(_player: Player): boolean
+	return true
+end
+
+local knockOutListeners: { (victim: Model, attacker: Model?) -> () } = {}
+
+function CombatService.onKnockOut(listener: (victim: Model, attacker: Model?) -> ())
+	table.insert(knockOutListeners, listener)
+end
+
 local function now(): number
 	return Workspace:GetServerTimeNow()
 end
@@ -41,16 +55,29 @@ local function publish(entry: Entry)
 	local model = entry.Model
 	model:SetAttribute("Blocking", fighter.blocking)
 	model:SetAttribute("Charging", fighter:isCharging())
+	model:SetAttribute("AttackUntil", fighter:attackUntil())
 	model:SetAttribute("StunnedUntil", fighter.stunnedUntil)
 	model:SetAttribute("HeavyStun", fighter.heavyStun)
 	model:SetAttribute("Guard", math.round(fighter:guardAt(now())))
 	model:SetAttribute("KO", fighter.knockedOut)
 end
 
+-- Roblox annonce un personnage avant de le mettre dans le Workspace.
+local function waitInWorkspace(model: Model): boolean
+	local deadline = os.clock() + 10
+	while not model:IsDescendantOf(Workspace) and os.clock() < deadline do
+		task.wait()
+	end
+	return model:IsDescendantOf(Workspace)
+end
+
 function CombatService.register(model: Model, player: Player?, onKnockOut: () -> ())
+	if not waitInWorkspace(model) then
+		return
+	end
 	local humanoid = model:WaitForChild("Humanoid", 10) :: Humanoid?
 	local root = model:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-	if not humanoid or not root or not model:IsDescendantOf(Workspace) then
+	if not humanoid or not root or not model.Parent then
 		return
 	end
 
@@ -73,11 +100,33 @@ function CombatService.register(model: Model, player: Player?, onKnockOut: () ->
 	model:SetAttribute("Fighter", true)
 	publish(entry)
 
+	-- Mort sans coup reçu (tombé dans le vide par exemple) : compte aussi comme un K.O.
+	humanoid.Died:Connect(function()
+		if entries[model] == entry and not entry.Fighter.knockedOut then
+			entry.Fighter:knockOut()
+			publish(entry)
+			for _, listener in knockOutListeners do
+				listener(model, nil)
+			end
+			if not player then
+				task.delay(Config.Combat.KnockoutDuration, onKnockOut)
+			end
+		end
+	end)
 	model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(Workspace) then
 			entries[model] = nil
 		end
 	end)
+end
+
+function CombatService.isRegistered(model: Model): boolean
+	return entries[model] ~= nil
+end
+
+function CombatService.healthOf(model: Model): number
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	return if humanoid and not model:GetAttribute("KO") then humanoid.Health else 0
 end
 
 function CombatService.isReady(model: Model): boolean
@@ -131,7 +180,7 @@ local function scheduleWallStun(target: Entry, direction: Vector3, distance: num
 	end)
 end
 
-local function knockOut(entry: Entry)
+local function knockOut(entry: Entry, attacker: Entry)
 	entry.Fighter:knockOut()
 	-- La vie reste à 1 pour que Roblox ne lance pas sa propre mort : le K.O. est une animation.
 	entry.Humanoid.Health = 1
@@ -142,6 +191,9 @@ local function knockOut(entry: Entry)
 	react(entry, "KO")
 	impact(entry, "KO")
 	publish(entry)
+	for _, listener in knockOutListeners do
+		listener(entry.Model, attacker.Model)
+	end
 	task.delay(Config.Combat.KnockoutDuration, entry.OnKnockOut)
 end
 
@@ -174,7 +226,7 @@ local function resolveHit(attacker: Entry, target: Entry, attackId: string, char
 
 	local health = target.Humanoid.Health - result.Damage
 	if health <= 0 then
-		knockOut(target)
+		knockOut(target, attacker)
 	else
 		target.Humanoid.Health = health
 		if result.Outcome == "Blocked" then
@@ -205,7 +257,7 @@ end
 -- Le client dit qui il a touché, le serveur vérifie que c'est possible.
 local function onHitClaim(attacker: Entry, seq: number, targetModel: Model)
 	local target = entries[targetModel]
-	if not target or target == attacker then
+	if not target or target == attacker or not CombatService.canHit(attacker.Model, targetModel) then
 		return
 	end
 	local offset = target.Root.Position - attacker.Root.Position
@@ -263,6 +315,7 @@ function CombatService.npcAttack(model: Model, attackId: string)
 	if not entry.Fighter:tryAttack(now(), attackId, seq) then
 		return
 	end
+	publish(entry)
 	local attack = Config.Attacks[attackId]
 	if entry.Animations then
 		entry.Animations:play(attackId, CombatRules.duration(attack))
@@ -276,18 +329,37 @@ function CombatService.npcAttack(model: Model, attackId: string)
 	end)
 end
 
-function CombatService.npcBlock(model: Model)
+function CombatService.npcSetBlock(model: Model, blocking: boolean)
 	local entry = entries[model]
 	if not entry then
 		return
 	end
-	if entry.Fighter.blocking or not entry.Fighter:setBlocking(now(), true) then
+	if entry.Fighter.blocking == blocking or not entry.Fighter:setBlocking(now(), blocking) then
 		return
 	end
 	if entry.Animations then
-		entry.Animations:setHold("BlockHold", true)
+		entry.Animations:setHold("BlockHold", blocking)
 	end
 	publish(entry)
+end
+
+function CombatService.npcDodge(model: Model, direction: Vector3)
+	local entry = entries[model]
+	if not entry or not entry.Fighter:tryDodge(now()) then
+		return
+	end
+	if entry.Animations then
+		entry.Animations:play("DodgeBack", Config.Movement.DodgeDuration)
+	end
+	Mover.knockback(entry.Root, direction, Config.Movement.DodgeDistance, Config.Movement.DodgeDuration)
+	publish(entry)
+end
+
+function CombatService.npcLoop(model: Model, animation: string?)
+	local entry = entries[model]
+	if entry and entry.Animations then
+		entry.Animations:setLoop(animation)
+	end
 end
 
 local function startRegeneration()
@@ -307,7 +379,7 @@ end
 
 local function onCharacter(player: Player, character: Model)
 	CombatService.register(character, player, function()
-		if player.Parent and player.Character == character then
+		if player.Parent and player.Character == character and CombatService.canRespawn(player) then
 			player:LoadCharacterAsync()
 		end
 	end)

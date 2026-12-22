@@ -2,9 +2,9 @@
 -- Mannequins pour s'entraîner seul. Vide la liste DUMMIES pour les enlever.
 
 local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
 
 local CombatService = require(script.Parent.CombatService)
+local NpcFactory = require(script.Parent.NpcFactory)
 
 type Dummy = { Name: string, Position: Vector3, Behavior: "Idle" | "Block" | "Attack" }
 
@@ -38,16 +38,9 @@ local function closestPlayer(position: Vector3): BasePart?
 end
 
 local function spawnDummy(dummy: Dummy)
-	local model = Players:CreateHumanoidModelFromDescriptionAsync(
-		Instance.new("HumanoidDescription"),
-		Enum.HumanoidRigType.R15
-	)
-	model.Name = dummy.Name
 	-- Tourné vers le point de départ des joueurs
-	model:PivotTo(CFrame.lookAt(dummy.Position, Vector3.new(dummy.Position.X, dummy.Position.Y, 0)))
-	model.Parent = Workspace
-	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	root:SetNetworkOwner(nil)
+	local facing = Vector3.new(dummy.Position.X, dummy.Position.Y, 0)
+	local model, root = NpcFactory.create(dummy.Name, CFrame.lookAt(dummy.Position, facing))
 
 	local alive = true
 	local function respawn()
@@ -71,7 +64,7 @@ local function spawnDummy(dummy: Dummy)
 				continue
 			end
 			if dummy.Behavior == "Block" then
-				CombatService.npcBlock(model)
+				CombatService.npcSetBlock(model, true)
 			elseif dummy.Behavior == "Attack" then
 				local target = closestPlayer(root.Position)
 				if target then

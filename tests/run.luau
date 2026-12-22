@@ -1,8 +1,10 @@
 --!strict
 -- Lancer avec : luau tests/run.luau
+local BotBrain = require("../src/shared/BotBrain")
 local CombatRules = require("../src/shared/CombatRules")
 local Config = require("../src/shared/Config")
 local Fighter = require("../src/shared/Fighter")
+local MatchRules = require("../src/shared/MatchRules")
 
 local passed, failed = 0, 0
 local function test(name: string, run: () -> ())
@@ -153,6 +155,59 @@ test("K.O. : plus aucune action", function()
 	assert(not f:tryAttack(10, "Punch1", 1) and not f:setBlocking(10, true))
 	assert(f:receiveHit(10, "Punch1", 0, true).Outcome == "Ignored")
 	assert(not f:applyWallStun(10))
+end)
+
+test("fin de manche : K.O., temps écoulé et égalités", function()
+	local function side(alive: number, health: number)
+		return { Alive = alive, Health = health }
+	end
+	assert(MatchRules.roundResult(side(1, 50), side(1, 80), false) == nil)
+	assert(MatchRules.roundResult(side(1, 5), side(0, 0), false) == 1)
+	assert(MatchRules.roundResult(side(0, 0), side(2, 5), false) == 2)
+	assert(MatchRules.roundResult(side(0, 0), side(0, 0), false) == 0)
+	assert(MatchRules.roundResult(side(1, 50), side(1, 80), true) == 2)
+	assert(MatchRules.roundResult(side(2, 20), side(1, 80), true) == 1)
+	assert(MatchRules.roundResult(side(1, 50), side(1, 50), true) == 0)
+end)
+
+test("fin de duel : score atteint ou trop d'égalités", function()
+	local goal, max = Config.Match.RoundsToWin, Config.Match.MaxRounds
+	assert(MatchRules.matchResult({ goal - 1, goal - 1 }, 8) == nil)
+	assert(MatchRules.matchResult({ 1, goal }, 6) == 2)
+	assert(MatchRules.matchResult({ 2, 1 }, max) == 1)
+	assert(MatchRules.matchResult({ 0, 0 }, max) == 0)
+end)
+
+test("le bot approche, ses combos sont acceptés par les règles, et il se défend", function()
+	local seed = 1
+	local function random(): number
+		seed = (seed * 16807) % 2147483647
+		return seed / 2147483647
+	end
+	local brain, fighter = BotBrain.new(random), Fighter.new()
+	local far = brain:decide(0, { Distance = 30, TargetAttacking = false, Ready = true })
+	assert(far.Move == "Approach" and not far.Attack)
+
+	local tried, accepted, blocks, dodges = 0, 0, 0, 0
+	for i = 1, 20 * 120 do
+		local now = 10 + i * 0.05
+		local decision = brain:decide(now, { Distance = 4, TargetAttacking = i % 40 < 5, Ready = true })
+		fighter:setBlocking(now, decision.Block)
+		if decision.Dodge then
+			dodges += 1
+			fighter:tryDodge(now)
+		elseif decision.Attack then
+			tried += 1
+			if fighter:tryAttack(now, decision.Attack, i) then
+				accepted += 1
+			end
+		end
+		blocks += if decision.Block then 1 else 0
+	end
+	assert(tried > 60 and blocks > 0 and dodges > 0, `{tried} {blocks} {dodges}`)
+	-- Seuls les kicks encore en recharge peuvent être refusés.
+	assert(accepted / tried > 0.8, `{accepted}/{tried}`)
+	assert(not brain:decide(500, { Distance = 4, TargetAttacking = false, Ready = false }).Attack)
 end)
 
 print(`{passed} tests réussis, {failed} ratés`)

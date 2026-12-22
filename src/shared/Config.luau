@@ -153,6 +153,28 @@ Config.Attacks = {
 	},
 } :: { [string]: Attack }
 
+Config.Match = {
+	RoundsToWin = 5, -- manches gagnées pour remporter le duel
+	MaxRounds = 12, -- au-delà, le meilleur score gagne (utile si beaucoup d'égalités)
+	CountdownTime = 3,
+	RoundTime = 90,
+	RoundEndTime = 2.5,
+	MatchEndTime = 5,
+	QueueRadius = 7, -- distance au centre d'une plateforme de file d'attente
+	QueueDelay = 2, -- temps à attendre sur la plateforme, une fois assez de joueurs
+}
+
+Config.Bot = {
+	WalkSpeed = 19,
+	ReactionTime = 0.22, -- plus petit = bot plus fort
+	BlockChance = 0.45, -- chance de bloquer quand il voit un coup arriver
+	DodgeChance = 0.2,
+	BlockTime = 0.6,
+	AttackPause = 0.45, -- pause moyenne entre deux enchaînements
+	FrontKickChance = 0.25,
+	KickChance = 0.3, -- sinon, combo de coups de poing
+}
+
 Config.Debug = {
 	ShowHitboxes = true, -- montre la zone des coups, seulement dans Studio
 }

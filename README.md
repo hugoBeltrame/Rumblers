@@ -16,8 +16,16 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | --- | --- |
 | dégâts, vitesses, reculs, durées, caméra | `src/shared/Config.luau` |
 | les animations | `src/shared/AnimationIds.luau` |
+| les sons | `src/shared/SoundIds.luau` |
+| les manches, le temps, la force du bot | `src/shared/Config.luau` (`Match` et `Bot`) |
 | les touches | `src/client/Controls.luau` |
 | les mannequins | `src/server/TrainingDummies.luau` |
+
+## Les duels
+
+Dans le lobby, se placer sur une plateforme : contre un bot, 1v1 ou 2v2. Le premier à 5 manches gagne.
+Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
+(contre le bot, rien n'est compté).
 
 ## Touches
 

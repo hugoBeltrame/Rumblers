@@ -18,6 +18,11 @@ LocalFighter.current = nil :: Current?
 
 function LocalFighter.set(character: Model)
 	LocalFighter.current = nil
+	-- Roblox annonce le personnage avant de le mettre dans le Workspace.
+	local deadline = os.clock() + 10
+	while not character:IsDescendantOf(Workspace) and os.clock() < deadline do
+		task.wait()
+	end
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if not humanoid or not root or not character.Parent then
@@ -40,6 +45,11 @@ end
 
 function LocalFighter.isKnockedOut(): boolean
 	return LocalFighter.get("KO") == true
+end
+
+-- Pendant le décompte d'une manche
+function LocalFighter.isFrozen(): boolean
+	return LocalFighter.get("Frozen") == true
 end
 
 function LocalFighter.isStunned(): boolean

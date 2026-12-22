@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Sounds = require(script.Parent.Sounds)
 
 type Style = { Words: { string }, Color: Color3, Size: number }
 
@@ -94,6 +95,7 @@ function Effects.impact(position: Vector3, kind: string, target: Model?)
 		return
 	end
 	burst(position, style)
+	Sounds.playAt(kind, position)
 	if target and kind == "WallStun" then
 		stunStars(target, Config.Combat.WallStunDuration)
 	elseif target and kind == "GuardBreak" then

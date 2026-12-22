@@ -14,6 +14,7 @@ local CameraController = require(script.Parent.CameraController)
 local Effects = require(script.Parent.Effects)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
+local Sounds = require(script.Parent.Sounds)
 
 local CombatRequest = ReplicatedStorage.Remotes.CombatRequest
 local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
@@ -51,6 +52,7 @@ local function canAct(): boolean
 		and MovementController.mode ~= "Dodge"
 		and not LocalFighter.isStunned()
 		and not LocalFighter.isKnockedOut()
+		and not LocalFighter.isFrozen()
 end
 
 local function sendBlock(blocking: boolean)
@@ -102,6 +104,7 @@ local function startAttack(id: string)
 	lastPunchEnd = if punch then os.clock() + duration else 0
 
 	current.Animations:play(id, duration)
+	Sounds.play(if data.Heavy then "HeavySwing" else "Swing")
 	CameraController.shake(if data.Heavy then 1.6 else 0.7)
 	MovementController.lunge(CameraController.look(), data.Lunge, data.Windup + data.Active)
 end

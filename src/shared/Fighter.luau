@@ -148,6 +148,16 @@ function Fighter.tryAttack(self: Fighter, now: number, attackId: string, seq: nu
 	return true
 end
 
+-- Heure à laquelle le coup en cours arrête d'être dangereux, 0 s'il n'y en a pas.
+function Fighter.attackUntil(self: Fighter): number
+	local active = self._attack
+	if not active then
+		return 0
+	end
+	local attack = Config.Attacks[active.Id]
+	return active.StartedAt + attack.Windup + attack.Active
+end
+
 -- Vérifie qu'un coup annoncé peut vraiment toucher maintenant, et le compte une seule fois par cible.
 function Fighter.claimHit(self: Fighter, now: number, seq: number, target: any): (string?, number)
 	local active = self._attack
