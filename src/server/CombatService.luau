@@ -60,6 +60,10 @@ local function publish(entry: Entry)
 	model:SetAttribute("HeavyStun", fighter.heavyStun)
 	model:SetAttribute("Guard", math.round(fighter:guardAt(now())))
 	model:SetAttribute("KO", fighter.knockedOut)
+	local shield = model:FindFirstChildOfClass("ForceField")
+	if shield and now() >= fighter.protectedUntil then
+		shield:Destroy()
+	end
 end
 
 -- Roblox annonce un personnage avant de le mettre dans le Workspace.
@@ -122,6 +126,23 @@ end
 
 function CombatService.isRegistered(model: Model): boolean
 	return entries[model] ~= nil
+end
+
+-- Intouchable pendant un court instant, ou jusqu'à sa première attaque.
+function CombatService.protect(model: Model, duration: number)
+	local entry = entries[model]
+	if not entry then
+		return
+	end
+	entry.Fighter.protectedUntil = now() + duration
+	if not model:FindFirstChildOfClass("ForceField") then
+		Instance.new("ForceField").Parent = model
+	end
+	task.delay(duration, function()
+		if entries[model] == entry then
+			publish(entry)
+		end
+	end)
 end
 
 function CombatService.healthOf(model: Model): number

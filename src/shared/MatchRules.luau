@@ -42,52 +42,35 @@ function MatchRules.matchResult(scores: { number }, roundsPlayed: number): numbe
 	return if scores[1] > scores[2] then 1 else 2
 end
 
--- Forme deux équipes à partir de groupes (un joueur seul est un groupe de 1).
--- Un groupe reste dans la même équipe, sauf s'il est trop grand pour elle : il se partage alors en deux.
--- Renvoie nil si on ne peut pas remplir exactement les deux équipes. Les premiers arrivés passent d'abord.
-function MatchRules.makeTeams<T>(groups: { { T } }, teamSize: number): ({ { T } }?, number)
-	local function try(index: number, first: { T }, second: { T }, used: number): ({ { T } }?, number)
-		if #first == teamSize and #second == teamSize then
-			return { first, second }, used
-		elseif index > #groups then
-			return nil, 0
-		end
-		local group = groups[index]
+-- `Members[1]` est le chef. `Places` dit sur la plateforme de quelle équipe se tient chaque membre présent.
+export type Group<T> = { Members: { T }, Places: { [T]: number } }
 
-		if #group <= teamSize then
-			for _, order in { { first, second }, { second, first } } do
-				local target, other = order[1], order[2]
-				if #target + #group <= teamSize then
-					local filled = table.clone(target)
-					table.move(group, 1, #group, #filled + 1, filled)
-					local isFirst = target == first
-					local teams, count = try(
-						index + 1,
-						if isFirst then filled else other,
-						if isFirst then other else filled,
-						used + 1
-					)
-					if teams then
-						return teams, count
-					end
-				end
-			end
-		elseif #first + #second + #group <= teamSize * 2 then
-			local left, right = table.clone(first), table.clone(second)
-			for _, player in group do
-				table.insert(if #left <= #right and #left < teamSize then left else right, player)
-			end
-			if #left <= teamSize and #right <= teamSize then
-				local teams, count = try(index + 1, left, right, used + 1)
-				if teams then
-					return teams, count
-				end
+-- Remplit les deux équipes. Un membre va là où il se tient ; ceux qui ne sont pas là suivent leur chef.
+-- Un groupe entre en entier ou pas du tout, et les premiers arrivés passent d'abord.
+-- Renvoie les équipes, le nombre de groupes pris, et les équipes où un groupe trop grand attend.
+function MatchRules.fillTeams<T>(
+	groups: { Group<T> },
+	teamSize: number
+): ({ { T } }, number, { [number]: boolean })
+	local teams: { { T } } = { {}, {} }
+	local used = 0
+	local tooBig: { [number]: boolean } = {}
+	for _, group in groups do
+		local leaderTeam = group.Places[group.Members[1]]
+		local split: { { T } } = { {}, {} }
+		for _, member in group.Members do
+			table.insert(split[group.Places[member] or leaderTeam], member)
+		end
+		if #split[1] > teamSize or #split[2] > teamSize then
+			tooBig[leaderTeam] = true
+		elseif #teams[1] + #split[1] <= teamSize and #teams[2] + #split[2] <= teamSize then
+			used += 1
+			for team, members in split do
+				table.move(members, 1, #members, #teams[team] + 1, teams[team])
 			end
 		end
-		-- Ce groupe ne rentre pas : on essaie sans lui.
-		return try(index + 1, first, second, used)
 	end
-	return try(1, {}, {}, 0)
+	return teams, used, tooBig
 end
 
 return MatchRules

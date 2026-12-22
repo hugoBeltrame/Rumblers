@@ -173,8 +173,12 @@ Config.Match = {
 	RoundTime = 90,
 	RoundEndTime = 2.5,
 	MatchEndTime = 5,
-	QueueRadius = 7, -- distance au centre d'une plateforme de file d'attente
-	QueueDelay = 2, -- temps à attendre sur la plateforme, une fois assez de joueurs
+	QueueRadius = 5.5, -- distance au centre d'une plateforme de duel
+	QueueDelay = 2, -- temps à attendre une fois les deux équipes complètes
+}
+
+Config.Zone = {
+	SpawnProtection = 2, -- secondes sans prendre de coup en arrivant dans la zone d'entraînement
 }
 
 Config.Party = {

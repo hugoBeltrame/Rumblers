@@ -1,20 +1,13 @@
 --!strict
--- Mannequins pour s'entraîner seul. Vide la liste DUMMIES pour les enlever.
+-- Mannequins de la zone d'entraînement. Leur place est dans la map (pièces "DepartMannequin").
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local CombatService = require(script.Parent.CombatService)
 local NpcFactory = require(script.Parent.NpcFactory)
 
-type Dummy = { Name: string, Position: Vector3, Behavior: "Idle" | "Block" | "Attack" }
-
-local DUMMIES: { Dummy } = {
-	{ Name = "Mannequin", Position = Vector3.new(-14, 3.5, -34), Behavior = "Idle" },
-	{ Name = "Bloqueur", Position = Vector3.new(0, 3.5, -34), Behavior = "Block" },
-	{ Name = "Boxeur", Position = Vector3.new(14, 3.5, -34), Behavior = "Attack" },
-	-- Juste devant le mur, pour tester le stun du frontkick
-	{ Name = "Teste le frontkick", Position = Vector3.new(0, 3.5, -51), Behavior = "Idle" },
-}
+type Dummy = { Name: string, CFrame: CFrame, Behavior: string } -- "Idle", "Block" ou "Attack"
 
 local ATTACK_DISTANCE = 7
 local ATTACK_DELAY = 1.5
@@ -38,9 +31,7 @@ local function closestPlayer(position: Vector3): BasePart?
 end
 
 local function spawnDummy(dummy: Dummy)
-	-- Tourné vers le point de départ des joueurs
-	local facing = Vector3.new(dummy.Position.X, dummy.Position.Y, 0)
-	local model, root = NpcFactory.create(dummy.Name, CFrame.lookAt(dummy.Position, facing))
+	local model, root = NpcFactory.create(dummy.Name, dummy.CFrame)
 
 	local alive = true
 	local function respawn()
@@ -80,8 +71,12 @@ local function spawnDummy(dummy: Dummy)
 end
 
 function TrainingDummies.start()
-	for _, dummy in DUMMIES do
-		task.spawn(spawnDummy, dummy)
+	for _, point in CollectionService:GetTagged("DepartMannequin") do
+		task.spawn(spawnDummy, {
+			Name = point:GetAttribute("Nom") :: string,
+			CFrame = (point :: BasePart).CFrame,
+			Behavior = point:GetAttribute("Comportement") :: string,
+		})
 	end
 end
 

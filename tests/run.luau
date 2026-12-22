@@ -248,22 +248,41 @@ test("groupe : invitations expirées, groupe plein, changement de groupe", funct
 	assert(p:isLeader(2) and #p:members(2) == 2)
 end)
 
-test("équipes : un groupe reste ensemble, sauf s'il est trop grand", function()
-	local function show(groups: { { string } }, size: number): string
-		local teams = MatchRules.makeTeams(groups, size)
-		return if teams then table.concat(teams[1]) .. "/" .. table.concat(teams[2]) else "non"
+test("équipes : chacun va sur sa plateforme, un groupe suit son chef", function()
+	-- "ab1" : le groupe a, b dont le chef est sur la plateforme 1. "a1b2" : chacun sur la sienne.
+	local function show(texts: { string }, size: number): string
+		local groups = {}
+		for _, text in texts do
+			local group = { Members = {} :: { string }, Places = {} :: { [string]: number } }
+			for name, place in text:gmatch("(%a)(%d?)") do
+				table.insert(group.Members, name)
+				group.Places[name] = tonumber(place) :: any
+			end
+			table.insert(groups, group)
+		end
+		local teams, used, tooBig = MatchRules.fillTeams(groups, size)
+		local names = table.concat(teams[1]) .. "/" .. table.concat(teams[2]) .. " " .. used
+		return names .. (if next(tooBig) then " trop grand" else "")
 	end
-	assert(show({ { "a" } }, 1) == "non")
-	assert(show({ { "a" }, { "b" }, { "c" } }, 1) == "a/b")
-	assert(show({ { "a", "b" } }, 1) == "a/b")
-	assert(show({ { "a" }, { "b", "c" }, { "d" } }, 2) == "ad/bc")
-	assert(show({ { "a", "b" }, { "c", "d" } }, 2) == "ab/cd")
-	assert(show({ { "a", "b", "c", "d" } }, 2) == "ac/bd")
-	assert(show({ { "a", "b", "c" }, { "d" } }, 2) == "ac/bd")
-	assert(show({ { "a" }, { "b", "c", "d" } }, 2) ~= "non")
-	assert(show({ { "a", "b" }, { "c" } }, 2) == "non")
-	assert(show({ { "a", "b", "c" }, { "d", "e" }, { "f", "g" } }, 2) == "de/fg")
-	assert(select(2, MatchRules.makeTeams({ { "a", "b" } }, 1)) == 1)
+	assert(show({}, 1) == "/ 0")
+	assert(show({ "a1", "b1", "c2" }, 1) == "a/c 2")
+	assert(show({ "a1b", "c2" }, 1) == "/c 1 trop grand")
+	assert(show({ "a1b2" }, 1) == "a/b 1")
+	assert(show({ "a1b", "c2d" }, 2) == "ab/cd 2")
+	assert(show({ "a1", "b1c", "d2", "e1" }, 2) == "ae/d 3")
+	assert(show({ "a1bc2d2" }, 2) == "ab/cd 1")
+	assert(show({ "a2bcd", "e1", "f1", "g1", "h1" }, 4) == "efgh/abcd 5")
+end)
+
+test("protégé en arrivant, jusqu'à sa première attaque", function()
+	local f = Fighter.new()
+	f.protectedUntil = 12
+	assert(f:receiveHit(11, "Punch1", 0, true).Outcome == "Ignored" and not f:isStunned(11))
+	assert(f:receiveHit(12, "Punch1", 0, true).Outcome == "Hit")
+	f = Fighter.new()
+	f.protectedUntil = 12
+	assert(f:tryAttack(10, "Punch1", 1))
+	assert(f:receiveHit(10.5, "Punch1", 0, true).Outcome == "Hit")
 end)
 
 test("réglages : valeurs abîmées corrigées", function()

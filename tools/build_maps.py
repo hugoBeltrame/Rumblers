@@ -17,8 +17,8 @@ BLUE = [0.45, 0.72, 1.0]  # murs conseillés pour le wall run
 ORANGE = [1.0, 0.55, 0.15]  # barres
 YELLOW = [1.0, 0.82, 0.2]  # tyroliennes
 DARK = [0.35, 0.37, 0.43]
-GREEN = [0.45, 0.85, 0.55]
-RED = [0.95, 0.38, 0.42]
+NAVY = [0.12, 0.17, 0.33]
+CYAN = [0.25, 0.85, 1.0]
 
 # Quadrillage du modèle « Baseplate » de Roblox Studio
 GRID = "rbxassetid://6372755229"
@@ -36,7 +36,7 @@ def rotation(yaw, pitch=0.0):
     return [ca, sa * sb, sa * cb, 0, cb, -sb, -sa, ca * sb, ca * cb]
 
 
-def sign(text):
+def sign(text, color=WHITE):
     """Texte sur la face arrière (+z) d'une pièce."""
     label = {
         "name": "Texte",
@@ -44,10 +44,12 @@ def sign(text):
         "properties": {
             "Size": {"UDim2": [[1, 0], [1, 0]]},
             "BackgroundTransparency": 1,
-            "FontFace": {"family": "rbxasset://fonts/families/LuckiestGuy.json", "weight": "Regular", "style": "Normal"},
+            "FontFace": {
+                "family": "rbxasset://fonts/families/LuckiestGuy.json", "weight": "Regular", "style": "Normal",
+            },
             "Text": text,
             "TextScaled": True,
-            "TextColor3": ORANGE,
+            "TextColor3": color,
         },
     }
     return {
@@ -58,9 +60,15 @@ def sign(text):
     }
 
 
+def attributes(values):
+    kinds = {bool: "Bool", int: "Float64", float: "Float64", str: "String"}
+    return {name: {kinds[type(value)]: value} for name, value in values.items()}
+
+
 class Map:
-    def __init__(self, name, attributes=None):
-        self.name, self.attributes, self.parts = name, attributes, []
+    def __init__(self, name, attributes=None, origin=(0, 0)):
+        """origin : position (x, z) dans le monde, pour une map posée directement dans le Workspace."""
+        self.name, self.attributes, self.origin, self.parts = name, attributes, origin, []
         self.turned = False
 
     def pair(self, build):
@@ -69,14 +77,19 @@ class Map:
         build()
         self.turned = False
 
-    def part(self, name, size, position, yaw=0, color=WHITE, grid=True, pitch=0.0, wedge=False, tag=None, **props):
+    def part(self, name, size, position, yaw=0, color=WHITE, grid=True, pitch=0.0, wedge=False, tag=None,
+             upright=False, attrs=None, grid_color=(0, 0, 0), grid_transparency=0.8, **props):
+        """upright : cylindre posé à plat (Size = [hauteur, diamètre, diamètre])."""
         x, y, z = position
         if self.turned:
             x, z, yaw = -x, -z, yaw + 180
         properties = {
             "Anchored": True,
             "Size": rounded(size),
-            "CFrame": rounded([x, y, z] + rotation(yaw, pitch)),
+            "CFrame": rounded(
+                [x + self.origin[0], y, z + self.origin[1]]
+                + ([0, -1, 0, 1, 0, 0, 0, 0, 1] if upright else rotation(yaw, pitch))
+            ),
             "Color": color,
             "Material": "SmoothPlastic",
             "TopSurface": "Smooth",
@@ -85,6 +98,10 @@ class Map:
         }
         if tag:
             properties["Tags"] = [tag]
+        if attrs:
+            properties["Attributes"] = attributes(attrs)
+        if upright:
+            properties["Shape"] = "Cylinder"
         item = {"name": name, "className": "WedgePart" if wedge else "Part", "properties": properties}
         if grid:
             item["children"] = [
@@ -94,8 +111,8 @@ class Map:
                     "properties": {
                         "Face": face,
                         "Texture": GRID,
-                        "Color3": [0, 0, 0],
-                        "Transparency": 0.8,
+                        "Color3": list(grid_color),
+                        "Transparency": grid_transparency,
                         "StudsPerTileU": 8,
                         "StudsPerTileV": 8,
                     },
@@ -104,13 +121,17 @@ class Map:
             ]
         self.parts.append(item)
 
+    def write(self, text, color=WHITE):
+        """Écrit sur la dernière pièce posée."""
+        self.parts[-1].setdefault("children", []).append(sign(text, color))
+
     # --- Pièces simples ---
     def block(self, x, z, w, h, d, yaw=0, base=0, color=WHITE, name="Bloc"):
         self.part(name, [w, h, d], [x, base + h / 2, z], yaw, color)
 
-    def ramp(self, x, z, w, h, length, yaw=0):
+    def ramp(self, x, z, w, h, length, yaw=0, base=0):
         """yaw 0 : monte vers +z. 180 : vers -z. 90 : vers +x. -90 : vers -x."""
-        self.part("Rampe", [w, h, length], [x, h / 2, z], yaw, wedge=True)
+        self.part("Rampe", [w, h, length], [x, base + h / 2, z], yaw, wedge=True)
 
     def arch(self, x, z, w, h, d, yaw=0, leg=3, top=2.5):
         a = math.radians(yaw)
@@ -119,16 +140,16 @@ class Map:
             self.block(x + offset * math.cos(a), z - offset * math.sin(a), leg, h - top, d, yaw, name="Pied")
         self.block(x, z, w, top, d, yaw, base=h - top, name="Arche")
 
-    def table(self, x, z, w, h, d, leg=4.5, top=3):
+    def table(self, x, z, w, h, d, leg=4.5, top=3, base=0):
         for sx in (-1, 1):
             for sz in (-1, 1):
-                self.block(x + sx * (w - leg) / 2, z + sz * (d - leg) / 2, leg, h - top, leg, name="Pied")
-        self.block(x, z, w, top, d, base=h - top, name="Table")
+                self.block(x + sx * (w - leg) / 2, z + sz * (d - leg) / 2, leg, h - top, leg, base=base, name="Pied")
+        self.block(x, z, w, top, d, base=base + h - top, name="Table")
 
     def wallrun(self, x, z, w, h, d, base=0):
         self.block(x, z, w, h, d, base=base, color=BLUE, name="MurWallRun")
 
-    def bar(self, x, y, z, length, yaw=0, posts=False):
+    def bar(self, x, y, z, length, yaw=0, posts=False, ground=0):
         """yaw 0 : barre le long de x. Avec posts, deux poteaux la tiennent."""
         self.part("Barre", [length, 0.6, 0.6], [x, y, z], yaw, ORANGE, False, tag="Barre", CanCollide=False)
         if posts:
@@ -136,7 +157,7 @@ class Map:
             for side in (-1, 1):
                 offset = side * length / 2
                 px, pz = x + offset * math.cos(a), z - offset * math.sin(a)
-                self.part("Poteau", [0.8, y + 0.6, 0.8], [px, (y + 0.6) / 2, pz], yaw, DARK, False)
+                self.part("Poteau", [0.8, y + 0.6 - ground, 0.8], [px, (y + 0.6 + ground) / 2, pz], yaw, DARK, False)
 
     def zipline(self, start, end, poles=(None, None)):
         """poles : hauteur du sol sous chaque bout, pour poser un poteau (None = pas de poteau)."""
@@ -153,11 +174,19 @@ class Map:
                 height = point[1] - ground + 0.8
                 self.part("Poteau", [1, height, 1], [point[0], ground + height / 2, point[2]], 0, DARK, False, CanCollide=False)
 
-    def shell(self, w, d, wall=24, thick=5, ceiling=46):
-        """Sol, murs, et au-dessus des murs une barrière invisible pour ne pas sortir."""
+    def shell(self, w, d, wall=24, thick=5, ceiling=46, door=None):
+        """Sol, murs, et au-dessus des murs une barrière invisible pour ne pas sortir.
+        door : (largeur, hauteur) d'une ouverture dans le mur du fond (-z)."""
         self.part("Sol", [w, 2, d], [0, -1, 0], color=FLOOR)
         for side in (-1, 1):
-            self.part("Mur", [w + 2 * thick, wall + 2, thick], [0, wall / 2 - 1, side * (d + thick) / 2])
+            z = side * (d + thick) / 2
+            if door and side == -1:
+                width = (w + 2 * thick - door[0]) / 2
+                for left in (-1, 1):
+                    self.part("Mur", [width, wall + 2, thick], [left * (door[0] + width) / 2, wall / 2 - 1, z])
+                self.part("Mur", [door[0], wall - door[1], thick], [0, (wall + door[1]) / 2, z])
+            else:
+                self.part("Mur", [w + 2 * thick, wall + 2, thick], [0, wall / 2 - 1, z])
             self.part("Mur", [thick, wall + 2, d], [side * (w + thick) / 2, wall / 2 - 1, 0])
             hidden = dict(grid=False, Transparency=1, CanQuery=False, CastShadow=False)
             high = ceiling - wall
@@ -175,7 +204,7 @@ class Map:
     def model(self):
         model = {"className": "Model", "children": self.parts}
         if self.attributes:
-            model["properties"] = {"Attributes": {k: {"Float64": v} for k, v in self.attributes.items()}}
+            model["properties"] = {"Attributes": attributes(self.attributes)}
         return model
 
     def save(self):
@@ -205,7 +234,7 @@ def cube():
 
 def diagonale():
     """Moyenne : des murets de travers cassent les lignes de vue, une tyrolienne longe chaque côté."""
-    m = Map("Diagonale", {"JoueursMax": 4})
+    m = Map("Diagonale", {"JoueursMax": 6})
     m.shell(90, 130, wall=26)
     m.table(0, 0, 20, 12, 16)
 
@@ -229,7 +258,7 @@ def diagonale():
 
 def canyon():
     """Longue et étroite : un couloir de wall run au milieu, avec des barres pour monter sur les murs."""
-    m = Map("Canyon", {"JoueursMax": 4})
+    m = Map("Canyon", {"JoueursMax": 6})
     m.shell(72, 160, wall=28, ceiling=50)
     m.table(0, 0, 16, 12, 16)
 
@@ -252,8 +281,8 @@ def canyon():
 
 
 def tours():
-    """Grande, pour le 2v2 : quatre tours reliées au centre par des tyroliennes."""
-    m = Map("Tours", {"JoueursMax": 4, "JoueursMin": 4})
+    """Grande, du 2v2 au 4v4 : quatre tours reliées au centre par des tyroliennes."""
+    m = Map("Tours", {"JoueursMax": 8, "JoueursMin": 4})
     m.shell(140, 150, wall=30, ceiling=54)
     m.table(0, 0, 28, 16, 28, leg=5.5)
 
@@ -280,49 +309,178 @@ def tours():
     return m
 
 
+def booth(m, side, z, title, key, size, bots=False):
+    """Un stand de duel contre un mur : une plateforme ronde et un compteur par équipe."""
+    x, yaw = side * 50.5, -90 * side
+    m.block(x, z, 19, 0.8, 29, name="Estrade")
+    m.part("Enseigne", [22, 5, 1.5], [side * 40.6, 17, z], yaw, NAVY, False)
+    m.write(title)
+    m.part("Lampe", [0.4, 7, 7], [x, 19.7, z], color=[1, 0.95, 0.8], grid=False, upright=True, Material="Neon")
+    m.parts[-1]["children"] = [{
+        "name": "Lumiere", "className": "SpotLight",
+        "properties": {"Face": "Left", "Angle": 100, "Range": 26, "Brightness": 2, "Color": [1, 0.92, 0.75]},
+    }]
+    teams = [(1, 0)] if bots else [(1, 6.8), (2, -6.8)]
+    for team, offset in teams:
+        color = [0.45, 0.85, 0.55] if bots else (BLUE if team == 1 else ORANGE)
+        m.part(
+            f"Plateforme_{key}_{team}", [0.6, 10, 10], [x, 1.1, z + offset], color=color, grid=False, upright=True,
+            tag="PlateformeDuel", attrs={"Stand": key, "Equipe": team, "Taille": size, "Bots": bots},
+        )
+        m.part(f"Compteur_{key}_{team}", [9, 9, 0.4], [side * 59.6, 9, z + offset], yaw, WHITE, False)
+        m.write("SOLO" if bots else f"0/{size}", NAVY)
+
+
 def lobby():
-    """On apparaît face au grand portail des duels. Derrière : mannequins. À gauche : wall run. À droite : parcours."""
+    """Un hall : les stands de duel sur les côtés, la porte de l'entraînement au fond, des balcons au-dessus."""
     m = Map("Lobby")
-    m.shell(136, 150, wall=26, ceiling=50)
-    m.part("Spawn", [14, 1, 14], [0, 0.1, 42], grid=True, color=WHITE)
+    m.shell(120, 170, wall=44, ceiling=62, door=(44, 30))
+    m.part("Tapis", [18, 0.2, 134], [0, 0.1, -18], color=[0.72, 0.84, 0.98])
+    m.part("Spawn", [16, 1, 16], [0, 0.1, 62], color=WHITE)
     m.parts[-1]["className"] = "SpawnLocation"
     m.parts[-1]["properties"].update({"Neutral": True, "Duration": 0})
 
-    # Portail : une arche par file d'attente, et le nom du jeu au-dessus
-    for name, x, color in (("Bot", -25, GREEN), ("Duel1v1", 0, ORANGE), ("Duel2v2", 25, RED)):
-        m.arch(x, 0, 20, 15, 6, leg=3.5, top=3)
-        m.part(name, [12.5, 0.4, 12.5], [x, 0.2, 0], color=color)
-    m.block(0, 0, 70, 9, 6, base=15, name="Panneau")
-    m.parts[-1]["children"].append(sign("RUMBLERS"))
+    booth(m, -1, 34, "1V1", "1V1_A", 1)
+    booth(m, -1, 2, "2V2", "2V2", 2)
+    booth(m, -1, -30, "BOTS", "BOTS", 4, bots=True)
+    booth(m, 1, 34, "1V1", "1V1_B", 1)
+    booth(m, 1, 2, "3V3", "3V3", 3)
+    booth(m, 1, -30, "4V4", "4V4", 4)
+
+    # Grande arche avec le nom du jeu
+    m.arch(0, 20, 40, 21, 4, leg=5, top=7)
+    m.part("Titre", [30, 6, 0.4], [0, 17.5, 22.2], color=NAVY, grid=False)
+    m.write("RUMBLERS", ORANGE)
+
     for side in (-1, 1):
-        m.block(side * 24, 30, 14, 5, 5, side * 30)
-        m.block(side * 18, 58, 12, 7, 6, side * -20)
-        m.arch(side * 40, 62, 18, 11, 5)
+        # Balcon au-dessus des stands : on y monte par la rampe ou par la barre
+        m.block(side * 50.5, 2, 19, 2, 100, base=20, name="Balcon")
+        for z in (50, 18, -14, -46):
+            m.block(side * 42, z, 3, 20, 3, name="Pilier")
+        m.ramp(side * 50.5, 68.5, 12, 22, 33, 180)
+        m.wallrun(side * 59.8, 2, 0.4, 13, 92, base=24)
+        m.block(side * 50, -62, 14, 8, 10)
+        m.bar(side * 50, 16, -55, 12, posts=True)
+        # Murs de wall run de chaque côté de la porte
+        m.wallrun(side * 29, -60, 3, 20, 34)
+        # Bancs
+        m.block(side * 22, 52, 12, 4, 4, side * 25, name="Banc")
+        m.block(side * 26, -28, 4, 4, 14, name="Banc")
+    # Poutres du plafond
+    for z in (66, 34, 2, -30, -62):
+        m.block(0, z, 120, 3, 3, base=40, name="Poutre")
+    m.zipline([-44, 31.5, 44], [44, 30, 8], (22, 22))
+    m.zipline([44, 31.5, -8], [-44, 30, -44], (22, 22))
 
-    # Salle d'entraînement, derrière le portail (positions des mannequins : TrainingDummies.luau)
-    m.block(0, -58, 44, 14, 3, name="MurStun")
+    # Tableau des joueurs du serveur
+    m.part("Classement", [28, 22, 1], [-41, 31.5, -84.4], color=NAVY, grid=False)
+    m.write("EN LIGNE")
+    m.part("Conseils", [28, 22, 1], [41, 31.5, -84.4], color=NAVY, grid=False)
+    m.write("PASSE LA PORTE POUR T'ENTRAÎNER AVEC TOUT LE SERVEUR", CYAN)
+
+    # Porte de la zone d'entraînement : deux battants ouverts sur une salle bleue
+    dark = dict(color=[0.07, 0.12, 0.3], grid_color=CYAN, grid_transparency=0.25)
+    m.part("SolSalle", [44, 2, 34], [0, -1, -102], **dark)
+    m.part("PlafondSalle", [44, 2, 30], [0, 31, -104], **dark)
+    m.part("FondSalle", [48, 34, 2], [0, 15, -118], **dark)
+    m.part("Neon", [38, 12, 0.4], [0, 19, -116.7], color=[0.07, 0.12, 0.3], grid=False)
+    m.write("ENTRAÎNEMENT", CYAN)
+    m.part("CompteurZone", [18, 4, 0.4], [0, 9, -116.7], color=[0.07, 0.12, 0.3], grid=False)
+    m.write("0 JOUEUR")
     for side in (-1, 1):
-        m.block(side * 27, -34, 5, 7, 16)
+        m.part("MurSalle", [2, 34, 30], [side * 23, 15, -104], **dark)
+        m.block(side * 24.5, -80, 2, 30, 14, side * 25, name="Battant")
+        m.part("Bordure", [1, 30, 1], [side * 21.5, 15, -84.6], color=CYAN, grid=False, Material="Neon")
+    m.part("Bordure", [44, 1, 1], [0, 29.5, -84.6], color=CYAN, grid=False, Material="Neon")
+    m.part(
+        "PortailEntrainement", [42, 30, 1], [0, 15, -98], color=CYAN, grid=False, Material="Neon",
+        Transparency=0.75, CanCollide=False, CanQuery=False, CastShadow=False,
+    )
+    return m
 
-    # Couloir de wall run avec une barre, à gauche
-    m.wallrun(-61, -4, 3, 18, 64)
-    m.wallrun(-43, -4, 3, 18, 64)
-    m.bar(-52, 10, -20, 15)
-    m.block(-52, -58, 18, 9, 10)
 
-    # Parcours, à droite : rampe, plateforme, barre, puis tyrolienne au-dessus de la place
-    m.table(54, -44, 20, 12, 20)
-    m.block(54, -16, 14, 9, 10)
-    m.bar(54, 8, -27.5, 13, 90)
-    m.ramp(54, 12, 12, 16, 26)
-    m.block(54, 33, 14, 16, 16)
-    m.zipline([54, 23.5, 36], [-38, 13, 46], (16, 0))
+def entrainement():
+    """La zone d'entraînement de tout le serveur : 260 x 260, avec quatre étages et des tyroliennes partout."""
+    m = Map("Entrainement", origin=(-1000, 0))
+    m.shell(260, 260, wall=60, ceiling=90)
+
+    # Citadelle centrale : trois étages (14, 28 et 40)
+    m.table(0, 0, 44, 14, 44, leg=7)
+    m.table(0, 0, 30, 14, 30, leg=5, base=14)
+    m.block(0, 0, 18, 12, 18, base=28, name="Sommet")
+
+    def quarter(x, z):
+        """Une tour d'angle : base accessible par une rampe, sommet par une barre."""
+        sx, sz = (1 if x > 0 else -1), (1 if z > 0 else -1)
+        m.block(x, z, 28, 16, 28, name="BaseTour")
+        m.block(x, z, 14, 18, 14, base=16, name="Tour")
+        m.ramp(x, z + sz * 28, 12, 16, 28, 180 if sz > 0 else 0)
+        m.bar(x - sx * 10.5, 28, z, 7)
+        m.zipline([x - sx * 4, 41.5, z - sz * 4], [sx * 13, 35, sz * 13], (34, 28))
+
+    def half():
+        quarter(85, 85)
+        quarter(-85, 85)
+        m.ramp(0, 36, 12, 14, 28, 180)
+        m.bar(18.5, 21.5, 0, 7)
+        m.bar(12, 35, 0, 6)
+        # Tyrolienne le long du bord, d'une tour à l'autre
+        m.zipline([90, 41.5, 81], [90, 41, -81], (34, 34))
+        # Passerelle est / ouest
+        m.table(82, 0, 28, 18, 26, leg=6)
+        m.ramp(82, 27, 10, 18, 28, 180)
+        m.wallrun(56, 34, 3, 24, 40)
+        m.wallrun(56, -34, 3, 24, 40)
+        # Couloir nord / sud : wall run et barres sur deux niveaux
+        for x in (-15, 15):
+            m.wallrun(x, 84, 3, 26, 46)
+        m.bar(0, 10, 72, 27)
+        m.bar(0, 20, 84, 27)
+        m.bar(0, 10, 96, 27)
+        # Couvertures au sol
+        m.block(36, 44, 18, 8, 5, 35)
+        m.block(-36, 44, 18, 8, 5, -35)
+        m.arch(40, 72, 18, 12, 6)
+        m.arch(-40, 72, 18, 12, 6)
+        m.block(38, 100, 16, 7, 6)
+        m.block(-38, 100, 16, 7, 6)
+        m.block(112, 40, 8, 9, 18)
+        m.block(112, -40, 8, 9, 18)
+
+    m.pair(half)
+
+    invisible = dict(Transparency=1, CanCollide=False, CanQuery=False, CanTouch=False, CastShadow=False)
+
+    # Retour au lobby, au nord et au sud
+    def exit_door():
+        m.arch(0, 126, 18, 17, 6, leg=3)
+        m.part("EnseigneLobby", [14, 3.4, 0.4], [0, 19, 126], 180, NAVY, False)
+        m.write("LOBBY")
+        m.part(
+            "PortailLobby", [12, 14, 1], [0, 7, 126], color=ORANGE, grid=False, Material="Neon",
+            Transparency=0.6, CanCollide=False, CanQuery=False, CastShadow=False,
+        )
+
+    m.pair(exit_door)
+    for x, z in ((118, 0), (118, 60), (118, -60), (60, 118), (-60, 118), (26, 60)):
+        m.pair(lambda: m.part(
+            "DepartZone", [4, 1, 4], [x, 3.5, z], grid=False, tag="DepartZone", **invisible,
+        ))
+    # Le dernier est juste devant le mur, pour tester le stun du frontkick
+    for x, z, name, behavior in (
+        (28, 112, "Mannequin", "Idle"), (38, 112, "Bloqueur", "Block"),
+        (48, 112, "Boxeur", "Attack"), (28, 124, "Teste le frontkick", "Idle"),
+    ):
+        m.pair(lambda: m.part(
+            "DepartMannequin", [2, 1, 1], [x, 3.5, z], grid=False, tag="DepartMannequin",
+            attrs={"Nom": name, "Comportement": behavior}, **invisible,
+        ))
     return m
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for build in (lobby, cube, diagonale, canyon, tours):
+    for build in (lobby, entrainement, cube, diagonale, canyon, tours):
         result = build()
         result.save()
         print(f"{result.name} : {len(result.parts)} pièces")

@@ -29,6 +29,7 @@ type Fields = {
 	stunnedUntil: number,
 	heavyStun: boolean,
 	lastHurt: number,
+	protectedUntil: number, -- intouchable jusque-là, sauf s'il attaque
 	_busyUntil: number,
 	_cooldowns: { [string]: number },
 	_attack: ActiveAttack?,
@@ -51,6 +52,7 @@ function Fighter.new(): Fighter
 		stunnedUntil = 0,
 		heavyStun = false,
 		lastHurt = -math.huge,
+		protectedUntil = -math.huge,
 		_busyUntil = 0,
 		_cooldowns = {},
 		_attack = nil,
@@ -135,6 +137,7 @@ function Fighter.tryAttack(self: Fighter, now: number, attackId: string, seq: nu
 	end
 
 	self._chargeStart = nil
+	self.protectedUntil = -math.huge
 	self._lastPunch = punch or 0
 	self._lastPunchEnd = if punch then self._busyUntil else -math.huge
 	self._attack = {
@@ -231,7 +234,7 @@ function Fighter.receiveHit(
 	chargeAlpha: number,
 	inFront: boolean
 ): HitResult
-	if self.knockedOut then
+	if self.knockedOut or now < self.protectedUntil then
 		return { Outcome = "Ignored", Damage = 0, Knockback = 0 }
 	end
 	if now < self._dodgeUntil then

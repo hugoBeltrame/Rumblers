@@ -39,6 +39,7 @@
     },
     "Workspace": {
       "Map": { "$path": "maps/Lobby.model.json" },
+      "Entrainement": { "$path": "maps/Entrainement.model.json" },
       "$properties": {
         "StreamingEnabled": false
       }

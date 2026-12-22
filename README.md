@@ -21,19 +21,29 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les maps | `tools/build_maps.py`, puis `python3 tools/build_maps.py` |
 | les touches et réglages par défaut | `src/shared/PlayerSettings.luau` |
 | la manette et les boutons du téléphone | `src/client/Controls.luau` |
-| les mannequins | `src/server/TrainingDummies.luau` |
+| les mannequins | leur place : `tools/build_maps.py` (`DepartMannequin`), leur comportement : `src/server/TrainingDummies.luau` |
+| les stands de duel du lobby | `tools/build_maps.py` (`booth`) |
+| la zone d'entraînement et ses portails | `src/server/ZoneService.luau` |
 
 ## Les duels
 
-Dans le lobby, se placer sur une plateforme : contre un bot, 1v1 ou 2v2. Le premier à 5 manches gagne.
+Dans le lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
+quand les deux équipes sont complètes. Le stand BOTS (plateforme verte) se joue seul ou en groupe, contre autant
+de bots. Le premier à 5 manches gagne.
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
+
+## La zone d'entraînement
+
+La grande porte au fond du lobby mène à une très grande map où tout le serveur peut se battre librement, avec des
+mannequins. Après un K.O., on réapparaît sur place, protégé 2 secondes ou jusqu'à sa première attaque. Rien n'y est
+compté. Les portails orange ramènent au lobby. Dans le lobby, les coups ne font pas de dégâts.
 
 ## Les groupes
 
 Touche G : inviter les joueurs du serveur (4 maximum), exclure, quitter. Y / N pour répondre à une invitation.
-Le chef se place sur une plateforme et tout son groupe part avec lui, dans la même équipe si elle est assez
-grande. Un duel entre membres d'un même groupe ne compte pas dans les statistiques.
+Le chef se place sur une plateforme et tout son groupe part avec lui dans cette équipe, même depuis la zone
+d'entraînement. Pour jouer l'un contre l'autre, chacun se met sur sa plateforme. Un duel entre membres d'un même groupe ne compte pas dans les statistiques.
 
 ## Touches
 

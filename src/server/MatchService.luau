@@ -1,6 +1,7 @@
 --!strict
--- Files d'attente et duels en manches. Se placer sur une plateforme du lobby lance un duel.
+-- Stands de duel et duels en manches. Dans le lobby, chaque stand a une plateforme par équipe.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -14,6 +15,7 @@ local Bot = require(script.Parent.Bot)
 local CombatService = require(script.Parent.CombatService)
 local PartyService = require(script.Parent.PartyService)
 local StatsService = require(script.Parent.StatsService)
+local ZoneService = require(script.Parent.ZoneService)
 
 local MatchState = ReplicatedStorage.Remotes.MatchState
 local settings = Config.Match
@@ -36,7 +38,13 @@ type Match = {
 	Ranked: boolean, -- faux contre un bot ou entre amis : rien n'est compté
 }
 
-type Queue = { Pad: BasePart, Title: string, TeamSize: number, Bot: boolean, ReadySince: number? }
+type Booth = {
+	Pads: { BasePart }, -- une par équipe, une seule contre des bots
+	Counters: { TextLabel },
+	TeamSize: number,
+	Bots: boolean,
+	ReadySince: number?,
+}
 
 local MatchService = {}
 local matchOf: { [Player]: Match } = {}
@@ -74,7 +82,12 @@ end
 local function spawnPoint(match: Match, participant: Participant): CFrame
 	local mine = match.Arena:FindFirstChild(`Depart{participant.Team}`) :: BasePart
 	local other = match.Arena:FindFirstChild(`Depart{3 - participant.Team}`) :: BasePart
-	return CFrame.lookAt(mine.Position, other.Position) * CFrame.new((participant.Slot - 1) * 6, 0, 0)
+	local teamSize = 0
+	for _, ally in match.Participants do
+		teamSize += if ally.Team == participant.Team then 1 else 0
+	end
+	local side = (participant.Slot - (teamSize + 1) / 2) * 6
+	return CFrame.lookAt(mine.Position, other.Position) * CFrame.new(side, 0, 0)
 end
 
 local function setFrozen(match: Match, frozen: boolean)
@@ -332,6 +345,7 @@ local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boole
 				} :: Participant
 			)
 			matchOf[player] = match
+			ZoneService.leave(player)
 		end
 	end
 	if withBot then
@@ -394,94 +408,113 @@ local function isOn(player: Player, pad: BasePart): boolean
 	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= settings.QueueRadius and math.abs(offset.Y) < 8
 end
 
--- Les groupes en attente sur une plateforme. Il suffit que le chef y soit : tout son groupe le suit.
--- Renvoie aussi un message si quelqu'un est sur la plateforme mais ne peut pas partir.
-local function groupsOn(pad: BasePart, maxSize: number): ({ { Player } }, string?)
-	local groups: { { Player } } = {}
-	local problem: string? = nil
+-- Le numéro de la plateforme du stand sur laquelle se tient un joueur.
+local function platformOf(player: Player, booth: Booth): number?
+	for team, pad in booth.Pads do
+		if isOn(player, pad) then
+			return team
+		end
+	end
+	return nil
+end
+
+-- Les groupes en attente à un stand. Il suffit que le chef y soit : tout son groupe le suit.
+-- Renvoie aussi, par plateforme, pourquoi quelqu'un qui s'y tient ne peut pas partir.
+local function groupsAt(booth: Booth): ({ MatchRules.Group<Player> }, { [number]: string })
+	local groups: { MatchRules.Group<Player> } = {}
+	local problems: { [number]: string } = {}
 	for _, player in Players:GetPlayers() do
-		if not isAvailable(player) or not isOn(player, pad) then
+		local team = platformOf(player, booth)
+		if not team or not isAvailable(player) then
 			continue
 		end
 		local members = PartyService.membersOf(player)
 		if members[1] ~= player then
-			if not isOn(members[1], pad) then
-				problem = "Le chef du groupe doit venir"
+			if not platformOf(members[1], booth) then
+				problems[team] = "LE CHEF DOIT VENIR"
 			end
-		elseif #members > maxSize then
-			problem = "Groupe trop grand"
-		else
-			local ready = true
-			for _, member in members do
-				ready = ready and isAvailable(member)
-			end
-			if ready then
-				table.insert(groups, members)
-			else
-				problem = "Un membre du groupe est occupé"
+			continue
+		end
+		local places: { [Player]: number } = {}
+		local ready = true
+		for _, member in members do
+			ready = ready and isAvailable(member)
+			local place = platformOf(member, booth)
+			if place then
+				places[member] = place
 			end
 		end
-	end
-	return groups, problem
-end
-
-local function createLabel(pad: BasePart): TextLabel
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(11, 3.6)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
-	gui.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.LuckiestGuy
-	label.TextScaled = true
-	label.TextColor3 = pad.Color
-	label.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Parent = label
-	gui.Parent = pad
-	return label
-end
-
--- Les équipes prêtes à partir, ou nil. `ranked` est faux contre un bot ou entre amis du même groupe.
-local function findTeams(queue: Queue, groups: { { Player } }): ({ { Player } }?, boolean)
-	if queue.Bot then
-		return if groups[1] then { groups[1], {} } else nil, false
-	end
-	local teams, groupCount = MatchRules.makeTeams(groups, queue.TeamSize)
-	return teams, groupCount > 1
-end
-
-local function runQueue(queue: Queue)
-	local label = createLabel(queue.Pad)
-	local maxSize = if queue.Bot then queue.TeamSize else queue.TeamSize * 2
-	while true do
-		task.wait(0.25)
-		local groups, problem = groupsOn(queue.Pad, maxSize)
-		local teams, ranked = findTeams(queue, groups)
-		local status: string
-		if not teams then
-			queue.ReadySince = nil
-			local count = 0
-			for _, group in groups do
-				count += #group
-			end
-			status = problem or (if queue.Bot then "Viens ici" else `{math.min(count, maxSize)}/{maxSize}`)
-		elseif not freePosition() then
-			queue.ReadySince = nil
-			status = "Arènes occupées"
+		if ready then
+			table.insert(groups, { Members = members, Places = places })
 		else
-			local since = queue.ReadySince or now()
-			queue.ReadySince = since
-			status = "Départ !"
-			if now() - since >= settings.QueueDelay then
-				queue.ReadySince = nil
-				startMatch(teams, queue.Bot, ranked)
-			end
+			problems[team] = "UN MEMBRE EST OCCUPÉ"
 		end
-		label.Text = `{queue.Title}\n{status}`
 	end
+	return groups, problems
+end
+
+local function updateBooth(booth: Booth)
+	local groups, problems = groupsAt(booth)
+	if booth.Bots then
+		-- Un seul groupe à la fois, contre autant de bots.
+		groups = { groups[1] }
+	end
+	local teams, groupCount, tooBig = MatchRules.fillTeams(groups, booth.TeamSize)
+	for team in tooBig do
+		problems[team] = "GROUPE TROP GRAND"
+	end
+
+	local ready = if booth.Bots
+		then #teams[1] > 0
+		else #teams[1] == booth.TeamSize and #teams[2] == booth.TeamSize
+	local full = ready and not freePosition()
+	for team, counter in booth.Counters do
+		if ready then
+			counter.Text = if full then "ARÈNES OCCUPÉES" else "DÉPART !"
+		elseif problems[team] then
+			counter.Text = problems[team]
+		else
+			counter.Text = if booth.Bots then "SOLO OU GROUPE" else `{#teams[team]}/{booth.TeamSize}`
+		end
+	end
+
+	if not ready or full then
+		booth.ReadySince = nil
+		return
+	end
+	local since = booth.ReadySince or now()
+	booth.ReadySince = since
+	if now() - since >= settings.QueueDelay then
+		booth.ReadySince = nil
+		-- Entre amis du même groupe ou contre des bots, rien n'est compté.
+		startMatch(teams :: { { Player } }, booth.Bots, groupCount > 1)
+	end
+end
+
+local function findBooths(): { Booth }
+	local map = Workspace:WaitForChild("Map")
+	local booths: { [string]: Booth } = {}
+	for _, pad in CollectionService:GetTagged("PlateformeDuel") do
+		local key = pad:GetAttribute("Stand") :: string
+		local team = pad:GetAttribute("Equipe") :: number
+		local booth: Booth = booths[key]
+			or {
+				Pads = {},
+				Counters = {},
+				TeamSize = pad:GetAttribute("Taille") :: number,
+				Bots = pad:GetAttribute("Bots") :: boolean,
+				ReadySince = nil,
+			}
+		booths[key] = booth
+		booth.Pads[team] = pad :: BasePart
+		local counter = map:WaitForChild(`Compteur_{key}_{team}`)
+		booth.Counters[team] = counter:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
+	end
+	local list: { Booth } = {}
+	for _, booth in booths do
+		table.insert(list, booth)
+	end
+	return list
 end
 
 local function onKnockOut(victim: Model, attacker: Model?)
@@ -503,7 +536,8 @@ end
 local function canHit(attacker: Model, target: Model): boolean
 	local first, second = fighterOf[attacker], fighterOf[target]
 	if not first and not second then
-		return true -- dans le lobby, on s'entraîne librement
+		-- Hors d'un duel, on ne se bat que dans la zone d'entraînement.
+		return ZoneService.contains(attacker) and ZoneService.contains(target)
 	elseif not first or not second or first.Match ~= second.Match then
 		return false
 	end
@@ -527,9 +561,11 @@ end
 
 function MatchService.start()
 	CombatService.canHit = canHit
-	CombatService.canRespawn = function(player: Player)
+	local function isFree(player: Player): boolean
 		return matchOf[player] == nil
 	end
+	CombatService.canRespawn = isFree
+	ZoneService.canEnter = isFree
 	CombatService.onKnockOut(onKnockOut)
 
 	Players.PlayerRemoving:Connect(function(player: Player)
@@ -541,14 +577,13 @@ function MatchService.start()
 		matchOf[player] = nil
 	end)
 
-	local map = Workspace:WaitForChild("Map")
-	local queues: { Queue } = {
-		{ Pad = map:WaitForChild("Bot") :: BasePart, Title = "CONTRE DES BOTS", TeamSize = 2, Bot = true },
-		{ Pad = map:WaitForChild("Duel1v1") :: BasePart, Title = "DUEL 1V1", TeamSize = 1, Bot = false },
-		{ Pad = map:WaitForChild("Duel2v2") :: BasePart, Title = "DUEL 2V2", TeamSize = 2, Bot = false },
-	}
-	for _, queue in queues do
-		task.spawn(runQueue, queue)
+	for _, booth in findBooths() do
+		task.spawn(function()
+			while true do
+				task.wait(0.25)
+				updateBooth(booth)
+			end
+		end)
 	end
 end
 
