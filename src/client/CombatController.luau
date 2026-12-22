@@ -14,6 +14,7 @@ local Announcer = require(script.Parent.Announcer)
 local CameraController = require(script.Parent.CameraController)
 local Crowd = require(script.Parent.Crowd)
 local Effects = require(script.Parent.Effects)
+local EnemyBars = require(script.Parent.EnemyBars)
 local KnockOutEffects = require(script.Parent.KnockOutEffects)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
@@ -348,6 +349,9 @@ local function onEvent(kind: string, ...: any)
 	if kind == "Impact" then
 		local position: Vector3, impact: string, attacker: Model?, target: Model? = ...
 		Effects.impact(position, impact, target)
+		if target and (not current or target ~= current.Character) then
+			EnemyBars.hit(target, impact)
+		end
 		if target and Stadium.isHere(position) then
 			Crowd.react(impact)
 			if impact == "KO" then

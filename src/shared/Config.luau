@@ -213,11 +213,11 @@ Config.Bot = {
 	SlideDistance = 16, -- plus loin que ça, il glisse pour se rapprocher
 	SlidePause = 2,
 	JumpChance = 0.5, -- chance de sauter à chaque changement de direction pendant le combat
-	ReactionTime = 0.22, -- plus petit = bot plus fort
-	BlockChance = 0.35, -- chance de bloquer quand il voit un coup arriver
-	DodgeChance = 0.2,
+	ReactionTime = 0.3, -- plus petit = bot plus fort
+	BlockChance = 0.2, -- chance de bloquer quand il voit un coup arriver
+	DodgeChance = 0.1,
 	BlockTime = 0.6,
-	AttackPause = 0.4, -- pause moyenne entre deux enchaînements
+	AttackPause = 0.7, -- pause moyenne entre deux enchaînements
 	FrontKickChance = 0.25, -- sinon, combo de coups de poing
 	SlamPause = 7, -- temps moyen entre deux coups de pied vers le sol
 	SlamMinDistance = 6,
@@ -236,7 +236,7 @@ Config.Scene = {
 
 	SpotTime = 16, -- secondes pour qu'un projecteur fasse un aller-retour sur la map
 	SpotRadius = 9, -- taille du rond de lumière
-	SpotBrightness = 2.2,
+	SpotBrightness = 1,
 	-- Rien ne doit gêner la vue en combat : les faisceaux et les lasers restent au-dessus des joueurs.
 	BeamClearance = 16, -- un faisceau s'arrête à cette hauteur au-dessus de ce qu'il éclaire
 	DimDistance = 28, -- plus près que ça du joueur, un projecteur baisse sa lumière
@@ -244,22 +244,22 @@ Config.Scene = {
 	LaserWidth = 0.15,
 	LaserRise = 14, -- les lasers partent au-dessus des murs et montent encore
 	CelebrationTime = 4, -- durée du spectacle des néons, des lasers et du public après un K.O.
-	BodyLightTime = 11, -- temps pendant lequel les projecteurs restent sur le corps
-	BodyLightBrightness = 7, -- partagée entre les projecteurs braqués sur lui
+	BodyLightTime = 4, -- temps pendant lequel les projecteurs restent sur le corps
+	BodyLightBrightness = 1.2, -- partagée entre les projecteurs braqués sur lui
 	ConfettiCount = 120,
 	JumpHeight = 2.2, -- le public saute au K.O.
 }
 
 Config.Crowd = {
 	-- Le public ne s'entend que pendant un duel, et reste derrière la musique et les coups.
-	QuietVolume = 0.012, -- bruit de fond quand il ne se passe rien
-	LoudVolume = 0.022, -- au maximum de l'excitation
-	Reactions = { CrowdOoh = 0.018, CrowdRoar = 0.025, CrowdCheer = 0.025 } :: { [string]: number }, -- volume des cris
+	QuietVolume = 0.025, -- bruit de fond quand il ne se passe rien
+	LoudVolume = 0.045, -- au maximum de l'excitation
+	Reactions = { CrowdOoh = 0.035, CrowdRoar = 0.05, CrowdCheer = 0.05 } :: { [string]: number }, -- volume des cris
 	CalmTime = 9, -- secondes pour que le public se calme
 	ReactionPause = 2.5, -- temps minimum entre deux « ooh »
 }
 
-Config.HitVolume = 0.2 -- volume de tous les sons de combat ensemble (0 à 1)
+Config.HitVolume = 0.35 -- volume de tous les sons de combat ensemble (0 à 1)
 
 Config.Music = {
 	Volume = 0.03,
@@ -272,7 +272,7 @@ Config.Announcer = {
 	VoiceId = "11", -- voix Roblox « Narrator ». "3" et "5" : hommes américains
 	Pitch = -2,
 	Speed = 0.92,
-	Volume = 0.09,
+	Volume = 0.18,
 	Pause = 5, -- temps minimum entre deux annonces parlées (Roblox en limite le nombre)
 	BannerTime = 3.5,
 }

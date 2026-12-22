@@ -9,6 +9,7 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RecordedHits = require(ReplicatedStorage.Shared.RecordedHits)
 local SoundBank = require(ReplicatedStorage.Shared.SoundBank)
 local SoundIds = require(ReplicatedStorage.Shared.SoundIds)
 local ClientSettings = require(script.Parent.ClientSettings)
@@ -26,6 +27,22 @@ local function nextTake(name: string, count: number): number
 	end
 	lastTake[name] = take
 	return take
+end
+
+-- Un vrai coup enregistré, qui s'ajoute au son fabriqué.
+local function createRecorded(name: string): Sound?
+	local takes = RecordedHits[name]
+	if not takes or (SoundIds[name] or 0) ~= 0 then
+		return nil
+	end
+	local take = takes[nextTake("Vrai" .. name, #takes)]
+	local sound = Instance.new("Sound")
+	sound.SoundId = `rbxassetid://{take.Id}`
+	sound.Volume = take.Volume * Config.HitVolume * ClientSettings.values.Volume / 100
+	sound.PlaybackRegionsEnabled = true
+	sound.PlaybackRegion = take.Region
+	sound.PlaybackSpeed = take.Speed * (0.95 + math.random() * 0.1)
+	return sound
 end
 
 local function create(name: string): Sound?
@@ -57,14 +74,27 @@ function Sounds.start()
 			table.insert(list, sound)
 		end
 	end
+	for _, takes in RecordedHits do
+		for _, take in takes do
+			local sound = Instance.new("Sound")
+			sound.SoundId = `rbxassetid://{take.Id}`
+			table.insert(list, sound)
+		end
+	end
 	task.spawn(function()
 		ContentProvider:PreloadAsync(list)
 	end)
 end
 
+local function soundsFor(name: string): { Sound }
+	local list = {}
+	table.insert(list, create(name) :: any)
+	table.insert(list, createRecorded(name) :: any)
+	return list
+end
+
 function Sounds.play(name: string)
-	local sound = create(name)
-	if sound then
+	for _, sound in soundsFor(name) do
 		sound.Parent = SoundService
 		sound:Play()
 		Debris:AddItem(sound, MAX_DURATION)
@@ -72,15 +102,14 @@ function Sounds.play(name: string)
 end
 
 function Sounds.playAt(name: string, position: Vector3)
-	local sound = create(name)
-	if sound then
-		local attachment = Instance.new("Attachment")
-		attachment.Parent = Workspace.Terrain
-		attachment.WorldPosition = position
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = Workspace.Terrain
+	attachment.WorldPosition = position
+	Debris:AddItem(attachment, MAX_DURATION)
+	for _, sound in soundsFor(name) do
 		sound.RollOffMaxDistance = 120
 		sound.Parent = attachment
 		sound:Play()
-		Debris:AddItem(attachment, MAX_DURATION)
 	end
 end
 

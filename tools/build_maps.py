@@ -13,6 +13,8 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "maps"
 
 WHITE = [0.93, 0.94, 0.96]
+ARENA_WHITE = [0.69, 0.714, 0.8]  # plus sombre : dans les arènes, le blanc pur éblouit
+ARENAS = ("Cube", "Diagonale", "Canyon", "Tours")
 FLOOR = [0.82, 0.84, 0.88]
 BLUE = [0.45, 0.72, 1.0]  # murs conseillés pour le wall run
 ORANGE = [1.0, 0.55, 0.15]  # barres
@@ -111,7 +113,7 @@ class Map:
                 [x + self.origin[0], y, z + self.origin[1]]
                 + ([0, -1, 0, 1, 0, 0, 0, 0, 1] if upright else rotation(yaw, pitch))
             ),
-            "Color": color,
+            "Color": ARENA_WHITE if color == WHITE and self.name in ARENAS else color,
             "Material": "SmoothPlastic",
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth",
@@ -214,7 +216,8 @@ class Map:
             math.degrees(math.atan2(dx, dz)), pitch=-math.atan2(dy, flat), **props,
         )
 
-    def light(self, position, color, reach=60, brightness=1.2):
+    def light(self, position, color, reach=60, brightness=None):
+        brightness = brightness or (0.6 if self.name in ARENAS else 1.2)
         self.part("Ambiance", [1, 1, 1], position, **DECOR, Transparency=1)
         self.parts[-1]["children"] = [{
             "name": "Lumiere", "className": "PointLight",
