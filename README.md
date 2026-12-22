@@ -23,6 +23,8 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | la manette et les boutons du téléphone | `src/client/Controls.luau` |
 | les mannequins | leur place : `tools/build_maps.py` (`DepartMannequin`), leur comportement : `src/server/TrainingDummies.luau` |
 | les stands de duel du lobby | `tools/build_maps.py` (`booth`) |
+| la vitesse et la force des lumières | `src/shared/Config.luau` (`Scene`) |
+| les couleurs de néon de chaque map, les gradins, la pyramide | `tools/build_maps.py` (`NEONS`, `stadium`) |
 | la zone d'entraînement et ses portails | `src/server/ZoneService.luau` |
 
 ## Les duels
@@ -32,6 +34,9 @@ quand les deux équipes sont complètes. Le stand BOTS (plateforme verte) se jou
 de bots. Le premier à 5 manches gagne.
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
+
+Les 6 socles ronds et les 2 grandes estrades du lobby (`EmplacementBox_1` à `6`, `EspaceLibre_1` et `2`) sont vides
+exprès : ils attendent les box, la boutique, etc.
 
 ## La zone d'entraînement
 

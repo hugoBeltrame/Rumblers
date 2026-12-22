@@ -197,6 +197,15 @@ Config.Bot = {
 	KickChance = 0.3, -- sinon, combo de coups de poing
 }
 
+Config.Scene = {
+	-- Reste lent exprès : des flashs rapides peuvent provoquer des crises d'épilepsie.
+	WaveTime = 2.4, -- secondes pour qu'une vague de lumière monte la pyramide
+	DimLevel = 0.2, -- luminosité d'un néon entre deux vagues (0 à 1)
+	BeamSwing = 14, -- balancement des faisceaux, en degrés
+	BeamTime = 7,
+	ViewDistance = 450, -- au-delà, les lumières ne sont pas animées
+}
+
 Config.Debug = {
 	ShowHitboxes = true, -- montre la zone des coups, seulement dans Studio
 }

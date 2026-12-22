@@ -37,6 +37,24 @@
         "Health": { "$path": "src/character/Health.server.luau" }
       }
     },
+    "Lighting": {
+      "$properties": {
+        "Technology": "ShadowMap",
+        "ClockTime": 0,
+        "Brightness": 1.2,
+        "Ambient": [0.56, 0.55, 0.68],
+        "OutdoorAmbient": [0.56, 0.55, 0.68],
+        "GlobalShadows": true
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": { "Intensity": 0.7, "Size": 28, "Threshold": 1.1 }
+      },
+      "Couleurs": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": { "Contrast": 0.08, "Saturation": 0.15 }
+      }
+    },
     "Workspace": {
       "Map": { "$path": "maps/Lobby.model.json" },
       "Entrainement": { "$path": "maps/Entrainement.model.json" },
