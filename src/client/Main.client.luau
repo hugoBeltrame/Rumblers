@@ -16,6 +16,7 @@ local PartyHud = require(script.Parent.PartyHud)
 local SceneEffects = require(script.Parent.SceneEffects)
 local SceneLights = require(script.Parent.SceneLights)
 local SettingsMenu = require(script.Parent.SettingsMenu)
+local Streaks = require(script.Parent.Streaks)
 local TouchButtons = require(script.Parent.TouchButtons)
 
 local player = Players.LocalPlayer
@@ -34,6 +35,7 @@ end
 CameraController.start()
 MovementController.start()
 CombatController.start()
+Streaks.start()
 TouchButtons.start()
 Controls.setup()
 Hud.start()

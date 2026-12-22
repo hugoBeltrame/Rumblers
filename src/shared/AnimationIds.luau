@@ -6,21 +6,21 @@
 
 local AnimationIds = {
 	-- Déplacements (animations en boucle)
-	Idle = 0, -- garde, à l'arrêt
+	Idle = 126374031574233, -- garde, à l'arrêt
 	Walk = 0,
-	Run = 0,
-	Fall = 0,
+	Run = 122530911322287,
+	Fall = 110520423162024,
 	CrouchIdle = 0,
 	CrouchWalk = 0,
-	Slide = 0,
-	WallRunLeft = 0, -- mur à gauche
-	WallRunRight = 0, -- mur à droite
+	Slide = 126352456801961,
+	WallRunLeft = 86905527456940, -- mur à gauche
+	WallRunRight = 80696645047768, -- mur à droite
 	Zipline = 0, -- accroché à une tyrolienne
 
 	-- Déplacements (jouées une fois)
-	Jump = 0,
-	DoubleJump = 0,
-	WallJump = 0,
+	Jump = 98205273351738,
+	DoubleJump = 129698507446073,
+	WallJump = 71842485919811,
 	BarSwing = 0, -- s'accroche à une barre et se propulse
 	DodgeForward = 0,
 	DodgeBack = 0,
@@ -28,15 +28,15 @@ local AnimationIds = {
 	DodgeRight = 0,
 
 	-- Attaques. Les poings se donnent aussi en courant : n'animer que le haut du corps.
-	Punch1 = 0,
-	Punch2 = 0,
-	Punch3 = 0,
-	Punch4 = 0,
+	Punch1 = 89324269425875,
+	Punch2 = 109955648098904,
+	Punch3 = 72500889252776,
+	Punch4 = 74243107759531,
 	ChargeHold = 0, -- en boucle pendant la charge
 	ChargedPunch = 0,
-	FrontKick = 0,
-	GroundSlam = 0, -- coup de pied vers le sol : pose tenue pendant la chute, en boucle
-	GroundSlamLand = 0, -- l'impact au sol
+	FrontKick = 103086651680262,
+	GroundSlam = 96638307663301, -- coup de pied vers le sol : pose tenue pendant la chute, en boucle
+	GroundSlamLand = 139926496947253, -- l'impact au sol
 
 	-- Défense et réactions
 	BlockHold = 0, -- en boucle

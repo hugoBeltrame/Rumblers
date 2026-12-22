@@ -23,13 +23,13 @@ local SoundIds = {
 	Defeat = 0,
 
 	-- Le public du stade (fichiers prêts dans le dossier `sons/`)
-	CrowdLoop = 0, -- bruit de fond, en boucle : sons/stade_ambiance.ogg
-	CrowdOoh = 0, -- gros coup, mur, début de manche : sons/stade_ooh.ogg
-	CrowdRoar = 0, -- K.O. : sons/stade_cri_ko.ogg
-	CrowdCheer = 0, -- fin du duel : sons/stade_victoire.ogg
+	CrowdLoop = 97952809026409, -- bruit de fond, en boucle : sons/stade_ambiance.ogg
+	CrowdOoh = 95083602100450, -- gros coup, mur, début de manche : sons/stade_ooh.ogg
+	CrowdRoar = 71016050382605, -- K.O. : sons/stade_cri_ko.ogg
+	CrowdCheer = 138096650076212, -- fin du duel : sons/stade_victoire.ogg
 
 	-- La musique de combat. On peut en ajouter (Music2, Music3...) : le jeu en tire une au hasard par duel.
-	Music1 = 0, -- « Brute Force » : sons/musique_combat.mp3
+	Music1 = 86292588456935, -- « Brute Force » : sons/musique_combat.mp3
 }
 
 return SoundIds :: { [string]: number }
