@@ -73,6 +73,24 @@ local function returnToLobby(player: Player, character: Model)
 	character:PivotTo(spawnPart.CFrame + Vector3.new(random:NextNumber() * 10 - 5, 3.6, 0))
 end
 
+local function isReady(player: Player): boolean
+	local character = player.Character
+	return character ~= nil and CombatService.isReady(character) and ZoneService.canEnter(player)
+end
+
+-- Depuis les boutons du menu, sans passer par les portails.
+function ZoneService.goToZone(player: Player)
+	if isReady(player) and not training[player] then
+		enter(player, player.Character :: Model)
+	end
+end
+
+function ZoneService.goToLobby(player: Player)
+	if isReady(player) and training[player] then
+		returnToLobby(player, player.Character :: Model)
+	end
+end
+
 local function update(player: Player, entrance: BasePart, exits: { BasePart })
 	local character = player.Character
 	if not character or not CombatService.isReady(character) then

@@ -1,59 +1,81 @@
 --!strict
--- Interface : vie, garde, viseur, charge et rappel des touches.
+-- Interface de combat : vie, garde, viseur, charge, coups à la suite et temps d'attente des coups spéciaux.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
-local UserInputService = game:GetService("UserInputService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Announcer = require(script.Parent.Announcer)
 local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local Effects = require(script.Parent.Effects)
+local EndScreen = require(script.Parent.EndScreen)
 local LocalFighter = require(script.Parent.LocalFighter)
-local Announcer = require(script.Parent.Announcer)
 local MatchHud = require(script.Parent.MatchHud)
+local Place = require(script.Parent.Place)
+local Ui = require(script.Parent.Ui)
 
-local function keysText(): string
-	local key = ClientSettings.keyName
-	return `{key("Poing")} : poing (maintenir = chargé)   {key("Garde")} : garde   {key("Kick")} : frontkick   `
-		.. `Saut + {key("Kick")} : impact au sol\n{key("Esquive")} : esquive   {key("Sprint")} : sprint   `
-		.. `{key("Accroupi")} : accroupi / glissade   Espace près d'un mur : wall run\n`
-		.. `Espace en l'air : double saut   Espace près d'une barre ou d'une tyrolienne : s'accrocher   {key(
-			"Groupe"
-		)} : groupe   P : réglages`
-end
-
-local function cooldownText(title: string, id: string): string
-	local wait = CombatController.cooldown(id)
-	return if wait > 0 then string.format("%s : %.1f s", title, wait) else `{title} prêt`
-end
+local COMBO_TIME = 1.6 -- temps maximum entre deux coups réussis pour continuer la série
 
 local Hud = {}
 
-local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3): (Frame, Frame)
+local function bar(
+	parent: Instance,
+	position: UDim2,
+	size: UDim2,
+	color: Color3,
+	glow: boolean
+): (Frame, Frame)
 	local back = Instance.new("Frame")
 	back.AnchorPoint = Vector2.new(0.5, 1)
 	back.Position = position
 	back.Size = size
-	back.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-	back.BorderSizePixel = 0
+	if glow then
+		Ui.neon(back, color, 5, true)
+	else
+		back.BackgroundColor3 = Ui.INK
+		back.BackgroundTransparency = 0.2
+		Ui.round(back, 3)
+	end
 	back.Parent = parent
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Parent = back
 
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.BackgroundColor3 = color
 	fill.BorderSizePixel = 0
+	Ui.round(fill, if glow then 4 else 3)
 	fill.Parent = back
-	for _, frame in { back, fill } do
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = frame
-	end
 	return back, fill
+end
+
+type Ability = {
+	Id: string,
+	Action: string,
+	Box: Frame,
+	Stroke: UIStroke,
+	Icon: Frame,
+	Key: TextLabel,
+	Wait: TextLabel,
+}
+
+-- Une case par coup spécial, en bas à droite (sur téléphone, c'est sur les boutons).
+local function createAbility(
+	parent: Instance,
+	index: number,
+	icon: string,
+	id: string,
+	action: string
+): Ability
+	local box = Instance.new("Frame")
+	box.Position = UDim2.fromOffset((index - 1) * 82, 0)
+	box.Size = UDim2.fromOffset(70, 70)
+	local stroke = Ui.neon(box, Ui.BLUE, 6)
+	box.Parent = parent
+	local picture = Ui.icon(box, icon, UDim2.new(0.5, -16, 0, 8), 32, Ui.SKY)
+	local wait = Ui.title(box, "", UDim2.fromOffset(0, 6), UDim2.new(1, 0, 0, 36), 22)
+	local key = Ui.title(box, "", UDim2.new(0, 0, 1, -25), UDim2.new(1, 0, 0, 20), 13)
+	return { Id = id, Action = action, Box = box, Stroke = stroke, Icon = picture, Key = key, Wait = wait }
 end
 
 function Hud.start()
@@ -65,25 +87,51 @@ function Hud.start()
 		end
 	end)
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "RumblersHud"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
+	local gui = Ui.screen("RumblersHud", 0)
 
-	local _, health =
-		bar(gui, UDim2.new(0.5, 0, 1, -30), UDim2.fromOffset(320, 20), Color3.fromRGB(90, 220, 110))
-	local _, guard =
-		bar(gui, UDim2.new(0.5, 0, 1, -58), UDim2.fromOffset(240, 10), Color3.fromRGB(90, 180, 255))
-	local chargeBack, charge =
-		bar(gui, UDim2.new(0.5, 0, 0.5, 46), UDim2.fromOffset(110, 8), Color3.fromRGB(255, 150, 40))
-	local cooldown = MatchHud.text(gui, UDim2.new(0.5, 0, 1, -76), UDim2.fromOffset(300, 22), 18)
+	local life = Instance.new("Frame")
+	life.Name = "Vie"
+	life.AnchorPoint = Vector2.new(0.5, 1)
+	life.Position = UDim2.new(0.5, 0, 1, -22)
+	life.Size = UDim2.fromOffset(340, 50)
+	life.BackgroundTransparency = 1
+	life.Parent = gui
+	Ui.autoScale(life)
+	local healthBack, health = bar(life, UDim2.fromScale(0.5, 1), UDim2.fromOffset(340, 30), Ui.BLUE, true)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(Color3.fromRGB(120, 210, 235), Color3.new(1, 1, 1))
+	gradient.Parent = health
+	local healthText = Ui.title(healthBack, "", UDim2.new(), UDim2.fromScale(1, 1), 18)
+	healthText.ZIndex = 2
+	Ui.glowText(healthText, Ui.INK, 2)
+	local _, guard = bar(life, UDim2.new(0.5, 0, 1, -38), UDim2.fromOffset(260, 10), Ui.PINK, false)
+	local chargeBack, charge = bar(gui, UDim2.new(0.5, 0, 0.5, 46), UDim2.fromOffset(110, 8), Ui.PINK, false)
 
-	local keys = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 110), UDim2.fromOffset(900, 64), 16)
-	local function showKeys()
-		keys.Text = keysText()
-	end
-	ClientSettings.onChanged(showKeys)
-	showKeys()
+	local abilities = Instance.new("Frame")
+	abilities.AnchorPoint = Vector2.new(1, 1)
+	abilities.Position = UDim2.new(1, -24, 1, -22)
+	abilities.Size = UDim2.fromOffset(234, 70)
+	abilities.BackgroundTransparency = 1
+	abilities.Parent = gui
+	Ui.autoScale(abilities)
+	local boxes = {
+		createAbility(abilities, 1, "Kick", "FrontKick", "Kick"),
+		createAbility(abilities, 2, "Impact", "GroundSlam", "Kick"),
+		createAbility(abilities, 3, "Esquive", "Dodge", "Esquive"),
+	}
+
+	-- Les coups réussis à la suite, à droite du viseur
+	local combo = Instance.new("Frame")
+	combo.Position = UDim2.fromScale(0.62, 0.3)
+	combo.Size = UDim2.fromOffset(120, 72)
+	combo.BackgroundTransparency = 1
+	combo.Parent = gui
+	Ui.autoScale(combo)
+	local comboCount = Ui.title(combo, "", UDim2.new(), UDim2.new(1, 0, 0, 48), 42)
+	Ui.glowText(comboCount, Ui.PINK, 3)
+	local comboWord = Ui.title(combo, "COMBO", UDim2.fromOffset(0, 48), UDim2.new(1, 0, 0, 20), 15)
+	comboWord.TextColor3 = Ui.ROSE
+
 	MatchHud.start(gui)
 	Announcer.start(gui)
 
@@ -91,40 +139,56 @@ function Hud.start()
 	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
 	crosshair.Position = UDim2.fromScale(0.5, 0.5)
 	crosshair.BorderSizePixel = 0
+	Ui.round(crosshair, UDim.new(1, 0))
 	crosshair.Parent = gui
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = crosshair
 
 	local markerUntil = 0
+	local hits, comboUntil = 0, 0
 	Effects.onHitMarker = function()
-		markerUntil = os.clock() + 0.12
+		local now = os.clock()
+		markerUntil = now + 0.12
+		hits = if now < comboUntil then hits + 1 else 1
+		comboUntil = now + COMBO_TIME
+		comboCount.Text = `x{hits}`
 	end
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	RunService.RenderStepped:Connect(function()
+		gui.Enabled = not EndScreen.visible
+		local fighting = not Place.inLobby()
+		life.Visible = fighting
 		local current = LocalFighter.current
-		local life = if current and not LocalFighter.isKnockedOut()
-			then current.Humanoid.Health / current.Humanoid.MaxHealth
-			else 0
-		health.Size = UDim2.fromScale(math.clamp(life, 0, 1), 1)
+		local alive = current ~= nil and not LocalFighter.isKnockedOut()
+		local points = if current and alive then current.Humanoid.Health else 0
+		local share = if current then points / current.Humanoid.MaxHealth else 0
+		health.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+		health.BackgroundColor3 = if share < 0.3 then Ui.PINK else Ui.BLUE
+		healthText.Text = tostring(math.ceil(points))
 		guard.Size = UDim2.fromScale((LocalFighter.get("Guard") or 0) / Config.Combat.MaxGuard, 1)
 
 		local alpha = CombatController.chargeAlpha()
 		chargeBack.Visible = alpha > 0
 		charge.Size = UDim2.fromScale(alpha, 1)
+		combo.Visible = hits > 1 and os.clock() < comboUntil
 
-		cooldown.Text = cooldownText("Frontkick", "FrontKick")
-			.. "   "
-			.. cooldownText("Impact", "GroundSlam")
+		abilities.Visible = fighting and not Ui.isTouch()
+		if abilities.Visible then
+			local keyboard = Ui.isKeyboard()
+			for _, ability in boxes do
+				local wait = CombatController.cooldown(ability.Id)
+				ability.Icon.Visible = wait <= 0
+				ability.Wait.Text = if wait > 0 then string.format("%.1f", wait) else ""
+				ability.Stroke.Color = if wait > 0 then Ui.GREY else Ui.BLUE
+				local key = if keyboard then ClientSettings.keyName(ability.Action) else ""
+				ability.Key.Text = if ability.Id == "GroundSlam" and keyboard then `{key} EN L'AIR` else key
+				ability.Key.TextSize = if ability.Id == "GroundSlam" then 11 else 13
+			end
+		end
 
 		local hit = os.clock() < markerUntil
 		crosshair.Size = if hit then UDim2.fromOffset(14, 14) else UDim2.fromOffset(6, 6)
-		crosshair.BackgroundColor3 = if hit then Color3.fromRGB(255, 70, 70) else Color3.new(1, 1, 1)
-
-		keys.Visible = not MatchHud.inMatch
-			and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		crosshair.BackgroundColor3 = if hit then Ui.PINK else Color3.new(1, 1, 1)
 	end)
 end
 

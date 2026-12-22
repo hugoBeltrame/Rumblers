@@ -13,12 +13,11 @@ local Ui = require(script.Parent.Ui)
 
 local SettingsMenu = {}
 
+-- Remplacé dans start
+function SettingsMenu.toggle() end
+
 function SettingsMenu.start()
 	local gui = Ui.screen("RumblersSettings", 6)
-	local openButton =
-		Ui.button(gui, "Réglages", UDim2.fromOffset(158, 70), UDim2.fromOffset(130, 36), Ui.INK, nil)
-	openButton.AutoButtonColor = true
-
 	local menu: Ui.Menu
 	local waitingFor: string? = nil -- action dont on attend la nouvelle touche
 	local message = ""
@@ -28,29 +27,38 @@ function SettingsMenu.start()
 			return
 		end
 		menu.clear()
-		menu.title.Text = "Réglages"
+		menu.title.Text = "RÉGLAGES"
 		local values: any = ClientSettings.values
 
 		for index, range in PlayerSettings.Ranges do
 			local row = menu.row(index, range.Title)
-			local value: number = values[range.Name]
-			local function change(steps: number)
-				values[range.Name] = PlayerSettings.clamp(range, value + steps * range.Step)
-				ClientSettings.apply()
-				redraw()
+			local shown = Ui.label(row, "", UDim2.new(1, -62, 0, 0), UDim2.new(0, 48, 1, 0), 18)
+			shown.TextXAlignment = Enum.TextXAlignment.Right
+			shown.TextColor3 = Ui.SKY
+			local moveKnob: (number) -> ()
+			local function set(value: number)
+				value = PlayerSettings.clamp(range, value)
+				local changed = values[range.Name] ~= value
+				values[range.Name] = value
+				shown.Text = if range.Step < 1 then string.format("%.1f", value) else tostring(value)
+				moveKnob((value - range.Min) / (range.Max - range.Min))
+				if changed then
+					ClientSettings.apply()
+				end
 			end
-			local text = if range.Step < 1 then string.format("%.1f", value) else tostring(value)
-			Ui.button(row, "-", UDim2.new(1, -150, 0, 6), UDim2.fromOffset(38, 34), Ui.BLUE, function()
-				change(-1)
+			moveKnob = Ui.slider(row, UDim2.new(1, -254, 0, 0), UDim2.new(0, 136, 1, 0), function(alpha)
+				set(range.Min + alpha * (range.Max - range.Min))
 			end)
-			local shown = Ui.label(row, text, UDim2.new(1, -110, 0, 0), UDim2.new(0, 60, 1, 0), 20)
-			shown.TextXAlignment = Enum.TextXAlignment.Center
-			Ui.button(row, "+", UDim2.new(1, -46, 0, 6), UDim2.fromOffset(38, 34), Ui.BLUE, function()
-				change(1)
+			Ui.button(row, "-", UDim2.new(1, -302, 0, 8), UDim2.fromOffset(30, 30), Ui.BLUE, function()
+				set(values[range.Name] - range.Step)
 			end)
+			Ui.button(row, "+", UDim2.new(1, -100, 0, 8), UDim2.fromOffset(30, 30), Ui.BLUE, function()
+				set(values[range.Name] + range.Step)
+			end)
+			set(values[range.Name])
 		end
 
-		local place, size = UDim2.new(1, -146, 0, 6), UDim2.fromOffset(138, 34)
+		local place, size = UDim2.new(1, -158, 0, 6), UDim2.fromOffset(150, 34)
 		local sprint = menu.row(50, "Sprint automatique")
 		Ui.button(
 			sprint,
@@ -90,7 +98,7 @@ function SettingsMenu.start()
 		end
 	end
 
-	menu = Ui.menu(gui, 540, function(open)
+	menu = Ui.menu(gui, 540, 60, function(open)
 		waitingFor = nil
 		message = ""
 		if open then
@@ -104,9 +112,9 @@ function SettingsMenu.start()
 	Ui.button(
 		menu.panel,
 		"Tout remettre par défaut",
-		UDim2.new(0, 20, 1, -58),
-		UDim2.fromOffset(250, 40),
-		Ui.RED,
+		UDim2.new(0, 24, 1, -62),
+		UDim2.fromOffset(270, 40),
+		Ui.PINK,
 		function()
 			ClientSettings.values = PlayerSettings.default()
 			ClientSettings.apply()
@@ -116,9 +124,7 @@ function SettingsMenu.start()
 		end
 	)
 
-	openButton.Activated:Connect(function()
-		menu.toggle()
-	end)
+	SettingsMenu.toggle = menu.toggle
 	ContextActionService:BindAction("Reglages", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			menu.toggle()
@@ -149,10 +155,6 @@ function SettingsMenu.start()
 		end)
 	end)
 
-	ClientSettings.onChanged(function()
-		local keyboard = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-		openButton.Text = if keyboard then "Réglages [P]" else "Réglages"
-	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 

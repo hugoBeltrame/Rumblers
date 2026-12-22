@@ -60,7 +60,7 @@ def sign(text, color=WHITE):
             "Size": {"UDim2": [[1, 0], [1, 0]]},
             "BackgroundTransparency": 1,
             "FontFace": {
-                "family": "rbxasset://fonts/families/LuckiestGuy.json", "weight": "Regular", "style": "Normal",
+                "family": "rbxasset://fonts/families/Sarpanch.json", "weight": "Heavy", "style": "Normal",
             },
             "Text": text,
             "TextScaled": True,

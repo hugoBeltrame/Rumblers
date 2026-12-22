@@ -17,6 +17,7 @@ local PartyService = require(script.Parent.PartyService)
 local StatsService = require(script.Parent.StatsService)
 local ZoneService = require(script.Parent.ZoneService)
 
+local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 local MatchState = ReplicatedStorage.Remotes.MatchState
 local settings = Config.Match
 
@@ -28,6 +29,9 @@ type Participant = {
 	Character: Model?,
 	Alive: boolean,
 	Left: boolean,
+	KnockOuts: number,
+	Damage: number,
+	Choice: ("Replay" | "Lobby")?, -- sur l'écran de fin
 }
 
 type Match = {
@@ -35,10 +39,14 @@ type Match = {
 	Participants: { Participant },
 	Scores: { number },
 	Fighting: boolean,
+	Mode: string, -- « 1V1 », « 2V2 »... ou « BOTS »
+	StartedAt: number,
+	Over: boolean, -- l'écran de fin est affiché
 	Ranked: boolean, -- faux contre un bot ou entre amis : rien n'est compté
 }
 
 type Booth = {
+	Mode: string,
 	Pads: { BasePart }, -- une par équipe, une seule contre des bots
 	Counters: { TextLabel },
 	TeamSize: number,
@@ -56,9 +64,26 @@ local POSITION_SPACING = 600
 local usedPositions: { [number]: boolean } = {}
 local lastMap: string? = nil
 local random = Random.new()
+local booths: { Booth } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
+end
+
+-- Le nom affiché à côté du score : celui du joueur s'il est seul dans son équipe.
+local function sideName(match: Match, team: number, mine: boolean): string
+	local name = ""
+	local count = 0
+	for _, participant in match.Participants do
+		if participant.Team == team then
+			name = participant.Name
+			count += 1
+		end
+	end
+	if count == 1 then
+		return name
+	end
+	return if mine then "Ton équipe" else "Adversaires"
 end
 
 local function publish(match: Match, phase: string, extra: { [string]: any }?)
@@ -70,6 +95,10 @@ local function publish(match: Match, phase: string, extra: { [string]: any }?)
 				YourScore = match.Scores[team],
 				TheirScore = match.Scores[3 - team],
 				YourTeam = team,
+				YourName = sideName(match, team, true),
+				TheirName = sideName(match, 3 - team, false),
+				KnockOuts = participant.KnockOuts,
+				Damage = math.round(participant.Damage),
 			}
 			for key, value in extra or {} do
 				state[key] = value
@@ -237,14 +266,102 @@ local function playRound(match: Match): number
 	return result :: number
 end
 
+local function isAvailable(player: Player): boolean
+	local character = player.Character
+	return character ~= nil and matchOf[player] == nil and CombatService.isReady(character)
+end
+
+local function isOn(player: Player, pad: BasePart): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	local offset = character:GetPivot().Position - pad.Position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= settings.QueueRadius and math.abs(offset.Y) < 8
+end
+
+-- La meilleure plateforme pour ce mode : avec son groupe, sinon face à quelqu'un qui attend déjà.
+local function bestPad(player: Player, mode: string): BasePart?
+	local group = PartyService.membersOf(player)
+	local best: BasePart? = nil
+	local bestScore = -math.huge
+	for _, booth in booths do
+		if booth.Mode ~= mode then
+			continue
+		end
+		for team, pad in booth.Pads do
+			local score = 0
+			local allies = 0
+			for _, other in Players:GetPlayers() do
+				if other == player or not isAvailable(other) then
+					continue
+				elseif isOn(other, pad) then
+					allies += 1
+					score += if table.find(group, other) then 100 else 1
+				elseif booth.Pads[3 - team] and isOn(other, booth.Pads[3 - team]) then
+					score += 10
+				end
+			end
+			if allies >= booth.TeamSize then
+				score -= 1000 -- équipe déjà complète
+			end
+			if score > bestScore then
+				best, bestScore = pad, score
+			end
+		end
+	end
+	return best
+end
+
+-- Emmène un joueur à un stand du lobby. Le duel part ensuite comme s'il y était allé à pied.
+local function goToBooth(player: Player, mode: string)
+	local character = player.Character
+	local pad = bestPad(player, mode)
+	if not character or not pad or not isAvailable(player) then
+		return
+	end
+	ZoneService.leave(player)
+	local offset = Vector3.new(random:NextNumber() * 4 - 2, 3.6, random:NextNumber() * 4 - 2)
+	character:PivotTo(character:GetPivot().Rotation + pad.Position + offset)
+end
+
+local function everyoneChose(match: Match): boolean
+	for _, participant in match.Participants do
+		if participant.Player and not participant.Left and not participant.Choice then
+			return false
+		end
+	end
+	return true
+end
+
+local function returnToLobby(player: Player, replayMode: string?)
+	pcall(player.LoadCharacterAsync, player)
+	local deadline = now() + 5
+	while replayMode and now() < deadline do
+		if isAvailable(player) then
+			goToBooth(player, replayMode)
+			return
+		end
+		task.wait(0.1)
+	end
+end
+
 local function finish(match: Match, winner: number)
-	publish(match, "MatchEnd", { Winner = winner })
+	match.Over = true
+	publish(match, "MatchEnd", {
+		Winner = winner,
+		Duration = now() - match.StartedAt,
+		EndsAt = now() + settings.MatchEndTime,
+	})
 	for _, participant in match.Participants do
 		if participant.Player and not participant.Left and participant.Team == winner and match.Ranked then
 			StatsService.add(participant.Player, "Victoires")
 		end
 	end
-	task.wait(settings.MatchEndTime)
+	local deadline = now() + settings.MatchEndTime
+	while now() < deadline and not everyoneChose(match) do
+		task.wait(0.1)
+	end
 
 	for _, participant in match.Participants do
 		if participant.Character then
@@ -255,9 +372,7 @@ local function finish(match: Match, winner: number)
 		if player and not participant.Left then
 			matchOf[player] = nil
 			MatchState:FireClient(player, { Phase = "None" })
-			task.spawn(function()
-				pcall(player.LoadCharacterAsync, player)
-			end)
+			task.spawn(returnToLobby, player, if participant.Choice == "Replay" then match.Mode else nil)
 		end
 	end
 end
@@ -315,7 +430,7 @@ local function createArena(playerCount: number, position: number): Model
 end
 
 -- `teams` : les joueurs de chaque équipe. Contre des bots, la deuxième est vide.
-local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boolean)
+local function startMatch(teams: { { Player } }, mode: string, withBot: boolean, ranked: boolean)
 	local position = freePosition()
 	if not position then
 		return
@@ -328,6 +443,9 @@ local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boole
 		Participants = {},
 		Scores = { 0, 0 },
 		Fighting = false,
+		Mode = mode,
+		StartedAt = now(),
+		Over = false,
 		Ranked = ranked,
 	}
 	for team, players in teams do
@@ -342,6 +460,8 @@ local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boole
 					Character = nil,
 					Alive = false,
 					Left = false,
+					KnockOuts = 0,
+					Damage = 0,
 				} :: Participant
 			)
 			matchOf[player] = match
@@ -360,6 +480,8 @@ local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boole
 					Character = nil,
 					Alive = false,
 					Left = false,
+					KnockOuts = 0,
+					Damage = 0,
 				} :: Participant
 			)
 		end
@@ -392,20 +514,6 @@ local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boole
 		arena:Destroy()
 		usedPositions[position] = nil
 	end)
-end
-
-local function isAvailable(player: Player): boolean
-	local character = player.Character
-	return character ~= nil and matchOf[player] == nil and CombatService.isReady(character)
-end
-
-local function isOn(player: Player, pad: BasePart): boolean
-	local character = player.Character
-	if not character then
-		return false
-	end
-	local offset = character:GetPivot().Position - pad.Position
-	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= settings.QueueRadius and math.abs(offset.Y) < 8
 end
 
 -- Le numéro de la plateforme du stand sur laquelle se tient un joueur.
@@ -487,31 +595,32 @@ local function updateBooth(booth: Booth)
 	if now() - since >= settings.QueueDelay then
 		booth.ReadySince = nil
 		-- Entre amis du même groupe ou contre des bots, rien n'est compté.
-		startMatch(teams :: { { Player } }, booth.Bots, groupCount > 1)
+		startMatch(teams :: { { Player } }, booth.Mode, booth.Bots, groupCount > 1)
 	end
 end
 
 local function findBooths(): { Booth }
 	local map = Workspace:WaitForChild("Map")
-	local booths: { [string]: Booth } = {}
+	local byKey: { [string]: Booth } = {}
 	for _, pad in CollectionService:GetTagged("PlateformeDuel") do
 		local key = pad:GetAttribute("Stand") :: string
 		local team = pad:GetAttribute("Equipe") :: number
-		local booth: Booth = booths[key]
+		local booth: Booth = byKey[key]
 			or {
+				Mode = string.match(key, "^%w+") :: string, -- « 1V1_A » et « 1V1_B » : le même mode
 				Pads = {},
 				Counters = {},
 				TeamSize = pad:GetAttribute("Taille") :: number,
 				Bots = pad:GetAttribute("Bots") :: boolean,
 				ReadySince = nil,
 			}
-		booths[key] = booth
+		byKey[key] = booth
 		booth.Pads[team] = pad :: BasePart
 		local counter = map:WaitForChild(`Compteur_{key}_{team}`)
 		booth.Counters[team] = counter:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
 	end
 	local list: { Booth } = {}
-	for _, booth in booths do
+	for _, booth in byKey do
 		table.insert(list, booth)
 	end
 	return list
@@ -524,6 +633,9 @@ local function onKnockOut(victim: Model, attacker: Model?)
 	end
 	fighter.Participant.Alive = false
 	local killer = attacker and fighterOf[attacker]
+	if killer then
+		killer.Participant.KnockOuts += 1
+	end
 	if fighter.Match.Ranked and killer and killer.Participant.Player and fighter.Participant.Player then
 		StatsService.add(killer.Participant.Player, "KO")
 	end
@@ -555,6 +667,29 @@ local function participantOf(player: Player): (Match?, Participant?)
 	return nil, nil
 end
 
+local function onDamage(attacker: Model, amount: number)
+	local fighter = fighterOf[attacker]
+	if fighter then
+		fighter.Participant.Damage += amount
+	end
+end
+
+-- Les boutons de l'interface : aller à un stand, à l'entraînement, au lobby, ou rejouer.
+local function onLobbyRequest(player: Player, action: unknown, mode: unknown)
+	local match, participant = participantOf(player)
+	if match and participant then
+		if match.Over and (action == "Replay" or action == "Lobby") then
+			participant.Choice = action :: any
+		end
+	elseif action == "Duel" and typeof(mode) == "string" then
+		goToBooth(player, mode)
+	elseif action == "Training" then
+		ZoneService.goToZone(player)
+	elseif action == "Lobby" then
+		ZoneService.goToLobby(player)
+	end
+end
+
 function MatchService.start()
 	CombatService.canHit = canHit
 	local function isFree(player: Player): boolean
@@ -563,6 +698,8 @@ function MatchService.start()
 	CombatService.canRespawn = isFree
 	ZoneService.canEnter = isFree
 	CombatService.onKnockOut(onKnockOut)
+	CombatService.onDamage(onDamage)
+	LobbyRequest.OnServerEvent:Connect(onLobbyRequest)
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local _, participant = participantOf(player)
@@ -573,7 +710,8 @@ function MatchService.start()
 		matchOf[player] = nil
 	end)
 
-	for _, booth in findBooths() do
+	booths = findBooths()
+	for _, booth in booths do
 		task.spawn(function()
 			while true do
 				task.wait(0.25)

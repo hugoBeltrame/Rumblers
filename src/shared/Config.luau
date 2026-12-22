@@ -191,7 +191,7 @@ Config.Match = {
 	CountdownTime = 3,
 	RoundTime = 90,
 	RoundEndTime = 2.5,
-	MatchEndTime = 5,
+	MatchEndTime = 8, -- écran de fin ; il se ferme plus tôt quand tout le monde a choisi « Rejouer » ou « Lobby »
 	QueueRadius = 5.5, -- distance au centre d'une plateforme de duel
 	QueueDelay = 2, -- temps à attendre une fois les deux équipes complètes
 }

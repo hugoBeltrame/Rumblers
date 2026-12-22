@@ -5,12 +5,10 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local ClientSettings = require(script.Parent.ClientSettings)
-local MatchHud = require(script.Parent.MatchHud)
+local Place = require(script.Parent.Place)
 local Ui = require(script.Parent.Ui)
 
 local PartyRequest = ReplicatedStorage.Remotes.PartyRequest
@@ -28,6 +26,14 @@ function PartyHud.toggle() end
 local state: State = { Members = {}, Invites = {} }
 local invitedUntil: { [number]: number } = {} -- invitations que j'ai envoyées
 
+function PartyHud.size(): number
+	return math.max(#state.Members, 1)
+end
+
+function PartyHud.isLeader(): boolean
+	return #state.Members <= 1 or state.Members[1].Id == Players.LocalPlayer.UserId
+end
+
 local function isMember(id: number): boolean
 	for _, member in state.Members do
 		if member.Id == id then
@@ -41,16 +47,16 @@ function PartyHud.start()
 	local localPlayer = Players.LocalPlayer
 
 	local gui = Ui.screen("RumblersParty", 5)
-	-- Bouton et membres du groupe, en haut à gauche
-	local openButton =
-		Ui.button(gui, "Groupe [G]", UDim2.fromOffset(20, 70), UDim2.fromOffset(130, 36), Ui.BLUE, nil)
-	openButton.AutoButtonColor = true
-	local roster = Ui.label(gui, "", UDim2.fromOffset(24, 112), UDim2.fromOffset(240, 110), 18)
-	roster.TextColor3 = Color3.new(1, 1, 1)
-	roster.TextYAlignment = Enum.TextYAlignment.Top
-	local rosterStroke = Instance.new("UIStroke")
-	rosterStroke.Thickness = 2
-	rosterStroke.Parent = roster
+	-- Les membres du groupe, en haut à gauche
+	local roster = Ui.panel(gui, UDim2.fromOffset(20, 64), UDim2.fromOffset(230, 44), Ui.BLUE)
+	roster.Name = "Membres"
+	Ui.autoScale(roster)
+	local heading = Ui.title(roster, "GROUPE", UDim2.fromOffset(16, 8), UDim2.fromOffset(130, 26), 17)
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	heading.TextColor3 = Ui.SKY
+	local count = Ui.title(roster, "", UDim2.new(1, -76, 0, 8), UDim2.fromOffset(60, 26), 17)
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	local lines: { Frame } = {}
 
 	local menu: Ui.Menu
 	local leaveButton: TextButton
@@ -58,17 +64,18 @@ function PartyHud.start()
 	-- Invitation reçue, à droite. Les touches Y et N évitent de devoir libérer la souris.
 	local toast = Instance.new("Frame")
 	toast.AnchorPoint = Vector2.new(1, 0)
-	toast.Position = UDim2.new(1, -20, 0, 70)
-	toast.Size = UDim2.fromOffset(300, 104)
-	toast.BackgroundColor3 = Ui.PANEL
+	toast.Position = UDim2.new(1, -20, 0, 86)
+	toast.Size = UDim2.fromOffset(320, 114)
+	toast.Name = "Invitation"
+	Ui.neon(toast, Ui.PINK, 6, true)
+	Ui.autoScale(toast)
 	toast.Visible = false
 	toast.Parent = gui
-	Ui.round(toast, 12)
-	local toastText = Ui.label(toast, "", UDim2.fromOffset(16, 8), UDim2.new(1, -32, 0, 44), 18)
+	local toastText = Ui.label(toast, "", UDim2.fromOffset(16, 8), UDim2.new(1, -32, 0, 48), 18)
 	toastText.TextWrapped = true
 
 	local function currentInvite(): Invite?
-		if MatchHud.inMatch then
+		if Place.inMatch then
 			return nil -- on ne dérange pas pendant un duel
 		end
 		for _, invite in state.Invites do
@@ -89,8 +96,8 @@ function PartyHud.start()
 	local acceptButton = Ui.button(
 		toast,
 		"Accepter [Y]",
-		UDim2.fromOffset(14, 58),
-		UDim2.fromOffset(132, 34),
+		UDim2.fromOffset(14, 64),
+		UDim2.fromOffset(142, 36),
 		Ui.GREEN,
 		function()
 			answer("Accept")
@@ -99,33 +106,51 @@ function PartyHud.start()
 	local declineButton = Ui.button(
 		toast,
 		"Refuser [N]",
-		UDim2.fromOffset(154, 58),
-		UDim2.fromOffset(132, 34),
-		Ui.RED,
+		UDim2.fromOffset(164, 64),
+		UDim2.fromOffset(142, 36),
+		Ui.PINK,
 		function()
 			answer("Decline")
 		end
 	)
 
 	local function redraw()
-		local lines = {}
-		if #state.Members > 1 then
-			for _, member in state.Members do
-				table.insert(lines, if member.Leader then `★ {member.Name}` else member.Name)
-			end
+		for _, line in lines do
+			line:Destroy()
 		end
-		roster.Text = table.concat(lines, "\n")
-		menu.title.Text = `Groupe  {math.max(#state.Members, 1)}/{Config.Party.MaxSize}`
+		lines = {}
+		for index, member in state.Members do
+			local line = Instance.new("Frame")
+			line.Name = "Membre"
+			line.Position = UDim2.fromOffset(16, 10 + index * 28)
+			line.Size = UDim2.new(1, -32, 0, 28)
+			line.BackgroundTransparency = 1
+			line.Parent = roster
+			local dot = Instance.new("Frame")
+			dot.Position = UDim2.fromOffset(1, 9)
+			dot.Size = UDim2.fromOffset(10, 10)
+			dot.BackgroundColor3 = Ui.GREEN
+			Ui.round(dot, 5)
+			dot.Parent = line
+			Ui.label(line, member.Name, UDim2.fromOffset(20, 0), UDim2.new(1, -46, 1, 0), 17)
+			if member.Leader then
+				Ui.icon(line, "Chef", UDim2.new(1, -20, 0, 4), 20, Ui.ROSE)
+			end
+			table.insert(lines, line)
+		end
+		roster.Size = UDim2.fromOffset(230, 48 + #state.Members * 28)
+		count.Text = `{PartyHud.size()}/{Config.Party.MaxSize}`
+		menu.title.Text = `GROUPE  {PartyHud.size()}/{Config.Party.MaxSize}`
 		leaveButton.Visible = #state.Members > 1
 		if not menu.isOpen() then
 			return
 		end
 
 		menu.clear()
-		local leading = #state.Members <= 1 or state.Members[1].Id == localPlayer.UserId
+		local leading = PartyHud.isLeader()
 		local full = #state.Members >= Config.Party.MaxSize
 
-		local place, size = UDim2.new(1, -126, 0, 6), UDim2.fromOffset(118, 34)
+		local place, size = UDim2.new(1, -138, 0, 6), UDim2.fromOffset(130, 34)
 
 		-- D'abord les membres du groupe, puis les autres joueurs du serveur
 		for index, member in state.Members do
@@ -133,9 +158,9 @@ function PartyHud.start()
 				local me = member.Id == localPlayer.UserId
 				local frame = menu.row(index, if me then `{member.Name} (toi)` else member.Name)
 				if member.Leader then
-					Ui.button(frame, "★ Chef", place, size, Ui.BLUE, nil)
+					Ui.button(frame, "Chef", place, size, Ui.BLUE, nil)
 				elseif leading then
-					Ui.button(frame, "Exclure", place, size, Ui.RED, function()
+					Ui.button(frame, "Exclure", place, size, Ui.PINK, function()
 						PartyRequest:FireServer("Kick", member.Id)
 					end)
 				end
@@ -163,24 +188,23 @@ function PartyHud.start()
 		end
 	end
 
-	menu = Ui.menu(gui, 420, redraw)
+	menu = Ui.menu(gui, 440, 60, redraw)
 	leaveButton = Ui.button(
 		menu.panel,
 		"Quitter le groupe",
-		UDim2.new(0, 20, 1, -58),
-		UDim2.fromOffset(190, 40),
-		Ui.RED,
+		UDim2.new(0, 24, 1, -62),
+		UDim2.fromOffset(210, 40),
+		Ui.PINK,
 		function()
 			PartyRequest:FireServer("Leave")
 		end
 	)
 
 	function PartyHud.toggle()
-		if menu.isOpen() or not MatchHud.inMatch then
+		if menu.isOpen() or not Place.inMatch then
 			menu.toggle()
 		end
 	end
-	openButton.Activated:Connect(PartyHud.toggle)
 
 	ContextActionService:BindAction("RepondreInvitation", function(_, inputState, input)
 		if not currentInvite() or menu.isOpen() then
@@ -205,11 +229,10 @@ function PartyHud.start()
 
 	local nextRefresh = 0
 	RunService.RenderStepped:Connect(function()
-		if MatchHud.inMatch then
+		if Place.inMatch then
 			menu.setOpen(false)
 		end
-		openButton.Visible = not MatchHud.inMatch
-		roster.Visible = not MatchHud.inMatch
+		roster.Visible = #state.Members > 1 and Place.inLobby()
 		local invite = currentInvite()
 		toast.Visible = invite ~= nil and not menu.isOpen()
 		if invite then
@@ -227,8 +250,7 @@ function PartyHud.start()
 			end
 		end
 
-		local keyboard = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-		openButton.Text = if keyboard then `Groupe [{ClientSettings.keyName("Groupe")}]` else "Groupe"
+		local keyboard = Ui.isKeyboard()
 		acceptButton.Text = if keyboard then "Accepter [Y]" else "Accepter"
 		declineButton.Text = if keyboard then "Refuser [N]" else "Refuser"
 	end)

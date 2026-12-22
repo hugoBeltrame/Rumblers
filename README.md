@@ -21,7 +21,10 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les manches, le temps, la force du bot | `src/shared/Config.luau` (`Match` et `Bot`) |
 | les maps | `tools/build_maps.py`, puis `python3 tools/build_maps.py` |
 | les touches et réglages par défaut | `src/shared/PlayerSettings.luau` |
-| la manette et les boutons du téléphone | `src/client/Controls.luau` |
+| la manette | `src/client/Controls.luau` |
+| les boutons du téléphone | `src/client/TouchButtons.luau` |
+| le style des interfaces (couleurs, polices, boutons) | `src/client/Ui.luau` |
+| les icônes | `tools/build_icons.js` |
 | les mannequins | leur place : `tools/build_maps.py` (`DepartMannequin`), leur comportement : `src/server/TrainingDummies.luau` |
 | les stands de duel du lobby | `tools/build_maps.py` (`booth`) |
 | les lumières, projecteurs, lasers et le spectacle après un K.O. | `src/shared/Config.luau` (`Scene`) |
@@ -42,6 +45,16 @@ par objet, placés dans `lobby()`.
 Le lobby a trois espaces : le hall de départ avec la porte de l'entraînement, la salle des duels à gauche et la salle
 des box à droite. Dans celle-ci, les 6 socles (`EmplacementBox_1` à `6`) et l'estrade (`EspaceLibre_1`) sont vides
 exprès : ils attendent les box, la boutique, etc.
+
+Le bouton JOUER du lobby emmène directement au bon stand, de préférence face à quelqu'un qui attend déjà. À la fin d'un
+duel, « Rejouer » remet chacun au stand du même mode.
+
+## Les interfaces
+
+Tout est en style néon : fond bleu nuit, bleu pour soi, rose pour l'adversaire et le bouton principal. Les pièces
+communes (panneaux, boutons, icônes, menus) sont dans `Ui.luau`, et tout s'adapte à la taille de l'écran.
+Le lobby est dans `LobbyHud.luau`, le combat dans `Hud.luau`, le score dans `MatchHud.luau`, la fin de duel dans
+`EndScreen.luau`. Les icônes viennent de Phosphor (licence MIT).
 
 ## La zone d'entraînement
 
@@ -83,6 +96,9 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Glissade (en bougeant), sinon accroupi | C ou Ctrl | B |
 | Double saut | Espace en l'air | A |
 | Réglages | P | flèche bas |
+| Choisir un mode de jeu | J | Y |
+| Zone d'entraînement / retour au lobby | T | menu Jouer |
+| Liste des touches | H | |
 | Menu de groupe | G | flèche haut |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |

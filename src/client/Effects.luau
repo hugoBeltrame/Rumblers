@@ -1,5 +1,5 @@
 --!strict
--- Effets cartoon des coups : éclat, onomatopée et étoiles au-dessus d'un ennemi étourdi.
+-- Effets des coups : éclat, onomatopée et étoiles au-dessus d'un ennemi étourdi.
 
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Sounds = require(script.Parent.Sounds)
+local Ui = require(script.Parent.Ui)
 
 type Style = { Words: { string }, Color: Color3, Size: number }
 
@@ -34,15 +35,16 @@ local function billboard(adornee: Instance, text: string, color: Color3, height:
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.LuckiestGuy
+	label.FontFace = Ui.TITLE_FONT
 	label.TextScaled = true
 	label.Text = text
-	label.TextColor3 = color
+	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Rotation = math.random(-14, 14)
 	label.Parent = gui
 
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
+	stroke.Color = color
+	stroke.Thickness = 4
 	stroke.Parent = label
 	return gui
 end

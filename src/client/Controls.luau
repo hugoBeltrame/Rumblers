@@ -1,19 +1,19 @@
 --!strict
 -- Relie les touches aux actions. Les touches du clavier par défaut sont dans src/shared/PlayerSettings.luau ;
--- ici, il y a la manette et les boutons du téléphone.
+-- ici, il y a la manette. Les boutons du téléphone sont dans TouchButtons.luau.
 
 local ContextActionService = game:GetService("ContextActionService")
 
 local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local MovementController = require(script.Parent.MovementController)
+local LobbyHud = require(script.Parent.LobbyHud)
 local PartyHud = require(script.Parent.PartyHud)
+local TouchButtons = require(script.Parent.TouchButtons)
 
 type Binding = {
 	Name: string,
-	Gamepad: Enum.KeyCode,
-	TouchTitle: string?,
-	TouchPosition: UDim2?,
+	Gamepad: Enum.KeyCode?,
 	Run: (pressed: boolean, input: InputObject) -> (),
 }
 
@@ -38,8 +38,6 @@ local BINDINGS: { Binding } = {
 	{
 		Name = "Poing",
 		Gamepad = Enum.KeyCode.ButtonR2,
-		TouchTitle = "Poing",
-		TouchPosition = UDim2.new(1, -170, 1, -90),
 		Run = function(pressed)
 			if pressed then
 				CombatController.pressPunch()
@@ -51,8 +49,6 @@ local BINDINGS: { Binding } = {
 	{
 		Name = "Garde",
 		Gamepad = Enum.KeyCode.ButtonL2,
-		TouchTitle = "Garde",
-		TouchPosition = UDim2.new(1, -240, 1, -90),
 		Run = function(pressed)
 			CombatController.setBlock(pressed)
 		end,
@@ -60,22 +56,16 @@ local BINDINGS: { Binding } = {
 	{
 		Name = "Kick",
 		Gamepad = Enum.KeyCode.ButtonX,
-		TouchTitle = "Kick",
-		TouchPosition = UDim2.new(1, -170, 1, -160),
 		Run = onPress(CombatController.kick),
 	},
 	{
 		Name = "Esquive",
 		Gamepad = Enum.KeyCode.ButtonR1,
-		TouchTitle = "Esquive",
-		TouchPosition = UDim2.new(1, -240, 1, -160),
 		Run = onPress(CombatController.dodge),
 	},
 	{
 		Name = "Accroupi",
 		Gamepad = Enum.KeyCode.ButtonB,
-		TouchTitle = "Glisse",
-		TouchPosition = UDim2.new(1, -170, 1, -230),
 		Run = function(pressed)
 			MovementController.setCrouch(pressed)
 		end,
@@ -101,6 +91,25 @@ local BINDINGS: { Binding } = {
 			PartyHud.toggle()
 		end),
 	},
+	{
+		Name = "Jouer",
+		Gamepad = Enum.KeyCode.ButtonY,
+		Run = onPress(function()
+			LobbyHud.togglePlay()
+		end),
+	},
+	{
+		Name = "Training",
+		Run = onPress(function()
+			LobbyHud.toggleTraining()
+		end),
+	},
+	{
+		Name = "Touches",
+		Run = onPress(function()
+			LobbyHud.toggleHelp()
+		end),
+	},
 }
 
 local Controls = {}
@@ -108,8 +117,12 @@ local active = false
 
 function Controls.start()
 	active = true
+	TouchButtons.setEnabled(true)
 	for _, binding in BINDINGS do
-		local inputs = { ClientSettings.inputOf(binding.Name), binding.Gamepad }
+		local inputs = { ClientSettings.inputOf(binding.Name) }
+		if binding.Gamepad then
+			table.insert(inputs, binding.Gamepad)
+		end
 		-- Ctrl sert aussi à s'accroupir, sauf si le joueur l'a donné à une autre action.
 		if binding.Name == "Accroupi" and not isUsed("LeftControl") then
 			table.insert(inputs, Enum.KeyCode.LeftControl)
@@ -121,17 +134,14 @@ function Controls.start()
 				binding.Run(false, input)
 			end
 			return Enum.ContextActionResult.Sink
-		end, binding.TouchTitle ~= nil, table.unpack(inputs))
-		if binding.TouchTitle and binding.TouchPosition then
-			ContextActionService:SetTitle(binding.Name, binding.TouchTitle)
-			ContextActionService:SetPosition(binding.Name, binding.TouchPosition)
-		end
+		end, false, table.unpack(inputs))
 	end
 end
 
 -- Coupe les touches et relâche celles qui étaient maintenues.
 function Controls.stop()
 	active = false
+	TouchButtons.setEnabled(false)
 	for _, binding in BINDINGS do
 		ContextActionService:UnbindAction(binding.Name)
 	end
@@ -139,6 +149,17 @@ function Controls.stop()
 	CombatController.setBlock(false)
 	MovementController.setCrouch(false)
 	MovementController.sprintHeld = false
+end
+
+function Controls.setup()
+	for _, binding in BINDINGS do
+		TouchButtons.connect(binding.Name, function(pressed: boolean, input: InputObject)
+			if active or not pressed then
+				binding.Run(pressed, input)
+			end
+		end)
+	end
+	Controls.start()
 end
 
 ClientSettings.onChanged(function()

@@ -11,10 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local ClientSettings = require(script.Parent.ClientSettings)
-local MatchHud = require(script.Parent.MatchHud)
-
-local WHITE = Color3.new(1, 1, 1)
-local YELLOW = Color3.fromRGB(255, 225, 70)
+local Ui = require(script.Parent.Ui)
 
 local settings = Config.Announcer
 
@@ -111,13 +108,20 @@ end
 
 function Announcer.start(gui: ScreenGui)
 	-- En haut de l'écran, pour ne pas cacher le combat.
-	local title = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 178), UDim2.fromOffset(700, 44), 38)
-	title.Font = Enum.Font.LuckiestGuy
-	title.TextColor3 = YELLOW
-	local subtitle = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 208), UDim2.fromOffset(700, 28), 24)
-	subtitle.TextColor3 = WHITE
-	title.Visible = false
-	subtitle.Visible = false
+	local banner = Instance.new("Frame")
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.Position = UDim2.fromScale(0.5, 0.16)
+	banner.Size = UDim2.fromOffset(800, 80)
+	banner.BackgroundTransparency = 1
+	banner.Visible = false
+	banner.Parent = gui
+	Ui.autoScale(banner, Vector2.new(800, 1))
+	local title = Ui.title(banner, "", UDim2.fromScale(0.5, 0.3), UDim2.fromOffset(800, 46), 36)
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	Ui.glowText(title, Ui.PINK, 3)
+	local subtitle = Ui.label(banner, "", UDim2.fromOffset(0, 48), UDim2.fromOffset(800, 28), 22)
+	subtitle.TextXAlignment = Enum.TextXAlignment.Center
+	Ui.glowText(subtitle, Ui.INK, 2)
 	local scale = Instance.new("UIScale")
 	scale.Parent = title
 
@@ -127,15 +131,13 @@ function Announcer.start(gui: ScreenGui)
 		local id = shown
 		title.Text = `{victim} KNOCKED OUT !`
 		subtitle.Text = if killer ~= "" then `by {killer}` else ""
-		title.Visible = true
-		subtitle.Visible = true
+		banner.Visible = true
 		scale.Scale = 1.5
 		local info = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		TweenService:Create(scale, info, { Scale = 1 }):Play()
 		task.delay(settings.BannerTime, function()
 			if id == shown then
-				title.Visible = false
-				subtitle.Visible = false
+				banner.Visible = false
 			end
 		end)
 	end

@@ -35,6 +35,9 @@ PlayerSettings.Actions = {
 	{ Name = "Accroupi", Key = "C" },
 	{ Name = "Sprint", Key = "LeftShift" },
 	{ Name = "Groupe", Key = "G" },
+	{ Name = "Jouer", Key = "J" },
+	{ Name = "Training", Key = "T" },
+	{ Name = "Touches", Key = "H" },
 }
 
 local ALLOWED: { [string]: boolean } = {}

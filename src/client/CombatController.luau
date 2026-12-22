@@ -243,8 +243,11 @@ function CombatController.chargeAlpha(): number
 	return if charging and pressedAt then CombatRules.chargeAlpha(os.clock() - pressedAt) else 0
 end
 
--- Pour l'interface : secondes restantes avant de pouvoir refaire ce coup
+-- Pour l'interface : secondes restantes avant de pouvoir refaire ce coup (ou l'esquive, « Dodge »)
 function CombatController.cooldown(id: string): number
+	if id == "Dodge" then
+		return math.max(0, dodgeReadyAt - os.clock())
+	end
 	return math.max(0, (cooldowns[id] or 0) - os.clock())
 end
 
