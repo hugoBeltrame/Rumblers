@@ -306,7 +306,8 @@ class Map:
                     shade = chance.uniform(0.6, 1.4)
                     self.part(
                         "Public", [1.6, height, 2.4], [x, top + height / 2, z],
-                        color=rounded([0.36 * shade, 0.33 * shade, 0.55 * shade]), **DECOR,
+                        color=rounded([0.36 * shade, 0.33 * shade, 0.55 * shade]),
+                        tag="Public", attrs={"Phase": round(chance.random(), 3)}, **DECOR,
                     )
                     if chance.random() < 0.35:
                         self.neon(

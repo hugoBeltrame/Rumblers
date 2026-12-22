@@ -17,6 +17,7 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | dégâts, vitesses, reculs, durées, caméra | `src/shared/Config.luau` |
 | les animations | `src/shared/AnimationIds.luau` |
 | les sons | `src/shared/SoundIds.luau` |
+| la voix de l'annonceur, le volume du public | `src/shared/Config.luau` (`Announcer` et `Crowd`) |
 | les manches, le temps, la force du bot | `src/shared/Config.luau` (`Match` et `Bot`) |
 | les maps | `tools/build_maps.py`, puis `python3 tools/build_maps.py` |
 | les touches et réglages par défaut | `src/shared/PlayerSettings.luau` |
@@ -44,6 +45,12 @@ exprès : ils attendent les box, la boutique, etc.
 La grande porte au fond du lobby mène à une très grande map où tout le serveur peut se battre librement, avec des
 mannequins. Après un K.O., on réapparaît sur place, protégé 2 secondes ou jusqu'à sa première attaque. Rien n'y est
 compté. Les portails orange ramènent au lobby. Dans le lobby, les coups ne font pas de dégâts.
+
+## Les sons du public
+
+Les fichiers sont dans `sons/` (fabriqués par `tools/build_sounds.py`). Pour les entendre dans le jeu : les importer
+dans Roblox avec le compte qui publie le jeu, puis coller leurs numéros dans `src/shared/SoundIds.luau` (`Crowd...`).
+L'annonceur n'a besoin d'aucun fichier : c'est la voix de synthèse de Roblox.
 
 ## Les groupes
 

@@ -214,7 +214,28 @@ Config.Scene = {
 	LaserTime = 12,
 	LaserWidth = 0.15,
 	LaserRise = 14, -- les lasers partent au-dessus des murs et montent encore
-	CelebrationTime = 2.8, -- durée du spectacle après un K.O.
+	CelebrationTime = 4, -- durée du spectacle des néons, des lasers et du public après un K.O.
+	BodyLightTime = 11, -- temps pendant lequel les projecteurs restent sur le corps
+	BodyLightBrightness = 7, -- partagée entre les projecteurs braqués sur lui
+	ConfettiCount = 120,
+	JumpHeight = 2.2, -- le public saute au K.O.
+}
+
+Config.Crowd = {
+	LobbyVolume = 0.08,
+	QuietVolume = 0.18, -- bruit de fond quand il ne se passe rien
+	LoudVolume = 0.6, -- au maximum de l'excitation
+	CalmTime = 9, -- secondes pour que le public se calme
+	ReactionPause = 2.5, -- temps minimum entre deux « ooh »
+}
+
+Config.Announcer = {
+	VoiceId = "11", -- voix Roblox « Narrator ». "3" et "5" : hommes américains
+	Pitch = -2,
+	Speed = 0.92,
+	Volume = 1.4,
+	Pause = 5, -- temps minimum entre deux annonces parlées (Roblox en limite le nombre)
+	BannerTime = 3.5,
 }
 
 Config.Debug = {

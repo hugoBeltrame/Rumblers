@@ -10,12 +10,17 @@ local Config = require(Shared.Config)
 local Hitbox = require(Shared.Hitbox)
 local Mover = require(Shared.Mover)
 
+local Announcer = require(script.Parent.Announcer)
 local CameraController = require(script.Parent.CameraController)
+local Crowd = require(script.Parent.Crowd)
 local Effects = require(script.Parent.Effects)
+local KnockOutEffects = require(script.Parent.KnockOutEffects)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
+local SceneEffects = require(script.Parent.SceneEffects)
 local SceneLights = require(script.Parent.SceneLights)
 local Sounds = require(script.Parent.Sounds)
+local Stadium = require(script.Parent.Stadium)
 
 local CombatRequest = ReplicatedStorage.Remotes.CombatRequest
 local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
@@ -284,8 +289,15 @@ local function onEvent(kind: string, ...: any)
 	if kind == "Impact" then
 		local position: Vector3, impact: string, attacker: Model?, target: Model? = ...
 		Effects.impact(position, impact, target)
-		if impact == "KO" then
-			SceneLights.knockOut(position, attacker)
+		if target and Stadium.isHere(position) then
+			Crowd.react(impact)
+			if impact == "KO" then
+				SceneLights.knockOut(position, target)
+				KnockOutEffects.play(position, target)
+				Announcer.knockOut(target, attacker)
+			elseif impact == "WallStun" or impact == "GuardBreak" then
+				SceneEffects.pulse()
+			end
 		end
 		if current and target == current.Character then
 			CameraController.shake(if impact == "Light" or impact == "Blocked" then 2 else 5)

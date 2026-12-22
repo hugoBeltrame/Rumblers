@@ -1,5 +1,5 @@
 --!strict
--- Projecteurs et lasers. Ils se baladent au-dessus de la map, et au K.O. ils se braquent sur le vainqueur.
+-- Projecteurs et lasers. Ils se baladent au-dessus de la map, et au K.O. ils se braquent sur le corps.
 -- Ils ne passent jamais devant les yeux : seul le rond de lumière descend jusqu'au sol.
 -- Seulement visuel : chaque joueur les calcule chez lui.
 
@@ -12,16 +12,19 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local ClientSettings = require(script.Parent.ClientSettings)
 local SceneEffects = require(script.Parent.SceneEffects)
+local Stadium = require(script.Parent.Stadium)
 
 local SEARCH_STEP = 1
 local LAMP_HEIGHT = 35 -- la lumière d'un projecteur part de cette hauteur au-dessus de ce qu'il éclaire
 local WHITE = Color3.new(1, 1, 1)
+local WANDER_FADE = NumberSequence.new(0.75, 1)
+local BODY_FADE = NumberSequence.new(0.7, 0.88)
 local TURN = 2 * math.pi
 
 local settings = Config.Scene
 
 -- Une map et son stade
-type Scene = { Ground: BasePart, Solid: RaycastParams }
+type Scene = { Ground: BasePart, Solid: RaycastParams, Projectors: number }
 
 type Fixture = {
 	Scene: Scene,
@@ -32,15 +35,17 @@ type Fixture = {
 	Moving: BasePart,
 	Light: SpotLight?, -- nil pour un laser
 	Beam: Beam?,
+	BeamEnd: Attachment?,
+	Number: number, -- son numéro parmi les projecteurs de la map
 	Color: Color3,
 }
 
-type Spotlight = { Ground: BasePart, Position: Vector3, Winner: BasePart?, StartedAt: number }
+type KnockOut = { Ground: BasePart, Position: Vector3, Body: BasePart?, StartedAt: number }
 
 local SceneLights = {}
 local fixtures: { [BasePart]: Fixture } = {}
 local scenes: { [Instance]: Scene } = {}
-local knockOut: Spotlight? = nil
+local knockOuts: { KnockOut } = {} -- du plus récent au plus ancien
 
 local function sceneOf(part: BasePart): Scene?
 	local map = part.Parent
@@ -66,7 +71,7 @@ local function sceneOf(part: BasePart): Scene?
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = glass
 	params.RespectCanCollide = true -- ni les personnages accrochés au décor, ni le décor
-	local scene: Scene = { Ground = ground, Solid = params }
+	local scene: Scene = { Ground = ground, Solid = params, Projectors = 0 }
 	scenes[map] = scene
 	return scene
 end
@@ -90,7 +95,7 @@ local function createLaser(source: BasePart): BasePart
 	return ray
 end
 
-local function createProjector(source: BasePart): (BasePart, SpotLight, Beam)
+local function createProjector(source: BasePart): (BasePart, SpotLight, Beam, Attachment)
 	local lamp = newPart("Lampe", source)
 	lamp.Size = Vector3.one
 	lamp.Transparency = 1
@@ -118,9 +123,9 @@ local function createProjector(source: BasePart): (BasePart, SpotLight, Beam)
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
 	beam.Color = ColorSequence.new(source.Color)
-	beam.Transparency = NumberSequence.new(0.75, 1)
+	beam.Transparency = WANDER_FADE
 	beam.Parent = lamp
-	return lamp, light, beam
+	return lamp, light, beam, bottom
 end
 
 local function add(source: BasePart, isLaser: boolean)
@@ -131,10 +136,12 @@ local function add(source: BasePart, isLaser: boolean)
 	local moving: BasePart
 	local light: SpotLight? = nil
 	local beam: Beam? = nil
+	local beamEnd: Attachment? = nil
 	if isLaser then
 		moving = createLaser(source)
 	else
-		moving, light, beam = createProjector(source)
+		moving, light, beam, beamEnd = createProjector(source)
+		scene.Projectors += 1
 	end
 	fixtures[source] = {
 		Scene = scene,
@@ -144,6 +151,8 @@ local function add(source: BasePart, isLaser: boolean)
 		Moving = moving,
 		Light = light,
 		Beam = beam,
+		BeamEnd = beamEnd,
+		Number = scene.Projectors,
 		Color = source.Color,
 	}
 end
@@ -165,6 +174,9 @@ local function search(from: Vector3)
 			and (fixture.From - from).Magnitude < settings.ViewDistance
 		if not near then
 			fixtures[source] = nil
+			if fixture.Light then
+				fixture.Scene.Projectors -= 1
+			end
 			fixture.Moving:Destroy()
 		end
 	end
@@ -195,12 +207,11 @@ local function wander(fixture: Fixture, now: number): Vector3
 	return ground.Position + Vector3.new(x, ground.Size.Y / 2, z)
 end
 
-local function aim(fixture: Fixture, now: number, celebration: Spotlight?): Vector3
+local function aim(fixture: Fixture, now: number, celebration: KnockOut?): Vector3
 	if not celebration then
 		return wander(fixture, now)
 	elseif fixture.Light then
-		local winner = celebration.Winner
-		return if winner and winner.Parent then winner.Position else celebration.Position
+		return celebration.Position
 	end
 	-- Les lasers forment un cercle qui tourne et s'agrandit, haut au-dessus du K.O.
 	local elapsed = now - celebration.StartedAt
@@ -242,29 +253,62 @@ local function updateProjector(
 		light.Color = color
 		if fixture.Beam then
 			fixture.Beam.Color = ColorSequence.new(color)
+			fixture.Beam.Transparency = if celebrating then BODY_FADE else WANDER_FADE
 		end
 	end
-	-- Plus doux près du joueur. Au K.O. tous les projecteurs s'additionnent au même endroit.
 	local distance = (target - eye).Magnitude
-	local dim = math.clamp(distance / settings.DimDistance, 0.25, 1)
-	light.Brightness = settings.SpotBrightness * strength * dim * (if celebrating then 0.5 else 1)
-	if fixture.Beam then
-		fixture.Beam.Enabled = strength > 0 and distance > settings.DimDistance
+	if celebrating then
+		-- Tous les projecteurs s'additionnent au même endroit.
+		light.Brightness = settings.BodyLightBrightness / math.max(1, fixture.Scene.Projectors) * strength
+	else
+		-- Plus doux près du joueur.
+		light.Brightness = settings.SpotBrightness
+			* strength
+			* math.clamp(distance / settings.DimDistance, 0.25, 1)
+	end
+	local beam, beamEnd = fixture.Beam, fixture.BeamEnd
+	if beam and beamEnd then
+		-- Sur un corps, le faisceau descend jusqu'à lui, sauf si le joueur est juste à côté.
+		local clearance = if celebrating then 0 else settings.BeamClearance
+		beamEnd.Position = Vector3.new(0, clearance - LAMP_HEIGHT, 0)
+		beam.Enabled = strength > 0
+			and distance > (if celebrating then settings.SpotRadius + 4 else settings.DimDistance)
 	end
 end
 
+-- Les projecteurs se partagent les corps au sol. Les lasers ne suivent que le début du dernier K.O.
+local function knockOutFor(fixture: Fixture, now: number): KnockOut?
+	local here: { KnockOut } = {}
+	for _, current in knockOuts do
+		if current.Ground == fixture.Scene.Ground then
+			table.insert(here, current)
+		end
+	end
+	if #here == 0 then
+		return nil
+	elseif fixture.Light then
+		return here[(fixture.Number - 1) % #here + 1]
+	end
+	return if now - here[1].StartedAt <= settings.CelebrationTime then here[1] else nil
+end
+
 local function update(now: number, dt: number, eye: Vector3)
-	local current = knockOut
-	if current and now - current.StartedAt > settings.CelebrationTime then
-		current = nil
-		knockOut = nil
+	for index = #knockOuts, 1, -1 do
+		local current = knockOuts[index]
+		local body = current.Body
+		if now - current.StartedAt > settings.BodyLightTime then
+			table.remove(knockOuts, index)
+		elseif body and body:IsDescendantOf(Workspace) then
+			-- Le corps peut encore glisser ; quand il disparaît, la lumière reste à sa dernière place.
+			current.Position = body.Position
+		end
 	end
 	local strength = ClientSettings.values.Lights / 100
 	for source, fixture in fixtures do
 		if not source.Parent then
 			continue -- l'arène vient d'être enlevée
 		end
-		local celebration = if current and current.Ground == fixture.Scene.Ground then current else nil
+		local celebration = knockOutFor(fixture, now)
 		local speed = if celebration then 9 else 2.5
 		fixture.Target = fixture.Target:Lerp(aim(fixture, now, celebration), 1 - math.exp(-speed * dt))
 		local light = fixture.Light
@@ -276,23 +320,20 @@ local function update(now: number, dt: number, eye: Vector3)
 	end
 end
 
--- Un K.O. : la fête, seulement dans le stade où il a eu lieu.
-function SceneLights.knockOut(position: Vector3, winner: Model?)
-	for _, fixture in fixtures do
-		local ground = fixture.Scene.Ground
-		local offset = position - ground.Position
-		if math.abs(offset.X) <= ground.Size.X / 2 and math.abs(offset.Z) <= ground.Size.Z / 2 then
-			local root = winner and winner:FindFirstChild("HumanoidRootPart")
-			knockOut = {
-				Ground = ground,
-				Position = position,
-				Winner = if root and root:IsA("BasePart") then root else nil,
-				StartedAt = Workspace:GetServerTimeNow(),
-			}
-			SceneEffects.celebrate()
-			return
-		end
+-- Un K.O. : les projecteurs vont sur le corps et y restent.
+function SceneLights.knockOut(position: Vector3, victim: Model)
+	local ground = Stadium.groundAt(position)
+	if not ground then
+		return
 	end
+	local root = victim:FindFirstChild("HumanoidRootPart")
+	table.insert(knockOuts, 1, {
+		Ground = ground,
+		Position = position,
+		Body = if root and root:IsA("BasePart") then root else nil,
+		StartedAt = Workspace:GetServerTimeNow(),
+	})
+	SceneEffects.celebrate()
 end
 
 function SceneLights.start()

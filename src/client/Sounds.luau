@@ -8,7 +8,7 @@ local Workspace = game:GetService("Workspace")
 local SoundIds = require(game:GetService("ReplicatedStorage").Shared.SoundIds)
 local ClientSettings = require(script.Parent.ClientSettings)
 
-local MAX_DURATION = 6
+local MAX_DURATION = 12
 
 local Sounds = {}
 

@@ -20,6 +20,12 @@ local SoundIds = {
 	RoundStart = 0,
 	Victory = 0,
 	Defeat = 0,
+
+	-- Le public du stade (fichiers prêts dans le dossier `sons/`)
+	CrowdLoop = 0, -- bruit de fond, en boucle : sons/stade_ambiance.ogg
+	CrowdOoh = 0, -- gros coup, mur, début de manche : sons/stade_ooh.ogg
+	CrowdRoar = 0, -- K.O. : sons/stade_cri_ko.ogg
+	CrowdCheer = 0, -- fin du duel : sons/stade_victoire.ogg
 }
 
 return SoundIds :: { [string]: number }

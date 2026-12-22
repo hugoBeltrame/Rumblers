@@ -524,10 +524,6 @@ local function onKnockOut(victim: Model, attacker: Model?)
 	end
 	fighter.Participant.Alive = false
 	local killer = attacker and fighterOf[attacker]
-	publish(fighter.Match, "KO", {
-		Victim = fighter.Participant.Name,
-		Killer = if killer then killer.Participant.Name else nil,
-	})
 	if fighter.Match.Ranked and killer and killer.Participant.Player and fighter.Participant.Player then
 		StatsService.add(killer.Participant.Player, "KO")
 	end

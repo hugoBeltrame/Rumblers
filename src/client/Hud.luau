@@ -11,6 +11,7 @@ local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local Effects = require(script.Parent.Effects)
 local LocalFighter = require(script.Parent.LocalFighter)
+local Announcer = require(script.Parent.Announcer)
 local MatchHud = require(script.Parent.MatchHud)
 
 local function keysText(): string
@@ -77,6 +78,7 @@ function Hud.start()
 	ClientSettings.onChanged(showKeys)
 	showKeys()
 	MatchHud.start(gui)
+	Announcer.start(gui)
 
 	local crosshair = Instance.new("Frame")
 	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)

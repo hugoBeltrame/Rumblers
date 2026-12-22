@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Crowd = require(script.Parent.Crowd)
 local Sounds = require(script.Parent.Sounds)
 
 local MatchState = ReplicatedStorage.Remotes.MatchState
@@ -16,14 +17,12 @@ local GREEN = Color3.fromRGB(100, 235, 120)
 local RED = Color3.fromRGB(255, 80, 80)
 
 type State = {
-	Phase: "None" | "Countdown" | "Fight" | "KO" | "RoundEnd" | "MatchEnd",
+	Phase: "None" | "Countdown" | "Fight" | "RoundEnd" | "MatchEnd",
 	YourScore: number?,
 	TheirScore: number?,
 	YourTeam: number?,
 	EndsAt: number?,
 	Winner: number?,
-	Victim: string?,
-	Killer: string?,
 }
 
 local MatchHud = {
@@ -49,7 +48,6 @@ end
 function MatchHud.start(gui: ScreenGui)
 	local score = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 90), UDim2.fromOffset(300, 46), 42)
 	local timer = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 114), UDim2.fromOffset(200, 24), 20)
-	local feed = MatchHud.text(gui, UDim2.new(0.5, 0, 0, 146), UDim2.fromOffset(500, 28), 22)
 	local center = MatchHud.text(gui, UDim2.fromScale(0.5, 0.4), UDim2.fromOffset(900, 110), 80)
 	center.Font = Enum.Font.LuckiestGuy
 	local scale = Instance.new("UIScale")
@@ -58,7 +56,6 @@ function MatchHud.start(gui: ScreenGui)
 	local phase = "None"
 	local endsAt = 0
 	local centerUntil = 0
-	local feedUntil = 0
 	local lastCount = 0
 
 	local function announce(message: string, color: Color3, duration: number)
@@ -75,19 +72,9 @@ function MatchHud.start(gui: ScreenGui)
 		if state.Phase == "None" then
 			phase = "None"
 			centerUntil = 0
-			feedUntil = 0
 			return
 		end
 		score.Text = `{state.YourScore or 0}  -  {state.TheirScore or 0}`
-
-		if state.Phase == "KO" then
-			-- Une annonce de K.O. ne change pas la phase en cours.
-			feed.Text = if state.Killer
-				then `{state.Killer} a mis {state.Victim} K.O.`
-				else `{state.Victim} est K.O.`
-			feedUntil = os.clock() + 3
-			return
-		end
 
 		phase = state.Phase
 		endsAt = state.EndsAt or 0
@@ -95,10 +82,14 @@ function MatchHud.start(gui: ScreenGui)
 			lastCount = 0
 		elseif state.Phase == "Fight" then
 			announce("COMBAT !", YELLOW, 0.8)
+			Crowd.react("RoundStart")
 			Sounds.play("RoundStart")
 		else
 			local over = state.Phase == "MatchEnd"
 			local duration = if over then 5 else 2.3
+			if over then
+				Crowd.react("MatchEnd")
+			end
 			if state.Winner == 0 then
 				announce("ÉGALITÉ", WHITE, duration)
 			elseif state.Winner == state.YourTeam then
@@ -129,7 +120,6 @@ function MatchHud.start(gui: ScreenGui)
 		timer.Visible = phase == "Fight"
 		timer.Text = string.format("%d:%02d", remaining // 60, math.floor(remaining % 60))
 		center.Visible = os.clock() < centerUntil
-		feed.Visible = os.clock() < feedUntil
 	end)
 end
 
