@@ -7,6 +7,7 @@ export type Values = {
 	FieldOfView: number,
 	Shake: number,
 	Volume: number,
+	Lights: number,
 	AutoSprint: boolean,
 	Keys: { [string]: string }, -- action -> nom d'une touche (KeyCode) ou d'un bouton de souris
 }
@@ -20,6 +21,7 @@ PlayerSettings.Ranges = {
 	{ Name = "FieldOfView", Title = "Champ de vision", Default = 80, Min = 60, Max = 100, Step = 5 },
 	{ Name = "Shake", Title = "Secousses (%)", Default = 100, Min = 0, Max = 100, Step = 10 },
 	{ Name = "Volume", Title = "Volume (%)", Default = 100, Min = 0, Max = 100, Step = 10 },
+	{ Name = "Lights", Title = "Projecteurs et lasers (%)", Default = 100, Min = 0, Max = 100, Step = 10 },
 } :: { Range }
 
 -- Dans l'ordre d'affichage. Les noms sont ceux d'un clavier QWERTY, Roblox les traduit à l'écran.

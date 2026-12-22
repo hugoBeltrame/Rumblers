@@ -29,13 +29,14 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 
 ## Les duels
 
-Dans le lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
+Dans la salle des duels du lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
 quand les deux équipes sont complètes. Le stand BOTS (plateforme verte) se joue seul ou en groupe, contre autant
 de bots. Le premier à 5 manches gagne.
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
 
-Les 6 socles ronds et les 2 grandes estrades du lobby (`EmplacementBox_1` à `6`, `EspaceLibre_1` et `2`) sont vides
+Le lobby a trois espaces : le hall de départ avec la porte de l'entraînement, la salle des duels à gauche et la salle
+des box à droite. Dans celle-ci, les 6 socles (`EmplacementBox_1` à `6`) et l'estrade (`EspaceLibre_1`) sont vides
 exprès : ils attendent les box, la boutique, etc.
 
 ## La zone d'entraînement

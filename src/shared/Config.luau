@@ -207,9 +207,13 @@ Config.Scene = {
 
 	SpotTime = 16, -- secondes pour qu'un projecteur fasse un aller-retour sur la map
 	SpotRadius = 9, -- taille du rond de lumière
-	SpotBrightness = 4,
+	SpotBrightness = 2.2,
+	-- Rien ne doit gêner la vue en combat : les faisceaux et les lasers restent au-dessus des joueurs.
+	BeamClearance = 16, -- un faisceau s'arrête à cette hauteur au-dessus de ce qu'il éclaire
+	DimDistance = 28, -- plus près que ça du joueur, un projecteur baisse sa lumière
 	LaserTime = 12,
-	LaserWidth = 0.18,
+	LaserWidth = 0.15,
+	LaserRise = 14, -- les lasers partent au-dessus des murs et montent encore
 	CelebrationTime = 2.8, -- durée du spectacle après un K.O.
 }
 

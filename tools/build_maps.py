@@ -262,7 +262,7 @@ class Map:
                 tag="Laser", attrs={"Phase": round((shift + i / count) % 1, 3)}, name="Laser",
             )
 
-    def stadium(self, w, d, thick=5, rows=7, crowd=260):
+    def stadium(self, w, d, wall=24, thick=5, rows=7, crowd=260):
         """Autour de l'arène : une scène avec sa pyramide à chaque bout, des gradins pleins de chaque côté."""
         chance = random.Random(self.name)  # toujours le même tirage, pour que le fichier ne change pas
         edge_x, edge_z = w / 2 + thick + 5, d / 2 + thick + 5
@@ -288,7 +288,7 @@ class Map:
                         mix(self.first, self.second, i / 5), phase=i / 6, name="Egaliseur",
                     )
             self.beams(0, floor, z - base / 3, 8, w / 2)
-            self.lasers(floor + 1, -edge_z - 1, w * 0.4, 5, shift=0.1 if self.turned else 0)
+            self.lasers(wall + 6, -edge_z - 1, w * 0.4, 5, shift=0.1 if self.turned else 0)
             self.light([0, 20, -d / 2 + 16], self.second)
 
         def stand():
@@ -328,9 +328,10 @@ class Map:
         for build in (stage, stand, lambda: corner(edge_z + 4), lambda: corner(-edge_z - 4)):
             self.pair(build)
 
-    def shell(self, w, d, wall=24, thick=5, ceiling=46, door=None, low=None):
+    def shell(self, w, d, wall=24, thick=5, ceiling=46, door=None, low=None, side_doors=None):
         """Sol, murs, et au-dessus des murs une barrière invisible pour ne pas sortir.
         door : (largeur, hauteur) d'une ouverture dans le mur du fond (-z).
+        side_doors : pareil, au milieu des deux murs de côté.
         low : hauteur de la partie pleine ; au-dessus le mur est une vitre, aussi solide que lui."""
         self.part("Sol", [w, 2, d], [0, -1, 0], color=FLOOR)
         solid = low or wall
@@ -355,7 +356,14 @@ class Map:
                 self.part("Mur", [door[0], wall - door[1], thick], [0, (wall + door[1]) / 2, z])
             else:
                 wall_part(w + 2 * thick, thick, 0, z)
-            wall_part(thick, d, side * (w + thick) / 2, 0)
+            x = side * (w + thick) / 2
+            if side_doors:
+                length = (d - side_doors[0]) / 2
+                for end in (-1, 1):
+                    wall_part(thick, length, x, end * (side_doors[0] + length) / 2)
+                self.part("Mur", [thick, wall - side_doors[1], side_doors[0]], [x, (wall + side_doors[1]) / 2, 0])
+            else:
+                wall_part(thick, d, x, 0)
             hidden = dict(grid=False, Transparency=1, CanQuery=False, CastShadow=False)
             high = ceiling - wall
             self.part("Limite", [w + 2 * thick, high, thick], [0, wall + high / 2, side * (d + thick) / 2], **hidden)
@@ -365,7 +373,26 @@ class Map:
     def arena(self, w, d, low=10, **options):
         """Une map de combat au milieu de son stade."""
         self.shell(w, d, low=low, **options)
-        self.stadium(w, d)
+        self.stadium(w, d, wall=options.get("wall", 24))
+
+    def room(self, x, z, w, d, h, side, thick=5):
+        """Une salle avec un toit, collée au hall : `side` (-1 ou 1) dit de quel côté, ce mur-là reste ouvert."""
+        self.part("SolSalle", [w, 2, d], [x, -1, z], color=FLOOR)
+        self.part("Toit", [w + thick, 2, d + 2 * thick], [x + side * thick / 2, h + 1, z])
+        walls = [([w, h + 2, thick], [x, h / 2 - 1, z + end * (d + thick) / 2]) for end in (-1, 1)]
+        walls.append(([thick, h + 2, d + 2 * thick], [x + side * (w + thick) / 2, h / 2 - 1, z]))
+        for size, position in walls:
+            self.part("Mur", size, position)
+        # Un filet de néon au pied et en haut des murs, à l'intérieur
+        for y, color in ((0.3, self.first), (h - 0.4, self.second)):
+            for end in (-1, 1):
+                self.neon([w, 0.5, 0.4], [x, y, z + end * (d / 2 - 0.1)], color, name="Lisere")
+            self.neon([0.4, 0.5, d], [x + side * (w / 2 - 0.1), y, z], color, name="Lisere")
+        # Des lignes de lumière au plafond, qui avancent de l'entrée vers le fond
+        for i in range(7):
+            t = i / 6
+            line = x - side * (w / 2 - 10) + side * t * (w - 20)
+            self.neon([0.8, 0.3, d - 16], [line, h - 0.1, z], mix(self.first, self.second, t), phase=t * 0.9, name="NeonPlafond")
 
     def spawns(self, x, z):
         for team, side in ((1, 1), (2, -1)):
@@ -482,119 +509,136 @@ def tours():
     return m
 
 
-def booth(m, side, z, title, key, size, bots=False):
-    """Un stand de duel contre un mur : une plateforme ronde et un compteur par équipe."""
-    x, yaw = side * 80.5, -90 * side
-    m.block(x, z, 19, 0.8, 29, name="Estrade")
-    m.part("Enseigne", [22, 5, 1.5], [side * 70.6, 17, z], yaw, NAVY, False)
+def booth(m, x, z, yaw, title, key, size, bots=False):
+    """Un stand de duel : une plateforme ronde et un compteur par équipe, sous un auvent.
+    (x, z) : le milieu du stand, au pied du mur. yaw : vers où il regarde (0 = +z)."""
+    a = math.radians(yaw)
+
+    def at(along, out):
+        return x + along * math.cos(a) + out * math.sin(a), z - along * math.sin(a) + out * math.cos(a)
+
+    def place(along, y, out):
+        px, pz = at(along, out)
+        return [px, y, pz]
+
+    m.block(*at(0, 9.5), 29, 0.8, 19, yaw, name="Estrade")
+    m.block(*at(0, 9.5), 32, 1.5, 19, yaw, base=20, name="Auvent")
+    for side in (-1, 1):
+        m.block(*at(side * 14.7, 17.5), 2.6, 20, 2.6, yaw, name="Pilier")
+    m.part("Enseigne", [22, 5, 1.5], place(0, 17.5, 19.4), yaw, NAVY, False)
     m.write(title)
-    m.part("Lampe", [0.4, 7, 7], [x, 19.7, z], color=[1, 0.95, 0.8], grid=False, upright=True, Material="Neon")
+    m.part("Lampe", [0.4, 7, 7], place(0, 19.7, 9.5), color=[1, 0.95, 0.8], grid=False, upright=True, Material="Neon")
     m.parts[-1]["children"] = [{
         "name": "Lumiere", "className": "SpotLight",
         "properties": {"Face": "Left", "Angle": 100, "Range": 26, "Brightness": 2, "Color": [1, 0.92, 0.75]},
     }]
-    teams = [(1, 0)] if bots else [(1, 6.8), (2, -6.8)]
-    for team, offset in teams:
+    teams = [(1, 0)] if bots else [(1, -6.8), (2, 6.8)]
+    for team, along in teams:
         color = [0.45, 0.85, 0.55] if bots else (BLUE if team == 1 else ORANGE)
         m.part(
-            f"Plateforme_{key}_{team}", [0.6, 10, 10], [x, 1.1, z + offset], color=color, grid=False, upright=True,
+            f"Plateforme_{key}_{team}", [0.6, 10, 10], place(along, 1.1, 9.5), color=color, grid=False, upright=True,
             tag="PlateformeDuel", attrs={"Stand": key, "Equipe": team, "Taille": size, "Bots": bots},
         )
-        m.part(f"Compteur_{key}_{team}", [9, 9, 0.4], [side * 89.6, 9, z + offset], yaw, WHITE, False)
+        m.part(f"Compteur_{key}_{team}", [9, 9, 0.4], place(along, 9, 0.4), yaw, WHITE, False)
         m.write("SOLO" if bots else f"0/{size}", NAVY)
 
 
 def lobby():
-    """Le hall : les stands de duel sur les côtés, la porte de l'entraînement au fond sous la grande pyramide,
-    et des espaces vides à remplir plus tard (box, boutique...)."""
+    """Trois espaces. Au milieu, le hall où on apparaît, avec la porte de l'entraînement sous la pyramide.
+    À gauche la salle des duels, à droite la salle des box."""
     m = Map("Lobby")
-    m.shell(180, 230, wall=44, ceiling=62, door=(44, 30))
-    m.part("Tapis", [18, 0.2, 195], [0, 0.1, -17], color=[0.72, 0.84, 0.98])
-    for side in (-1, 1):
-        m.neon([0.5, 0.3, 195], [side * 9, 0.15, -17], m.second, name="BordTapis")
-    m.part("Spawn", [16, 1, 16], [0, 0.1, 92], color=WHITE)
+    m.shell(120, 140, wall=44, ceiling=62, door=(44, 30), side_doors=(36, 24))
+    m.part("Spawn", [16, 1, 16], [0, 0.1, 48], color=WHITE)
     m.parts[-1]["className"] = "SpawnLocation"
     m.parts[-1]["properties"].update({"Neutral": True, "Duration": 0})
 
-    booth(m, -1, 12, "1V1", "1V1_A", 1)
-    booth(m, -1, -20, "2V2", "2V2", 2)
-    booth(m, -1, -52, "BOTS", "BOTS", 4, bots=True)
-    booth(m, 1, 12, "1V1", "1V1_B", 1)
-    booth(m, 1, -20, "3V3", "3V3", 3)
-    booth(m, 1, -52, "4V4", "4V4", 4)
+    # Des tapis au sol montrent les trois chemins
+    m.part("Tapis", [18, 0.2, 110], [0, 0.1, -15], color=[0.72, 0.84, 0.98])
+    for side, title, color in ((-1, "DUELS", m.first), (1, "BOX", m.second)):
+        m.part("Tapis", [58, 0.2, 14], [side * 38, 0.1, 0], color=mix(WHITE, color, 0.35))
+        for z in (-7, 7):
+            m.neon([58, 0.3, 0.5], [side * 38, 0.15, z], color, name="BordTapis")
+        # Entrée de la salle : un cadre de néon et son nom au-dessus
+        for z in (-18, 18):
+            m.neon([5.6, 24, 0.6], [side * 62.5, 12, z], color, name="CadreSalle")
+        m.neon([5.6, 0.6, 36], [side * 62.5, 24, 0], color, name="CadreSalle")
+        m.part("Enseigne", [30, 7, 1], [side * 45.4, 21.3, 0], -90 * side, NAVY, False)
+        m.write(title, color)
 
-    for side in (-1, 1):
-        # Balcon au-dessus des stands : on y monte par la rampe ou par la barre
-        m.block(side * 80.5, -20, 19, 2, 100, base=20, name="Balcon")
-        for z in (28, -4, -36, -68):
-            m.block(side * 72, z, 3, 20, 3, name="Pilier")
-        m.ramp(side * 80.5, 46.5, 12, 22, 33, 180)
-        m.wallrun(side * 89.8, -20, 0.4, 13, 92, base=24)
-        m.block(side * 80, -84, 14, 8, 10)
-        m.bar(side * 80, 16, -77, 12, posts=True)
-        m.wallrun(side * 60, -88, 3, 20, 34)
-        m.block(side * 20, 66, 12, 4, 4, side * 25, name="Banc")
-
-        # Emplacements vides : six socles ronds au milieu, et une grande estrade dans chaque coin de l'entrée
-        for i, z in enumerate((26, -12, -50)):
-            number = i + 1 if side == -1 else i + 4
-            m.part(
-                f"EmplacementBox_{number}", [1.2, 14, 14], [side * 38, 0.6, z], grid=False, upright=True,
-                tag="Emplacement",
-            )
-            m.neon([0.5, 15, 15], [side * 38, 0.3, z], m.first, phase=i / 3, upright=True, name="AnneauBox")
-        m.part(
-            f"EspaceLibre_{1 if side == -1 else 2}", [42, 1, 40], [side * 67, 0.5, 91], tag="Emplacement",
-        )
-        m.neon([42.6, 0.5, 40.6], [side * 67, 0.3, 91], m.second, name="AnneauEspace")
-
-        # Néons sur les murs de l'entrée
+        # Galerie au-dessus des entrées : on y monte par la rampe, et deux tyroliennes la relient à l'autre
+        m.block(side * 53, -8, 14, 2, 64, base=25, name="Galerie")
+        for z in (-38, 21.5):
+            m.block(side * 47.5, z, 3, 25, 3, name="Pilier")
+        m.ramp(side * 53, 46, 12, 27, 44, 180)
+        m.wallrun(side * 59.8, -8, 0.4, 12, 60, base=29)
+        m.wallrun(side * 33, -48, 3, 20, 30)
         for i in range(8):
-            z, height = 70 + i * 6, 14 + 16 * abs(math.sin(i * 1.7 + 1))
-            m.neon([0.4, height, 1.4], [side * 89.7, 6 + height / 2, z], mix(m.first, m.second, i / 7), phase=i / 8)
-        m.light([side * 50, 26, 70], m.second, 60)
-        m.light([side * 50, 26, -30], m.first, 60)
-    m.zipline([-74, 31.5, 22], [74, 30, -14], (22, 22))
-    m.zipline([74, 31.5, -30], [-74, 30, -66], (22, 22))
+            x, height = side * (14 + i * 5), 12 + 16 * abs(math.sin(i * 1.7 + 1))
+            m.neon([1.4, height, 0.4], [x, 7 + height / 2, 69.7], mix(m.first, m.second, i / 7), phase=i / 8)
+        m.light([side * 36, 30, 20], color, 60)
+        m.light([side * 95, 17, 0], WHITE, 60, 0.6)
+        m.light([side * 140, 17, 0], color, 60)
+    m.zipline([-49, 36.5, 16], [49, 35, -10], (27, 27))
+    m.zipline([49, 36.5, -18], [-49, 35, -34], (27, 27))
+
+    # Salle des duels : les stands en U, tous visibles depuis l'entrée
+    m.room(-120, 0, 110, 120, 32, -1)
+    booth(m, -92, -60, 0, "1V1", "1V1_A", 1)
+    booth(m, -132, -60, 0, "1V1", "1V1_B", 1)
+    booth(m, -175, -18, 90, "2V2", "2V2", 2)
+    booth(m, -175, 18, 90, "3V3", "3V3", 3)
+    booth(m, -132, 60, 180, "4V4", "4V4", 4)
+    booth(m, -92, 60, 180, "BOTS", "BOTS", 4, bots=True)
+    m.part("RondCentral", [0.2, 30, 30], [-112, 0.1, 0], color=mix(WHITE, m.first, 0.35), grid=False, upright=True)
+    m.neon([0.15, 31, 31], [-112, 0.08, 0], m.first, phase=0, upright=True, name="AnneauSalle")
+
+    # Salle des box : six socles et une estrade, vides pour l'instant
+    m.room(120, 0, 110, 120, 32, 1)
+    for i in range(6):
+        x, z = 86 + (i % 3) * 26, -34 if i < 3 else 34
+        m.part(f"EmplacementBox_{i + 1}", [1.2, 14, 14], [x, 0.6, z], grid=False, upright=True, tag="Emplacement")
+        m.neon([0.5, 15, 15], [x, 0.3, z], m.second, phase=i / 6, upright=True, name="AnneauBox")
+    m.part("EspaceLibre_1", [20, 1, 60], [163, 0.5, 0], tag="Emplacement")
+    m.neon([20.6, 0.5, 60.6], [163, 0.3, 0], m.second, name="AnneauEspace")
 
     # La grande pyramide au-dessus de la porte
-    m.part("SolStade", [330, 1, 380], [0, -3, -60], color=BLACK, **DECOR)
-    m.part("Scene", [180, 4, 92], [0, 34, -168], color=BLACK, **DECOR)
-    m.pyramid(0, -168, 84, 72, ground=36)
-    m.beams(0, 38, -190, 10, 80, length=170)
-    m.lasers(46, -120, 80, 6)
-    for i, (x, z) in enumerate(((-88, 108), (88, 108), (-88, -108), (88, -108))):
+    m.part("SolStade", [480, 1, 420], [0, -3, -60], color=BLACK, **DECOR)
+    m.part("Scene", [180, 4, 92], [0, 34, -123], color=BLACK, **DECOR)
+    m.pyramid(0, -123, 84, 72, ground=36)
+    m.beams(0, 38, -145, 10, 80, length=170)
+    m.lasers(52, -76, 50, 6)
+    for i, (x, z) in enumerate(((-58, 68), (58, 68), (-58, -68), (58, -68))):
         m.projector(x, 47, z, i / 4, m.first if i % 2 else m.second)
     for side in (-1, 1):
         for i in range(6):
             height = 24 + 26 * abs(math.sin(i * 1.9 + 1))
             m.neon(
-                [2.4, height, 2.4], [side * (50 + i * 7), 36 + height / 2, -168],
+                [2.4, height, 2.4], [side * (50 + i * 7), 36 + height / 2, -123],
                 mix(m.first, m.second, i / 5), phase=i / 6, name="Egaliseur",
             )
 
     # Tableau des joueurs du serveur
-    m.part("Classement", [28, 22, 1], [-52, 31.5, -114.4], color=NAVY, grid=False)
+    m.part("Classement", [28, 20, 1], [-43, 33, -69.4], color=NAVY, grid=False)
     m.write("EN LIGNE")
-    m.part("Conseils", [28, 22, 1], [52, 31.5, -114.4], color=NAVY, grid=False)
+    m.part("Conseils", [28, 20, 1], [43, 33, -69.4], color=NAVY, grid=False)
     m.write("PASSE LA PORTE POUR T'ENTRAÎNER AVEC TOUT LE SERVEUR", CYAN)
 
     # Porte de la zone d'entraînement : deux battants ouverts sur une salle bleue
     dark = dict(color=[0.07, 0.12, 0.3], grid_color=CYAN, grid_transparency=0.25)
-    m.part("SolSalle", [44, 2, 34], [0, -1, -132], **dark)
-    m.part("PlafondSalle", [44, 2, 30], [0, 31, -134], **dark)
-    m.part("FondSalle", [48, 34, 2], [0, 15, -148], **dark)
-    m.part("Neon", [38, 12, 0.4], [0, 19, -146.7], color=[0.07, 0.12, 0.3], grid=False)
+    m.part("SolSalle", [44, 2, 34], [0, -1, -87], **dark)
+    m.part("PlafondSalle", [44, 2, 30], [0, 31, -89], **dark)
+    m.part("FondSalle", [48, 34, 2], [0, 15, -103], **dark)
+    m.part("Neon", [38, 12, 0.4], [0, 19, -101.7], color=[0.07, 0.12, 0.3], grid=False)
     m.write("ENTRAÎNEMENT", CYAN)
-    m.part("CompteurZone", [18, 4, 0.4], [0, 9, -146.7], color=[0.07, 0.12, 0.3], grid=False)
+    m.part("CompteurZone", [18, 4, 0.4], [0, 9, -101.7], color=[0.07, 0.12, 0.3], grid=False)
     m.write("0 JOUEUR")
     for side in (-1, 1):
-        m.part("MurSalle", [2, 34, 30], [side * 23, 15, -134], **dark)
-        m.block(side * 24.5, -110, 2, 30, 14, side * 25, name="Battant")
-        m.part("Bordure", [1, 30, 1], [side * 21.5, 15, -114.6], color=CYAN, grid=False, Material="Neon")
-    m.part("Bordure", [44, 1, 1], [0, 29.5, -114.6], color=CYAN, grid=False, Material="Neon")
+        m.part("MurSalle", [2, 34, 30], [side * 23, 15, -89], **dark)
+        m.block(side * 24.5, -65, 2, 30, 14, side * 25, name="Battant")
+        m.part("Bordure", [1, 30, 1], [side * 21.5, 15, -69.6], color=CYAN, grid=False, Material="Neon")
+    m.part("Bordure", [44, 1, 1], [0, 29.5, -69.6], color=CYAN, grid=False, Material="Neon")
     m.part(
-        "PortailEntrainement", [42, 30, 1], [0, 15, -128], color=CYAN, grid=False, Material="Neon",
+        "PortailEntrainement", [42, 30, 1], [0, 15, -83], color=CYAN, grid=False, Material="Neon",
         Transparency=0.75, CanCollide=False, CanQuery=False, CastShadow=False,
     )
     return m
