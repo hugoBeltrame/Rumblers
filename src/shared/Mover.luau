@@ -26,6 +26,11 @@ function Mover.stop(root: BasePart)
 	end
 end
 
+-- Faux si le mouvement s'est arrêté avant même de commencer.
+function Mover.isActive(root: BasePart): boolean
+	return active[root] ~= nil
+end
+
 function Mover.start(root: BasePart, options: Options)
 	Mover.stop(root)
 

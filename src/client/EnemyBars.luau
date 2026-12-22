@@ -1,6 +1,7 @@
 --!strict
 -- La barre de vie au-dessus des autres combattants, et un flash quand ils sont touchés.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -25,6 +26,7 @@ type Bar = {
 	Points: TextLabel,
 	Flash: Highlight,
 	Shown: number,
+	Health: number, -- à l'image précédente
 }
 
 local EnemyBars = {}
@@ -82,7 +84,29 @@ local function create(model: Model, humanoid: Humanoid, head: BasePart): Bar
 		Points = points,
 		Flash = flash,
 		Shown = 1,
+		Health = humanoid.Health,
 	}
+end
+
+-- Les dégâts qui s'envolent au-dessus de la tête.
+local function damageNumber(model: Model, damage: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = model:FindFirstChild("Head") :: any
+	gui.Size = UDim2.fromOffset(90, 40)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = MAX_DISTANCE
+	local side = (math.random() - 0.5) * 2.5
+	gui.StudsOffsetWorldSpace = Vector3.new(side, 1.5, 0)
+	local label = Ui.title(gui, `-{damage}`, UDim2.new(), UDim2.fromScale(1, 1), if damage >= 14 then 34 else 26)
+	label.TextColor3 = if damage >= 14 then Color3.fromRGB(255, 190, 60) else WHITE
+	local stroke = Ui.glowText(label, Color3.fromRGB(200, 20, 40), 3)
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local info = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(side, 4, 0) }):Play()
+	local fade = TweenInfo.new(0.3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0.4)
+	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+	Debris:AddItem(gui, 0.8)
 end
 
 local function search()
@@ -137,6 +161,10 @@ function EnemyBars.start()
 		for model, bar in bars do
 			local knockedOut = model:GetAttribute("KO") == true
 			local health = if knockedOut then 0 else bar.Humanoid.Health
+			if health < bar.Health - 0.5 then
+				damageNumber(model, math.round(bar.Health - health))
+			end
+			bar.Health = health
 			local share = math.clamp(health / math.max(1, bar.Humanoid.MaxHealth), 0, 1)
 			bar.Shown = if share >= bar.Shown then share else math.max(share, bar.Shown - dt * 0.6)
 			bar.Gui.Enabled = not knockedOut

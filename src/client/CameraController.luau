@@ -12,6 +12,8 @@ local LocalFighter = require(script.Parent.LocalFighter)
 
 local settings = Config.Camera
 local firstPerson = settings.Mode == "FirstPerson"
+-- En première personne, Roblox laisse la caméra un peu derrière la tête : on verrait nos propres épaules.
+local EYE = CFrame.new(0, 0, if firstPerson then -0.5 else 0)
 
 -- Bras et jambes visibles en première personne ; la tête et le torse gêneraient la vue.
 local VISIBLE_LIMBS = {
@@ -40,6 +42,7 @@ local tilt = 0
 local drop = 0
 local punch = Vector3.zero -- secousse en degrés (haut/bas, gauche/droite, inclinaison)
 local cleanCFrame: CFrame? = nil
+local armsDrop = 0
 
 function CameraController.shake(amount: number)
 	local strength = amount * ClientSettings.values.Shake / 100
@@ -74,7 +77,11 @@ local function afterCamera(dt: number)
 	camera.FieldOfView += (CameraController.fieldOfView - camera.FieldOfView) * smooth
 
 	cleanCFrame = camera.CFrame
-	camera.CFrame *= CFrame.Angles(math.rad(punch.X), math.rad(punch.Y), math.rad(punch.Z + tilt))
+	camera.CFrame *= EYE * CFrame.Angles(math.rad(punch.X), math.rad(punch.Y), math.rad(punch.Z + tilt))
+	if firstPerson then
+		-- Le moteur tourne le personnage d'après ces deux points : ils ne doivent jamais se toucher.
+		camera.Focus = cleanCFrame * EYE * EYE
+	end
 
 	if not current then
 		return
@@ -94,6 +101,21 @@ local function afterCamera(dt: number)
 	end
 end
 
+-- Baisse le buste et les bras pendant la course. Seul ce joueur le voit : les autres voient l'animation entière.
+local function lowerArms(dt: number)
+	local current = LocalFighter.current
+	local waist = current and current.Character:FindFirstChild("Waist", true)
+	if not current or not waist then
+		return
+	end
+	local wanted = if current.Animations:isOnlyLoop("Run") then settings.RunArmsDrop else 0
+	armsDrop += (wanted - armsDrop) * (1 - math.exp(-18 * dt))
+	if armsDrop > 0.01 and (waist:IsA("AnimationConstraint") or waist:IsA("Motor6D")) then
+		local joint = waist :: AnimationConstraint
+		joint.Transform = CFrame.new(0, -armsDrop, 0) * joint.Transform
+	end
+end
+
 function CameraController.start()
 	local player = Players.LocalPlayer
 	if firstPerson then
@@ -102,6 +124,9 @@ function CameraController.start()
 		player.CameraMode = Enum.CameraMode.Classic
 		player.CameraMaxZoomDistance = settings.ThirdPersonDistance
 		player.CameraMinZoomDistance = settings.ThirdPersonDistance
+	end
+	if firstPerson then
+		RunService.PreSimulation:Connect(lowerArms)
 	end
 	local priority = Enum.RenderPriority.Camera.Value
 	RunService:BindToRenderStep("RumblersBeforeCamera", priority - 1, beforeCamera)

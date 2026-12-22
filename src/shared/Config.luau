@@ -34,6 +34,7 @@ Config.Camera = {
 	SlideTilt = 4,
 	ThirdPersonDistance = 9,
 	ThirdPersonShoulder = 1.75,
+	RunArmsDrop = 1, -- en courant, les bras descendent de ça sur l'écran du joueur, pour ne pas cacher la vue
 	CrouchDrop = 1.4, -- de combien la caméra descend accroupi ou en glissade
 	WallRunTilt = 10, -- inclinaison en degrés
 }
@@ -245,7 +246,7 @@ Config.Scene = {
 	LaserRise = 14, -- les lasers partent au-dessus des murs et montent encore
 	CelebrationTime = 4, -- durée du spectacle des néons, des lasers et du public après un K.O.
 	BodyLightTime = 4, -- temps pendant lequel les projecteurs restent sur le corps
-	BodyLightBrightness = 1.2, -- partagée entre les projecteurs braqués sur lui
+	BodyLightBrightness = 0.4, -- partagée entre les projecteurs braqués sur lui
 	ConfettiCount = 120,
 	JumpHeight = 2.2, -- le public saute au K.O.
 }
@@ -275,6 +276,13 @@ Config.Announcer = {
 	Volume = 0.18,
 	Pause = 5, -- temps minimum entre deux annonces parlées (Roblox en limite le nombre)
 	BannerTime = 3.5,
+}
+
+Config.LowHealth = {
+	Threshold = 40, -- la vue devient trouble sous cette vie, de plus en plus fort jusqu'à 0
+	MinBlur = 3,
+	MaxBlur = 12, -- plus grand = plus flou
+	BeatsPerSecond = 0.9,
 }
 
 Config.Debug = {

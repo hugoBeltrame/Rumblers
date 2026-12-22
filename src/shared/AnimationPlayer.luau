@@ -103,6 +103,20 @@ function AnimationPlayer.setLoop(self: AnimationPlayer, name: string?)
 	end
 end
 
+-- Vrai si ce déplacement est joué seul, sans coup ni garde par-dessus.
+function AnimationPlayer.isOnlyLoop(self: AnimationPlayer, name: string): boolean
+	if self._loop ~= name or (self._action and self._action.IsPlaying) then
+		return false
+	end
+	for hold in HOLDS do
+		local track = self._tracks[hold]
+		if track and track.IsPlaying then
+			return false
+		end
+	end
+	return true
+end
+
 function AnimationPlayer.setHold(self: AnimationPlayer, name: string, playing: boolean)
 	local track = self._tracks[name]
 	if not track or track.IsPlaying == playing then

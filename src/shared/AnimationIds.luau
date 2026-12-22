@@ -39,8 +39,8 @@ local AnimationIds = {
 	GroundSlamLand = 139926496947253, -- l'impact au sol
 
 	-- Défense et réactions
-	BlockHold = 0, -- en boucle
-	BlockHit = 0,
+	BlockHold = 71972532465592, -- en boucle
+	BlockHit = 114121856487229,
 	GuardBreak = 0,
 	HitLight = 0,
 	HitHeavy = 0,

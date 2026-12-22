@@ -3,6 +3,7 @@
 -- Suit les animations jouées par tous les combattants. Seulement visuel.
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -171,6 +172,8 @@ function Streaks.follow(model: Model, name: string, time: () -> number?)
 		Shockwave.ring(root.Position - Vector3.new(0, 2.7, 0), ringWidth, 0.2, WHITE)
 	end
 	local rig = getRig(model)
+	-- Sur son propre écran, les traits des mains cacheraient la vue pendant la course.
+	local hideHands = name == "Run" and model == Players.LocalPlayer.Character
 	local nextLine = 0
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function()
@@ -178,8 +181,9 @@ function Streaks.follow(model: Model, name: string, time: () -> number?)
 		for _, window in style.Windows or {} do
 			local on = now ~= nil and now >= window.From and now < window.To
 			for _, limb in window.Limbs do
+				local shown = on and not (hideHands and table.find(HANDS, limb) ~= nil)
 				for _, trail in rig[limb] or {} do
-					if on then
+					if shown then
 						trail:SetAttribute("On", os.clock())
 						trail.Enabled = true
 					elseif trail.Enabled and os.clock() - (trail:GetAttribute("On") or 0) > 0.012 then

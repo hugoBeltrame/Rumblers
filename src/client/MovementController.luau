@@ -296,6 +296,9 @@ local function tryWallRun(current: LocalFighter.Current)
 			giveMomentum(speed)
 		end,
 	})
+	if not Mover.isActive(root) then
+		return -- au bord d'un mur, la course s'arrête aussitôt
+	end
 	MovementController.mode = "WallRun"
 	wallNormal = normal
 	lastWallNormal = normal
@@ -495,6 +498,11 @@ local function update(dt: number)
 	end
 	local humanoid = current.Humanoid
 	local now = os.clock()
+
+	-- Un mode sans mouvement resterait bloqué pour toujours, avec la caméra penchée.
+	if not Mover.isActive(current.Root) then
+		MovementController.mode = "Normal"
+	end
 
 	if LocalFighter.isKnockedOut() then
 		humanoid.WalkSpeed = 0

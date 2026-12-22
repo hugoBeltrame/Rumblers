@@ -21,6 +21,7 @@ local MovementController = require(script.Parent.MovementController)
 local Music = require(script.Parent.Music)
 local SceneEffects = require(script.Parent.SceneEffects)
 local SceneLights = require(script.Parent.SceneLights)
+local ScreenEffects = require(script.Parent.ScreenEffects)
 local Shockwave = require(script.Parent.Shockwave)
 local Sounds = require(script.Parent.Sounds)
 local Stadium = require(script.Parent.Stadium)
@@ -304,6 +305,7 @@ local function updateBlock(current: LocalFighter.Current, now: number)
 	elseif blockSent and now - blockSentAt > 0.5 and not LocalFighter.get("Blocking") then
 		sendBlock(true) -- le serveur avait refusé, on redemande
 	end
+	ScreenEffects.blocking = blockSent
 	current.Animations:setHold("BlockHold", blockSent)
 	current.Animations:setHold("ChargeHold", charging)
 end
@@ -364,6 +366,7 @@ local function onEvent(kind: string, ...: any)
 			end
 		end
 		if current and target == current.Character then
+			ScreenEffects.hurt(attacker, impact)
 			CameraController.shake(if impact == "Light" or impact == "Blocked" then 2 else 5)
 		elseif current and attacker == current.Character and impact ~= "Dodged" then
 			Effects.hitMarker()
