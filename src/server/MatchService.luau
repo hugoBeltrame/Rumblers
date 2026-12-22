@@ -12,6 +12,7 @@ local MatchRules = require(Shared.MatchRules)
 
 local Bot = require(script.Parent.Bot)
 local CombatService = require(script.Parent.CombatService)
+local PartyService = require(script.Parent.PartyService)
 local StatsService = require(script.Parent.StatsService)
 
 local MatchState = ReplicatedStorage.Remotes.MatchState
@@ -32,7 +33,7 @@ type Match = {
 	Participants: { Participant },
 	Scores: { number },
 	Fighting: boolean,
-	Ranked: boolean, -- faux contre un bot : la victoire ne compte pas
+	Ranked: boolean, -- faux contre un bot ou entre amis : rien n'est compté
 }
 
 type Queue = { Pad: BasePart, Title: string, TeamSize: number, Bot: boolean, ReadySince: number? }
@@ -300,11 +301,13 @@ local function createArena(playerCount: number, position: number): Model
 	return arena
 end
 
-local function startMatch(players: { Player }, teamSize: number, withBot: boolean)
+-- `teams` : les joueurs de chaque équipe. Contre des bots, la deuxième est vide.
+local function startMatch(teams: { { Player } }, withBot: boolean, ranked: boolean)
 	local position = freePosition()
 	if not position then
 		return
 	end
+	local teamSize = #teams[1]
 	local arena = createArena(teamSize * 2, position)
 	usedPositions[position] = true
 	local match: Match = {
@@ -312,32 +315,31 @@ local function startMatch(players: { Player }, teamSize: number, withBot: boolea
 		Participants = {},
 		Scores = { 0, 0 },
 		Fighting = false,
-		Ranked = not withBot,
+		Ranked = ranked,
 	}
-	for index, player in players do
-		-- Une place sur deux pour chaque équipe
-		local team = if withBot then 1 else (index - 1) % 2 + 1
-		local slot = if withBot then index else math.ceil(index / 2)
-		table.insert(
-			match.Participants,
-			{
-				Name = player.DisplayName,
-				Player = player,
-				Team = team,
-				Slot = slot,
-				Character = nil,
-				Alive = false,
-				Left = false,
-			} :: Participant
-		)
-		matchOf[player] = match
+	for team, players in teams do
+		for slot, player in players do
+			table.insert(
+				match.Participants,
+				{
+					Name = player.DisplayName,
+					Player = player,
+					Team = team,
+					Slot = slot,
+					Character = nil,
+					Alive = false,
+					Left = false,
+				} :: Participant
+			)
+			matchOf[player] = match
+		end
 	end
 	if withBot then
 		for slot = 1, teamSize do
 			table.insert(
 				match.Participants,
 				{
-					Name = "Bot",
+					Name = if teamSize > 1 then `Bot {slot}` else "Bot",
 					Player = nil,
 					Team = 2,
 					Slot = slot,
@@ -378,27 +380,54 @@ local function startMatch(players: { Player }, teamSize: number, withBot: boolea
 	end)
 end
 
-local function playersOn(pad: BasePart): { Player }
-	local found: { Player } = {}
+local function isAvailable(player: Player): boolean
+	local character = player.Character
+	return character ~= nil and matchOf[player] == nil and CombatService.isReady(character)
+end
+
+local function isOn(player: Player, pad: BasePart): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	local offset = character:GetPivot().Position - pad.Position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= settings.QueueRadius and math.abs(offset.Y) < 8
+end
+
+-- Les groupes en attente sur une plateforme. Il suffit que le chef y soit : tout son groupe le suit.
+-- Renvoie aussi un message si quelqu'un est sur la plateforme mais ne peut pas partir.
+local function groupsOn(pad: BasePart, maxSize: number): ({ { Player } }, string?)
+	local groups: { { Player } } = {}
+	local problem: string? = nil
 	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local ready = character and CombatService.isReady(character)
-		if character and ready and not matchOf[player] then
-			local offset = character:GetPivot().Position - pad.Position
-			if
-				Vector3.new(offset.X, 0, offset.Z).Magnitude <= settings.QueueRadius
-				and math.abs(offset.Y) < 8
-			then
-				table.insert(found, player)
+		if not isAvailable(player) or not isOn(player, pad) then
+			continue
+		end
+		local members = PartyService.membersOf(player)
+		if members[1] ~= player then
+			if not isOn(members[1], pad) then
+				problem = "Le chef du groupe doit venir"
+			end
+		elseif #members > maxSize then
+			problem = "Groupe trop grand"
+		else
+			local ready = true
+			for _, member in members do
+				ready = ready and isAvailable(member)
+			end
+			if ready then
+				table.insert(groups, members)
+			else
+				problem = "Un membre du groupe est occupé"
 			end
 		end
 	end
-	return found
+	return groups, problem
 end
 
 local function createLabel(pad: BasePart): TextLabel
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(12, 4)
+	gui.Size = UDim2.fromScale(11, 3.6)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
 	gui.AlwaysOnTop = true
 	local label = Instance.new("TextLabel")
@@ -415,15 +444,30 @@ local function createLabel(pad: BasePart): TextLabel
 	return label
 end
 
+-- Les équipes prêtes à partir, ou nil. `ranked` est faux contre un bot ou entre amis du même groupe.
+local function findTeams(queue: Queue, groups: { { Player } }): ({ { Player } }?, boolean)
+	if queue.Bot then
+		return if groups[1] then { groups[1], {} } else nil, false
+	end
+	local teams, groupCount = MatchRules.makeTeams(groups, queue.TeamSize)
+	return teams, groupCount > 1
+end
+
 local function runQueue(queue: Queue)
 	local label = createLabel(queue.Pad)
-	local needed = if queue.Bot then queue.TeamSize else queue.TeamSize * 2
+	local maxSize = if queue.Bot then queue.TeamSize else queue.TeamSize * 2
 	while true do
 		task.wait(0.25)
-		local waiting = playersOn(queue.Pad)
-		local status = `{math.min(#waiting, needed)}/{needed}`
-		if #waiting < needed then
+		local groups, problem = groupsOn(queue.Pad, maxSize)
+		local teams, ranked = findTeams(queue, groups)
+		local status: string
+		if not teams then
 			queue.ReadySince = nil
+			local count = 0
+			for _, group in groups do
+				count += #group
+			end
+			status = problem or (if queue.Bot then "Viens ici" else `{math.min(count, maxSize)}/{maxSize}`)
 		elseif not freePosition() then
 			queue.ReadySince = nil
 			status = "Arènes occupées"
@@ -433,7 +477,7 @@ local function runQueue(queue: Queue)
 			status = "Départ !"
 			if now() - since >= settings.QueueDelay then
 				queue.ReadySince = nil
-				startMatch(table.move(waiting, 1, needed, 1, {}), queue.TeamSize, queue.Bot)
+				startMatch(teams, queue.Bot, ranked)
 			end
 		end
 		label.Text = `{queue.Title}\n{status}`
@@ -451,7 +495,7 @@ local function onKnockOut(victim: Model, attacker: Model?)
 		Victim = fighter.Participant.Name,
 		Killer = if killer then killer.Participant.Name else nil,
 	})
-	if killer and killer.Participant.Player and fighter.Participant.Player then
+	if fighter.Match.Ranked and killer and killer.Participant.Player and fighter.Participant.Player then
 		StatsService.add(killer.Participant.Player, "KO")
 	end
 end
@@ -499,7 +543,7 @@ function MatchService.start()
 
 	local map = Workspace:WaitForChild("Map")
 	local queues: { Queue } = {
-		{ Pad = map:WaitForChild("Bot") :: BasePart, Title = "CONTRE UN BOT", TeamSize = 1, Bot = true },
+		{ Pad = map:WaitForChild("Bot") :: BasePart, Title = "CONTRE DES BOTS", TeamSize = 2, Bot = true },
 		{ Pad = map:WaitForChild("Duel1v1") :: BasePart, Title = "DUEL 1V1", TeamSize = 1, Bot = false },
 		{ Pad = map:WaitForChild("Duel2v2") :: BasePart, Title = "DUEL 2V2", TeamSize = 2, Bot = false },
 	}

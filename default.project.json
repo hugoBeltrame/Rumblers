@@ -8,7 +8,9 @@
         "$className": "Folder",
         "CombatRequest": { "$className": "RemoteEvent" },
         "CombatEvent": { "$className": "RemoteEvent" },
-        "MatchState": { "$className": "RemoteEvent" }
+        "MatchState": { "$className": "RemoteEvent" },
+        "PartyRequest": { "$className": "RemoteEvent" },
+        "PartyState": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {

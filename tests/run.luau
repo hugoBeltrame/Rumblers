@@ -5,6 +5,7 @@ local CombatRules = require("../src/shared/CombatRules")
 local Config = require("../src/shared/Config")
 local Fighter = require("../src/shared/Fighter")
 local MatchRules = require("../src/shared/MatchRules")
+local Parties = require("../src/shared/Parties")
 
 local passed, failed = 0, 0
 local function test(name: string, run: () -> ())
@@ -208,6 +209,60 @@ test("le bot approche, ses combos sont acceptés par les règles, et il se défe
 	-- Seuls les kicks encore en recharge peuvent être refusés.
 	assert(accepted / tried > 0.8, `{accepted}/{tried}`)
 	assert(not brain:decide(500, { Distance = 4, TargetAttacking = false, Ready = false }).Attack)
+end)
+
+test("groupe : inviter, accepter, quitter, changer de chef", function()
+	local p = Parties.new()
+	assert(p:invite(0, 1, 2) and not p:invite(1, 1, 2), "pas de spam")
+	assert(not p:accept(5, 3, 1), "accepter sans invitation")
+	assert(p:accept(5, 2, 1) and not p:accept(5, 2, 1))
+	assert(table.concat(p:members(2), ",") == "1,2")
+	assert(not p:invite(6, 2, 3), "seul le chef invite")
+	assert(p:invite(6, 1, 3) and p:accept(7, 3, 1))
+	assert(not p:kick(2, 3) and not p:kick(1, 1))
+	p:leave(1)
+	assert(p:isLeader(2) and table.concat(p:members(3), ",") == "2,3")
+	assert(p:kick(2, 3) and #p:members(2) == 1 and #p:members(3) == 1)
+end)
+
+test("groupe : invitations expirées, groupe plein, changement de groupe", function()
+	local p = Parties.new()
+	p:invite(0, 1, 2)
+	assert(not p:accept(Config.Party.InviteTime, 2, 1))
+	for id = 2, Config.Party.MaxSize + 1 do
+		p:invite(100, 1, id)
+	end
+	for id = 2, Config.Party.MaxSize do
+		assert(p:accept(101, id, 1))
+	end
+	assert(not p:accept(101, Config.Party.MaxSize + 1, 1), "groupe plein")
+	p:invite(102, 50, 2)
+	assert(p:accept(103, 2, 50) and #p:members(1) == Config.Party.MaxSize - 1)
+	assert(table.concat(p:members(2), ",") == "50,2")
+	-- Un chef qui rejoint un autre groupe laisse le sien au suivant, et ses invitations tombent.
+	p:invite(104, 1, 60)
+	p:invite(104, 50, 1)
+	assert(p:accept(105, 1, 50) and p:isLeader(3) and not p:accept(105, 60, 1))
+	p:forget(50)
+	assert(p:isLeader(2) and #p:members(2) == 2)
+end)
+
+test("équipes : un groupe reste ensemble, sauf s'il est trop grand", function()
+	local function show(groups: { { string } }, size: number): string
+		local teams = MatchRules.makeTeams(groups, size)
+		return if teams then table.concat(teams[1]) .. "/" .. table.concat(teams[2]) else "non"
+	end
+	assert(show({ { "a" } }, 1) == "non")
+	assert(show({ { "a" }, { "b" }, { "c" } }, 1) == "a/b")
+	assert(show({ { "a", "b" } }, 1) == "a/b")
+	assert(show({ { "a" }, { "b", "c" }, { "d" } }, 2) == "ad/bc")
+	assert(show({ { "a", "b" }, { "c", "d" } }, 2) == "ab/cd")
+	assert(show({ { "a", "b", "c", "d" } }, 2) == "ac/bd")
+	assert(show({ { "a", "b", "c" }, { "d" } }, 2) == "ac/bd")
+	assert(show({ { "a" }, { "b", "c", "d" } }, 2) ~= "non")
+	assert(show({ { "a", "b" }, { "c" } }, 2) == "non")
+	assert(show({ { "a", "b", "c" }, { "d", "e" }, { "f", "g" } }, 2) == "de/fg")
+	assert(select(2, MatchRules.makeTeams({ { "a", "b" } }, 1)) == 1)
 end)
 
 print(`{passed} tests réussis, {failed} ratés`)

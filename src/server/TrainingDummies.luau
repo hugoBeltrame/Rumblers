@@ -9,11 +9,11 @@ local NpcFactory = require(script.Parent.NpcFactory)
 type Dummy = { Name: string, Position: Vector3, Behavior: "Idle" | "Block" | "Attack" }
 
 local DUMMIES: { Dummy } = {
-	{ Name = "Mannequin", Position = Vector3.new(-14, 3.5, -20), Behavior = "Idle" },
-	{ Name = "Bloqueur", Position = Vector3.new(0, 3.5, -20), Behavior = "Block" },
-	{ Name = "Boxeur", Position = Vector3.new(14, 3.5, -20), Behavior = "Attack" },
-	-- Juste devant le mur orange, pour tester le stun du frontkick
-	{ Name = "Teste le frontkick", Position = Vector3.new(0, 3.5, -40), Behavior = "Idle" },
+	{ Name = "Mannequin", Position = Vector3.new(-14, 3.5, -34), Behavior = "Idle" },
+	{ Name = "Bloqueur", Position = Vector3.new(0, 3.5, -34), Behavior = "Block" },
+	{ Name = "Boxeur", Position = Vector3.new(14, 3.5, -34), Behavior = "Attack" },
+	-- Juste devant le mur, pour tester le stun du frontkick
+	{ Name = "Teste le frontkick", Position = Vector3.new(0, 3.5, -51), Behavior = "Idle" },
 }
 
 local ATTACK_DISTANCE = 7

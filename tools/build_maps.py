@@ -17,6 +17,8 @@ BLUE = [0.45, 0.72, 1.0]  # murs conseillés pour le wall run
 ORANGE = [1.0, 0.55, 0.15]  # barres
 YELLOW = [1.0, 0.82, 0.2]  # tyroliennes
 DARK = [0.35, 0.37, 0.43]
+GREEN = [0.45, 0.85, 0.55]
+RED = [0.95, 0.38, 0.42]
 
 # Quadrillage du modèle « Baseplate » de Roblox Studio
 GRID = "rbxassetid://6372755229"
@@ -32,6 +34,28 @@ def rotation(yaw, pitch=0.0):
     a, b = math.radians(yaw), pitch
     ca, sa, cb, sb = math.cos(a), math.sin(a), math.cos(b), math.sin(b)
     return [ca, sa * sb, sa * cb, 0, cb, -sb, -sa, ca * sb, ca * cb]
+
+
+def sign(text):
+    """Texte sur la face arrière (+z) d'une pièce."""
+    label = {
+        "name": "Texte",
+        "className": "TextLabel",
+        "properties": {
+            "Size": {"UDim2": [[1, 0], [1, 0]]},
+            "BackgroundTransparency": 1,
+            "FontFace": {"family": "rbxasset://fonts/families/LuckiestGuy.json", "weight": "Regular", "style": "Normal"},
+            "Text": text,
+            "TextScaled": True,
+            "TextColor3": ORANGE,
+        },
+    }
+    return {
+        "name": "Affiche",
+        "className": "SurfaceGui",
+        "properties": {"Face": "Back", "SizingMode": "PixelsPerStud", "PixelsPerStud": 20, "LightInfluence": 0},
+        "children": [label],
+    }
 
 
 class Map:
@@ -257,25 +281,42 @@ def tours():
 
 
 def lobby():
+    """On apparaît face au grand portail des duels. Derrière : mannequins. À gauche : wall run. À droite : parcours."""
     m = Map("Lobby")
-    m.shell(200, 200, wall=30, ceiling=54)
-    m.part("Spawn", [12, 1, 12], [0, 0.1, 0], grid=False, color=WHITE)
-    spawn = m.parts[-1]
-    spawn["className"] = "SpawnLocation"
-    spawn["properties"].update({"Neutral": True, "Duration": 0})
-    # Terrain d'entraînement
-    m.wallrun(-59, 0, 2, 24, 80)
-    m.wallrun(-41, 0, 2, 24, 80)
-    m.block(0, -46, 40, 14, 2, name="MurStun")
-    m.block(50, 10, 20, 6, 20)
-    m.block(50, 32, 20, 16, 20)
-    m.bar(50, 12, 21.5, 14, posts=True)
-    m.zipline([50, 23.5, 40], [-10, 12, 70], (16, 0))
-    # Plateformes des files d'attente
-    for name, x, z, color in (
-        ("Bot", -30, -24, [0.4, 0.85, 0.5]), ("Duel1v1", 30, -24, ORANGE), ("Duel2v2", 30, -42, [0.95, 0.3, 0.35]),
-    ):
-        m.part(name, [12, 0.4, 12], [x, 0.2, z], color=color, grid=False)
+    m.shell(136, 150, wall=26, ceiling=50)
+    m.part("Spawn", [14, 1, 14], [0, 0.1, 42], grid=True, color=WHITE)
+    m.parts[-1]["className"] = "SpawnLocation"
+    m.parts[-1]["properties"].update({"Neutral": True, "Duration": 0})
+
+    # Portail : une arche par file d'attente, et le nom du jeu au-dessus
+    for name, x, color in (("Bot", -25, GREEN), ("Duel1v1", 0, ORANGE), ("Duel2v2", 25, RED)):
+        m.arch(x, 0, 20, 15, 6, leg=3.5, top=3)
+        m.part(name, [12.5, 0.4, 12.5], [x, 0.2, 0], color=color)
+    m.block(0, 0, 70, 9, 6, base=15, name="Panneau")
+    m.parts[-1]["children"].append(sign("RUMBLERS"))
+    for side in (-1, 1):
+        m.block(side * 24, 30, 14, 5, 5, side * 30)
+        m.block(side * 18, 58, 12, 7, 6, side * -20)
+        m.arch(side * 40, 62, 18, 11, 5)
+
+    # Salle d'entraînement, derrière le portail (positions des mannequins : TrainingDummies.luau)
+    m.block(0, -58, 44, 14, 3, name="MurStun")
+    for side in (-1, 1):
+        m.block(side * 27, -34, 5, 7, 16)
+
+    # Couloir de wall run avec une barre, à gauche
+    m.wallrun(-61, -4, 3, 18, 64)
+    m.wallrun(-43, -4, 3, 18, 64)
+    m.bar(-52, 10, -20, 15)
+    m.block(-52, -58, 18, 9, 10)
+
+    # Parcours, à droite : rampe, plateforme, barre, puis tyrolienne au-dessus de la place
+    m.table(54, -44, 20, 12, 20)
+    m.block(54, -16, 14, 9, 10)
+    m.bar(54, 8, -27.5, 13, 90)
+    m.ramp(54, 12, 12, 16, 26)
+    m.block(54, 33, 14, 16, 16)
+    m.zipline([54, 23.5, 36], [-38, 13, 46], (16, 0))
     return m
 
 

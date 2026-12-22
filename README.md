@@ -28,6 +28,12 @@ Dans le lobby, se placer sur une plateforme : contre un bot, 1v1 ou 2v2. Le prem
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
 
+## Les groupes
+
+Touche G : inviter les joueurs du serveur (4 maximum), exclure, quitter. Y / N pour répondre à une invitation.
+Le chef se place sur une plateforme et tout son groupe part avec lui, dans la même équipe si elle est assez
+grande. Un duel entre membres d'un même groupe ne compte pas dans les statistiques.
+
 ## Touches
 
 | Action | Clavier (AZERTY) | Manette |
@@ -39,6 +45,7 @@ Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu 
 | Esquive | A | R1 |
 | Sprint | Maj | L3 |
 | Accroupi, ou glissade en sprintant | C ou Ctrl | B |
+| Menu de groupe | G | flèche haut |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |

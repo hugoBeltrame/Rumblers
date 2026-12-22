@@ -177,6 +177,11 @@ Config.Match = {
 	QueueDelay = 2, -- temps à attendre sur la plateforme, une fois assez de joueurs
 }
 
+Config.Party = {
+	MaxSize = 4,
+	InviteTime = 30, -- durée d'une invitation, et temps avant de pouvoir réinviter la même personne
+}
+
 Config.Bot = {
 	WalkSpeed = 19,
 	ReactionTime = 0.22, -- plus petit = bot plus fort

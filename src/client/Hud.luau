@@ -14,7 +14,7 @@ local MatchHud = require(script.Parent.MatchHud)
 
 local KEYS_TEXT = "Clic : poing (maintenir = chargé)   Clic droit : garde   E : kick   F : frontkick\n"
 	.. "Q (A en AZERTY) : esquive   Maj : sprint   C : accroupi / glissade   Espace près d'un mur : wall run\n"
-	.. "Espace près d'une barre ou d'une tyrolienne : s'accrocher"
+	.. "Espace près d'une barre ou d'une tyrolienne : s'accrocher   G : groupe"
 
 local Hud = {}
 

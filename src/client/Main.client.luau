@@ -7,6 +7,7 @@ local Controls = require(script.Parent.Controls)
 local Hud = require(script.Parent.Hud)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
+local PartyHud = require(script.Parent.PartyHud)
 
 local player = Players.LocalPlayer
 
@@ -26,3 +27,4 @@ MovementController.start()
 CombatController.start()
 Controls.start()
 Hud.start()
+PartyHud.start()
