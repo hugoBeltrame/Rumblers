@@ -54,8 +54,9 @@ L'annonceur n'a besoin d'aucun fichier : c'est la voix de synthèse de Roblox.
 
 ## La musique de combat
 
-Un morceau est tiré au hasard à chaque duel, et il baisse quelques secondes après un K.O. pour laisser parler
-l'annonceur. Importer les morceaux dans Roblox, puis coller leurs numéros dans `SoundIds.luau` (`Music1`, `Music2`...).
+C'est « Brute Force » (`sons/musique_combat.mp3`). Elle baisse quelques secondes après un K.O. pour laisser parler
+l'annonceur. L'importer dans Roblox, puis coller son numéro dans `SoundIds.luau` (`Music1`). Avec plusieurs morceaux
+(`Music2`, `Music3`...), le jeu en tire un au hasard à chaque duel.
 Chaque joueur règle son volume avec P, « Musique (%) ».
 
 ## Les groupes

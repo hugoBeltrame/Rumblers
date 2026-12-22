@@ -27,10 +27,8 @@ local SoundIds = {
 	CrowdRoar = 0, -- K.O. : sons/stade_cri_ko.ogg
 	CrowdCheer = 0, -- fin du duel : sons/stade_victoire.ogg
 
-	-- Les musiques de combat, une au hasard par duel (on peut en ajouter : Music4, Music5...)
-	Music1 = 0,
-	Music2 = 0,
-	Music3 = 0,
+	-- La musique de combat. On peut en ajouter (Music2, Music3...) : le jeu en tire une au hasard par duel.
+	Music1 = 0, -- « Brute Force » : sons/musique_combat.mp3
 }
 
 return SoundIds :: { [string]: number }

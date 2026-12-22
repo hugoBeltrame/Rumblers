@@ -5,3 +5,7 @@ Chaque fichier mélange une foule fabriquée par ordinateur et une vraie foule d
 
 - https://freesound.org/s/829453/ (réactions)
 - https://freesound.org/s/829454/ (ambiance)
+
+# Musique de combat
+
+`musique_combat.mp3` : « Brute Force », vitalezzz (licence CC0) : https://opengameart.org/content/brute-force
