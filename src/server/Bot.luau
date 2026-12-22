@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BotBrain = require(Shared.BotBrain)
 local Config = require(Shared.Config)
+local GroundSlam = require(Shared.GroundSlam)
 local Grips = require(Shared.Grips)
 local Mover = require(Shared.Mover)
 
@@ -19,6 +20,7 @@ local PATH_TIME = 0.5 -- temps entre deux calculs de chemin
 local BAR_SEARCH_DISTANCE = 60
 local BAR_FLIGHT_TIME = 0.55
 local BAR_MAX_SPEED = 58
+local SLIDE_LENGTH = 20
 
 local Bot = {}
 
@@ -109,6 +111,40 @@ local function createNavigator(model: Model, humanoid: Humanoid, root: BasePart)
 	end
 end
 
+-- Glisse seulement en ligne droite vers sa cible, et jamais vers un trou.
+local function canSlide(
+	model: Model,
+	root: BasePart,
+	target: Model,
+	targetRoot: BasePart,
+	direction: Vector3
+): boolean
+	local offset = targetRoot.Position - root.Position
+	if
+		offset.Magnitude < Config.Bot.SlideDistance
+		or math.abs(offset.Y) > 3
+		or direction:Dot(offset.Unit) < 0.9
+	then
+		return false
+	end
+	local ahead = root.Position + direction * SLIDE_LENGTH
+	return isClear(root.Position, targetRoot.Position, { model, target })
+		and GroundSlam.groundBelow(root.Position, 1, { model }) ~= nil
+		and GroundSlam.groundBelow(root.Position + direction * SLIDE_LENGTH / 2, 2, { model }) ~= nil
+		and GroundSlam.groundBelow(ahead, 2, { model }) ~= nil
+end
+
+local function slide(root: BasePart, direction: Vector3, distance: number)
+	local settings = Config.Movement
+	local duration = math.min(SLIDE_LENGTH, distance - 6) / settings.SlideSpeed
+	Mover.start(root, {
+		Duration = duration,
+		Velocity = function()
+			return direction * settings.SlideSpeed
+		end,
+	})
+end
+
 -- Saute vers la cible, puis plonge dessus.
 local function leapAndSlam(model: Model, humanoid: Humanoid, root: BasePart, targetRoot: BasePart)
 	local settings = Config.Bot
@@ -151,6 +187,9 @@ function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isAct
 		local stuckFor = 0
 		local sideStepUntil = 0
 		local side = 1
+		local strafe = 1
+		local strafeAt = 0
+		local slideAt = 0
 		while model.Parent and not model:GetAttribute("KO") do
 			task.wait(STEP)
 			local now = Workspace:GetServerTimeNow()
@@ -200,8 +239,21 @@ function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isAct
 				else
 					stuckFor = 0
 				end
-			elseif ready and decision.Move == "Retreat" then
-				movement = -direction * 0.6
+				if now >= slideAt and canSlide(model, root, target, targetRoot, movement) then
+					slideAt = now + Config.Bot.SlidePause * (0.7 + random:NextNumber())
+					slide(root, movement, offset.Magnitude)
+				end
+			elseif ready then
+				-- Au contact, il tourne autour de sa cible au lieu de rester planté.
+				if now >= strafeAt then
+					strafeAt = now + 0.3 + random:NextNumber() * 0.7
+					strafe = -strafe
+					humanoid.Jump = random:NextNumber() < Config.Bot.JumpChance
+				end
+				movement = direction:Cross(Vector3.yAxis) * strafe * 0.8
+				if decision.Move == "Retreat" then
+					movement -= direction * 0.5
+				end
 			end
 			humanoid:Move(movement * (if decision.Block then Config.Combat.BlockMoveMultiplier else 1))
 			CombatService.npcLoop(model, if movement.Magnitude > 0.1 then "Run" else "Idle")

@@ -454,7 +454,13 @@ function CombatService.npcDodge(model: Model, direction: Vector3)
 	if entry.Animations then
 		entry.Animations:play("DodgeBack", Config.Movement.DodgeDuration)
 	end
-	Mover.knockback(entry.Root, direction, Config.Movement.DodgeDistance, Config.Movement.DodgeDuration)
+	local movement = Config.Movement
+	Mover.start(entry.Root, {
+		Duration = movement.DodgeDuration,
+		Velocity = function()
+			return direction * (movement.DodgeDistance / movement.DodgeDuration)
+		end,
+	})
 	publish(entry)
 end
 
@@ -495,6 +501,7 @@ local function onCharacter(player: Player, character: Model)
 end
 
 function CombatService.start()
+	Workspace.Gravity = Config.Movement.Gravity
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(player, character)

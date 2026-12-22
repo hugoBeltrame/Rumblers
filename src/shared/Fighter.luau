@@ -215,7 +215,19 @@ function Fighter.setBlocking(self: Fighter, now: number, blocking: boolean): boo
 	return true
 end
 
+-- L'esquive peut couper la fin d'un coup, une fois que la partie dangereuse est passée.
+local function cancelRecovery(self: Fighter, now: number)
+	local active = self._attack
+	if not active or active.Id == "GroundSlam" or now < (self._cooldowns.Dodge or 0) then
+		return
+	end
+	if now + Config.Combat.LatencyTolerance >= self:attackUntil() then
+		self._busyUntil = math.min(self._busyUntil, now)
+	end
+end
+
 function Fighter.tryDodge(self: Fighter, now: number): boolean
+	cancelRecovery(self, now)
 	if not canStart(self, now) then
 		return false
 	end

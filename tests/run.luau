@@ -126,6 +126,24 @@ test("impact au sol : un coup reçu en l'air annule le plongeon", function()
 	assert(f:tryAttack(10.2 + Config.Attacks.Punch1.Stun, "Punch1", 2), "bloqué trop longtemps")
 end)
 
+test("l'esquive coupe la fin d'un coup, pas le coup lui-même", function()
+	local f = Fighter.new()
+	f:tryAttack(10, "FrontKick", 1)
+	local hitEnd = 10 + Config.Attacks.FrontKick.Windup + Config.Attacks.FrontKick.Active
+	assert(f:tryDodge(hitEnd + 0.01))
+	assert(not f:tryDodge(hitEnd + 0.4), "l'esquive garde sa recharge")
+end)
+
+test("rythme : un combo complet va vite et ne met pas K.O. tout seul", function()
+	local time, damage = 0, 0
+	for i = 1, CombatRules.ComboLength do
+		local attack = Config.Attacks[`Punch{i}`]
+		time += CombatRules.duration(attack)
+		damage += attack.Damage
+	end
+	assert(time < 1.5 and damage < Config.Combat.MaxHealth * 0.6, `{time} s, {damage}`)
+end)
+
 test("les poings ne ralentissent pas", function()
 	for id, attack in Config.Attacks do
 		if string.find(id, "Punch") then
@@ -161,8 +179,9 @@ test("coup chargé : dégâts selon la charge mesurée par le serveur", function
 	local id, alpha = f:claimHit(11.1, 2, "a")
 	assert(id == "ChargedPunch")
 	near(alpha, 1)
-	near(Fighter.new():receiveHit(10, "ChargedPunch", 1, true).Damage, 32)
-	near(Fighter.new():receiveHit(10, "ChargedPunch", 0, true).Damage, 12)
+	local base = Config.Attacks.ChargedPunch.Damage
+	near(Fighter.new():receiveHit(10, "ChargedPunch", 1, true).Damage, base + Config.Combat.ChargeDamageBonus)
+	near(Fighter.new():receiveHit(10, "ChargedPunch", 0, true).Damage, base)
 end)
 
 test("le blocage protège devant, pas derrière", function()

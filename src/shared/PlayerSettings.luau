@@ -57,7 +57,7 @@ function PlayerSettings.isAllowed(key: string): boolean
 end
 
 function PlayerSettings.default(): Values
-	local values: any = { AutoSprint = false, Keys = {} }
+	local values: any = { AutoSprint = true, Keys = {} }
 	for _, range in PlayerSettings.Ranges do
 		values[range.Name] = range.Default
 	end

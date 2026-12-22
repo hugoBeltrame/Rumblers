@@ -77,12 +77,22 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Coup de pied vers le sol (en l'air) : gros impact autour de soi | E | X |
 | Esquive | A | R1 |
 | Sprint | Maj | L3 |
-| Accroupi, ou glissade en sprintant | C ou Ctrl | B |
+| Glissade (en bougeant), sinon accroupi | C ou Ctrl | B |
+| Double saut | Espace en l'air | A |
 | Réglages | P | flèche bas |
 | Menu de groupe | G | flèche haut |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |
+
+## Les déplacements
+
+Ils s'inspirent de Rivals : on court sans rien appuyer, et l'élan se garde.
+
+- Glisser puis sauter garde la vitesse. Accroupi maintenu en l'air, on repart en glissade à l'atterrissage.
+- Les petits coups ne cassent pas l'élan ; les gros reculs et étourdissements, si.
+- L'esquive est un dash, au sol comme en l'air, qui peut couper la fin d'un coup.
+- Tout se règle dans `Config.Movement` (gravité, vitesses, élan).
 
 ## Tests
 

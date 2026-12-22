@@ -9,7 +9,6 @@ local CombatRules = require(Shared.CombatRules)
 local Config = require(Shared.Config)
 local GroundSlam = require(Shared.GroundSlam)
 local Hitbox = require(Shared.Hitbox)
-local Mover = require(Shared.Mover)
 
 local Announcer = require(script.Parent.Announcer)
 local CameraController = require(script.Parent.CameraController)
@@ -216,6 +215,15 @@ end
 
 function CombatController.dodge()
 	CombatController.cancelCharge()
+	-- L'esquive coupe la fin d'un coup : on peut frapper puis filer aussitôt.
+	if
+		attack
+		and attack.Id ~= "GroundSlam"
+		and os.clock() >= dodgeReadyAt
+		and os.clock() - attack.StartedAt > attack.Data.Windup + attack.Data.Active
+	then
+		attack = nil
+	end
 	runOrBuffer(function()
 		return dodgeReadyAt
 	end, function()
@@ -361,7 +369,7 @@ local function onEvent(kind: string, ...: any)
 		return
 	elseif kind == "Knockback" then
 		local direction: Vector3, distance: number, duration: number = ...
-		Mover.knockback(current.Root, direction, distance, duration)
+		MovementController.knockback(direction, distance, duration)
 	elseif kind == "Reaction" then
 		local animation: string = ...
 		current.Animations:play(animation)

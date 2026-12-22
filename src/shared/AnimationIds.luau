@@ -19,6 +19,7 @@ local AnimationIds = {
 
 	-- Déplacements (jouées une fois)
 	Jump = 0,
+	DoubleJump = 0,
 	WallJump = 0,
 	BarSwing = 0, -- s'accroche à une barre et se propulse
 	DodgeForward = 0,

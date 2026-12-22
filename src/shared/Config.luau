@@ -26,49 +26,69 @@ local Config = {}
 Config.Camera = {
 	Mode = "FirstPerson", -- "FirstPerson" ou "ThirdPerson"
 	-- Ajoutés au champ de vision choisi par le joueur (src/shared/PlayerSettings.luau)
-	SprintFieldOfViewBonus = 8,
-	SlideFieldOfViewBonus = 14,
+	FieldOfViewPerSpeed = 0.45, -- degrés en plus par stud/s au-dessus de la marche : on sent la vitesse
+	MaxFieldOfViewBonus = 16,
+	SlideTilt = 4,
 	ThirdPersonDistance = 9,
 	ThirdPersonShoulder = 1.75,
 	CrouchDrop = 1.4, -- de combien la caméra descend accroupi ou en glissade
 	WallRunTilt = 10, -- inclinaison en degrés
 }
 
+-- Inspiré de Rivals : on court tout le temps, on enchaîne glissades et sauts, et l'élan se garde.
 Config.Movement = {
-	WalkSpeed = 18,
-	SprintSpeed = 27,
-	CrouchSpeed = 9,
-	JumpPower = 50,
+	Gravity = 240, -- Roblox : 196. Plus c'est fort, plus les sauts sont secs.
+	WalkSpeed = 20,
+	SprintSpeed = 30,
+	SideSprintShare = 0.95, -- vitesse de course sur les côtés
+	BackSprintShare = 0.8, -- et en reculant
+	CrouchSpeed = 11,
+	JumpPower = 57,
+	DoubleJumpPower = 54,
+	DoubleJumpSpeed = 36, -- vitesse minimum après un double saut
+	JumpBuffer = 0.15, -- un saut demandé juste avant d'atterrir part à l'atterrissage
 
-	SlideSpeed = 44, -- vitesse au début de la glissade
-	SlideEndSpeed = 18,
-	SlideDuration = 0.8,
-	SlideCooldown = 0.5,
+	-- L'élan : au-dessus de la vitesse de course, il diminue petit à petit
+	MaxSpeed = 64,
+	AirDrag = 5, -- vitesse perdue par seconde en l'air
+	GroundDrag = 80, -- vitesse perdue par seconde au sol
+	LandingGrace = 0.12, -- temps après l'atterrissage pour ressauter ou glisser sans rien perdre
 
-	WallRunSpeed = 30,
-	WallRunDuration = 1.6,
-	WallRunRise = 7, -- monte un peu au début, puis redescend
+	SlideSpeed = 54, -- vitesse au début de la glissade
+	SlideEndSpeed = 24, -- la glissade s'arrête sous cette vitesse
+	SlideFriction = 40, -- vitesse perdue par seconde
+	SlideSteering = 5, -- à quel point on peut tourner en glissant
+	SlideDownhillGain = 14, -- vitesse gagnée par seconde dans une descente
+	SlideBoostPause = 0.8, -- temps entre deux départs à pleine vitesse ; avant, on garde juste son élan
+	SlideMaxTime = 2.5,
+	SlideJumpSpeed = 52, -- vitesse minimum en sautant pendant une glissade
+
+	WallRunSpeed = 38,
+	WallRunDuration = 1.4,
+	WallRunRise = 8, -- monte un peu au début, puis redescend
 	WallRunDistance = 2.6, -- distance maximum entre le joueur et le mur
 	WallRunMinHeight = 4.2,
-	WallJumpUp = 48,
-	WallJumpPush = 34,
-	WallJumpPushTime = 0.3,
+	WallJumpUp = 56,
+	WallJumpPush = 40,
+	WallJumpPushTime = 0.2,
 
 	-- Barres : sauter à côté en l'air pour s'accrocher et repartir plus haut
 	BarGrabDistance = 5.5,
-	BarSwingTime = 0.16,
-	BarLaunchUp = 75,
-	BarLaunchForward = 28,
+	BarSwingTime = 0.12,
+	BarLaunchUp = 84,
+	BarLaunchForward = 38,
 
 	-- Tyroliennes : sauter à côté pour s'accrocher, sauter encore pour lâcher
 	ZiplineGrabDistance = 7,
-	ZiplineSpeed = 58,
+	ZiplineSpeed = 70,
 	ZiplineHang = 3.4, -- distance entre le câble et le centre du personnage
-	ZiplineJumpUp = 45,
+	ZiplineJumpUp = 52,
 	GrabCooldown = 0.35,
 
-	DodgeDistance = 9,
-	DodgeDuration = 0.22,
+	-- Esquive : un dash très court, au sol comme en l'air
+	DodgeDistance = 14,
+	DodgeDuration = 0.18,
+	DodgeExitSpeed = 40, -- élan gardé à la fin
 }
 
 Config.Combat = {
@@ -77,9 +97,9 @@ Config.Combat = {
 	RegenPerSecond = 5,
 
 	PunchHoldThreshold = 0.18, -- clic plus court = coup normal, plus long = coup chargé
-	MaxChargeTime = 1, -- charge maximum
+	MaxChargeTime = 0.8, -- charge maximum
 	ChargeAutoRelease = 1.6, -- le coup part tout seul après ce temps
-	ChargeMoveMultiplier = 0.9, -- au-dessus de 0,75, on peut sprinter en chargeant
+	ChargeMoveMultiplier = 1,
 	ChargeDamageBonus = 20, -- dégâts ajoutés à charge maximum
 	ChargeKnockbackBonus = 5,
 	ComboWindow = 0.6, -- temps pour continuer le combo après un coup
@@ -88,7 +108,7 @@ Config.Combat = {
 	BlockAngle = 75, -- on bloque ce qui arrive à moins de 75° devant soi
 	BlockDamageMultiplier = 0.15,
 	BlockKnockbackMultiplier = 0.5,
-	BlockMoveMultiplier = 0.5,
+	BlockMoveMultiplier = 0.6,
 	MaxGuard = 100,
 	GuardRegenDelay = 1.5,
 	GuardRegenPerSecond = 25,
@@ -100,69 +120,69 @@ Config.Combat = {
 	KnockbackDuration = 0.3,
 	WallStunDuration = 1.5,
 	WallStunImmunity = 4, -- évite d'être étourdi contre un mur en boucle
-	StunMoveMultiplier = 0.2,
+	StunMoveMultiplier = 0.75, -- petits coups : on ralentit à peine. Un gros étourdissement bloque sur place.
 
 	KnockoutDuration = 3, -- temps au sol avant de réapparaître
 	MaxTargetsPerAttack = 4,
 
 	-- Tolérance réseau du serveur
 	LatencyTolerance = 0.3,
-	RangeTolerance = 6,
+	RangeTolerance = 9,
 }
 
 Config.Attacks = {
 	-- Combo de 4 coups de poing : gauche, droite, crochet, uppercut. On frappe sans ralentir, même en sprintant.
 	Punch1 = {
-		Damage = 6, GuardDamage = 10, Windup = 0.07, Active = 0.1, Recovery = 0.13,
-		Range = 6, Width = 4.5, Height = 5, Knockback = 1, Stun = 0.25, Lunge = 1.5,
+		Damage = 9, GuardDamage = 12, Windup = 0.06, Active = 0.1, Recovery = 0.11,
+		Range = 6.5, Width = 5, Height = 5.5, Knockback = 0, Stun = 0.14, Lunge = 2,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch2 = {
-		Damage = 6, GuardDamage = 10, Windup = 0.07, Active = 0.1, Recovery = 0.13,
-		Range = 6, Width = 4.5, Height = 5, Knockback = 1, Stun = 0.25, Lunge = 1.5,
+		Damage = 9, GuardDamage = 12, Windup = 0.06, Active = 0.1, Recovery = 0.11,
+		Range = 6.5, Width = 5, Height = 5.5, Knockback = 0, Stun = 0.14, Lunge = 2,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch3 = {
-		Damage = 8, GuardDamage = 14, Windup = 0.1, Active = 0.12, Recovery = 0.16,
-		Range = 6, Width = 6, Height = 5, Knockback = 1.5, Stun = 0.32, Lunge = 2,
+		Damage = 11, GuardDamage = 16, Windup = 0.08, Active = 0.1, Recovery = 0.13,
+		Range = 6.5, Width = 6, Height = 5.5, Knockback = 0, Stun = 0.18, Lunge = 3,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch4 = {
-		Damage = 12, GuardDamage = 22, Windup = 0.13, Active = 0.12, Recovery = 0.35,
-		Range = 6, Width = 5, Height = 6.5, Knockback = 5, Stun = 0.45, Lunge = 2.5,
+		Damage = 16, GuardDamage = 26, Windup = 0.1, Active = 0.12, Recovery = 0.24,
+		Range = 6.5, Width = 5.5, Height = 6.5, Knockback = 6, Stun = 0.35, Lunge = 4,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = true, WallStun = false,
 	},
 	ChargedPunch = {
-		Damage = 12, GuardDamage = 45, Windup = 0.08, Active = 0.14, Recovery = 0.4,
-		Range = 7, Width = 5, Height = 5.5, Knockback = 4, Stun = 0.5, Lunge = 5,
+		Damage = 14, GuardDamage = 45, Windup = 0.07, Active = 0.14, Recovery = 0.28,
+		Range = 7.5, Width = 5.5, Height = 5.5, Knockback = 5, Stun = 0.4, Lunge = 8,
 		MoveMultiplier = 1, Cooldown = 0, Heavy = true, WallStun = false,
 	},
 	-- Frontkick : repousse, et étourdit contre un mur
 	FrontKick = {
-		Damage = 8, GuardDamage = 35, Windup = 0.16, Active = 0.12, Recovery = 0.35,
-		Range = 8, Width = 4.5, Height = 5, Knockback = 9, Stun = 0.4, Lunge = 2,
-		MoveMultiplier = 0.35, Cooldown = 2.5, Heavy = true, WallStun = true,
+		Damage = 12, GuardDamage = 35, Windup = 0.11, Active = 0.12, Recovery = 0.24,
+		Range = 8, Width = 5, Height = 5.5, Knockback = 10, Stun = 0.4, Lunge = 4,
+		MoveMultiplier = 0.85, Cooldown = 2, Heavy = true, WallStun = true,
 	},
 	-- En l'air : plonge vers le sol et frappe tout autour de l'impact (voir Config.Slam)
 	-- Damage, GuardDamage et Knockback sont les valeurs au centre, Range est le rayon de l'impact.
 	-- Active est la durée maximum du plongeon.
 	GroundSlam = {
-		Damage = 28, GuardDamage = 50, Windup = 0.14, Active = 1.5, Recovery = 0.35,
+		Damage = 28, GuardDamage = 50, Windup = 0.1, Active = 1.5, Recovery = 0.2,
 		Range = 12, Width = 0, Height = 0, Knockback = 9, Stun = 0.45, Lunge = 0,
-		MoveMultiplier = 0.4, Cooldown = 3, Heavy = true, WallStun = false,
+		MoveMultiplier = 1, Cooldown = 3, Heavy = true, WallStun = false,
 	},
 } :: { [string]: Attack }
 
 Config.Slam = {
-	DiveSpeed = 110,
-	MaxForwardSpeed = 60, -- le plongeon va là où on vise, avec cette vitesse horizontale au maximum
+	DiveSpeed = 140,
+	MaxForwardSpeed = 75, -- le plongeon va là où on vise, avec cette vitesse horizontale au maximum
 	MinHeight = 2.5, -- hauteur minimum au-dessus du sol pour plonger
 	FullPowerRadius = 2.5, -- dégâts maximum jusqu'à cette distance de l'impact
 	EdgePower = 0.25, -- part des dégâts tout au bord de l'impact
 	MaxHeightGap = 4, -- on évite l'onde de choc en sautant plus haut que ça
 	-- Écart accepté par le serveur entre l'atterrissage annoncé et la position qu'il connaît
-	LandToleranceFlat = 18,
-	LandToleranceUp = 40,
+	LandToleranceFlat = 24,
+	LandToleranceUp = 50,
 }
 
 Config.Match = {
@@ -186,17 +206,20 @@ Config.Party = {
 }
 
 Config.Bot = {
-	WalkSpeed = 19,
+	WalkSpeed = 25,
+	SlideDistance = 16, -- plus loin que ça, il glisse pour se rapprocher
+	SlidePause = 2,
+	JumpChance = 0.5, -- chance de sauter à chaque changement de direction pendant le combat
 	ReactionTime = 0.22, -- plus petit = bot plus fort
-	BlockChance = 0.45, -- chance de bloquer quand il voit un coup arriver
+	BlockChance = 0.35, -- chance de bloquer quand il voit un coup arriver
 	DodgeChance = 0.2,
 	BlockTime = 0.6,
-	AttackPause = 0.45, -- pause moyenne entre deux enchaînements
+	AttackPause = 0.4, -- pause moyenne entre deux enchaînements
 	FrontKickChance = 0.25, -- sinon, combo de coups de poing
 	SlamPause = 7, -- temps moyen entre deux coups de pied vers le sol
 	SlamMinDistance = 6,
 	SlamMaxDistance = 15,
-	SlamJumpUp = 62, -- le bot saute, puis plonge sur sa cible
+	SlamJumpUp = 69, -- le bot saute, puis plonge sur sa cible
 	SlamJumpTime = 0.3,
 }
 

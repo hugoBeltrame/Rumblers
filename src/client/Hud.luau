@@ -19,7 +19,9 @@ local function keysText(): string
 	return `{key("Poing")} : poing (maintenir = chargé)   {key("Garde")} : garde   {key("Kick")} : frontkick   `
 		.. `Saut + {key("Kick")} : impact au sol\n{key("Esquive")} : esquive   {key("Sprint")} : sprint   `
 		.. `{key("Accroupi")} : accroupi / glissade   Espace près d'un mur : wall run\n`
-		.. `Espace près d'une barre ou d'une tyrolienne : s'accrocher   {key("Groupe")} : groupe   P : réglages`
+		.. `Espace en l'air : double saut   Espace près d'une barre ou d'une tyrolienne : s'accrocher   {key(
+			"Groupe"
+		)} : groupe   P : réglages`
 end
 
 local function cooldownText(title: string, id: string): string
