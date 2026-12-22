@@ -131,7 +131,7 @@ end
 
 function CombatController.kick()
 	stopCharge()
-	local id, key
+	local id: string, key: string
 	if MovementController.mode == "Slide" then
 		id, key = "SlideKick", "SlideKick"
 	elseif MovementController.isAirborne() then

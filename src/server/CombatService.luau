@@ -257,6 +257,7 @@ function CombatService.npcAttack(model: Model, attackId: string)
 	if not entry then
 		return
 	end
+	local attacker: Entry = entry
 	npcSeq += 1
 	local seq = npcSeq
 	if not entry.Fighter:tryAttack(now(), attackId, seq) then
@@ -267,22 +268,26 @@ function CombatService.npcAttack(model: Model, attackId: string)
 		entry.Animations:play(attackId, CombatRules.duration(attack))
 	end
 	task.delay(attack.Windup, function()
-		local look = entry.Root.CFrame.LookVector
-		Hitbox.showDebug(entry.Root.Position, look, attack)
-		for _, targetModel in Hitbox.find(model, entry.Root.Position, look, attack) do
-			onHitClaim(entry, seq, targetModel)
+		local look = attacker.Root.CFrame.LookVector
+		Hitbox.showDebug(attacker.Root.Position, look, attack)
+		for _, targetModel in Hitbox.find(model, attacker.Root.Position, look, attack) do
+			onHitClaim(attacker, seq, targetModel)
 		end
 	end)
 end
 
 function CombatService.npcBlock(model: Model)
 	local entry = entries[model]
-	if entry and not entry.Fighter.blocking and entry.Fighter:setBlocking(now(), true) then
-		if entry.Animations then
-			entry.Animations:setHold("BlockHold", true)
-		end
-		publish(entry)
+	if not entry then
+		return
 	end
+	if entry.Fighter.blocking or not entry.Fighter:setBlocking(now(), true) then
+		return
+	end
+	if entry.Animations then
+		entry.Animations:setHold("BlockHold", true)
+	end
+	publish(entry)
 end
 
 local function startRegeneration()
