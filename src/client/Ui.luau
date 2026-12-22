@@ -3,10 +3,12 @@
 
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local IconShapes = require(script.Parent.IconShapes)
+local NeonFx = require(script.Parent.NeonFx)
 
 local Ui = {
 	INK = Color3.fromRGB(9, 11, 32), -- fond des panneaux
@@ -23,20 +25,38 @@ local Ui = {
 	BODY_FONT = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Bold),
 }
 
+-- Icônes dessinées à la main, en plus de celles de IconShapes
+local MORE_ICONS = {
+	Volume = "4 14 7 12,11 12 3 16,14 9 3 22,17 6 3 28,24 15 2 10,28 11 2 18,32 7 2 26",
+}
+
 local PANEL_TRANSPARENCY = 0.14
 
 -- Les tailles sont pensées pour un écran de cette taille ; tout grandit ou rétrécit avec le vrai écran.
 local REFERENCE = Vector2.new(1100, 560)
 local MIN_SCALE, MAX_SCALE = 0.6, 1.3
 
+export type Page = { Id: string, Title: string, Icon: string }
+
+export type MenuOptions = {
+	Height: number,
+	Footer: number?, -- place gardée en bas pour un bouton
+	Pages: { Page }?, -- les sous-menus, dans la colonne de gauche
+	Color: Color3?,
+	OnToggle: ((open: boolean) -> ())?,
+}
+
 export type Menu = {
-	panel: TextButton,
+	panel: Frame,
 	title: TextLabel,
+	page: string, -- le sous-menu affiché
 	isOpen: () -> boolean,
 	setOpen: (open: boolean) -> (),
 	toggle: () -> (),
-	clear: () -> (),
+	openPage: (id: string) -> (), -- change de sous-menu, et ouvre le menu s'il est fermé
+	refresh: () -> (), -- redessine la page si le menu est ouvert
 	row: (order: number, text: string, plain: boolean?) -> Frame,
+	cards: (order: number, height: number) -> Frame, -- une grille de deux colonnes pour Ui.card
 }
 
 local closeCurrent: (() -> ())? = nil -- un seul menu ouvert à la fois
@@ -169,7 +189,7 @@ function Ui.icon(parent: Instance, name: string, position: UDim2, size: number, 
 	icon.Size = UDim2.fromOffset(size, size)
 	icon.BackgroundTransparency = 1
 	local grid = IconShapes.GRID
-	for x, y, width, height in string.gmatch((IconShapes :: any)[name], "(%d+) (%d+) (%d+) (%d+)") do
+	for x, y, width, height in string.gmatch((MORE_ICONS :: any)[name] or (IconShapes :: any)[name], "(%d+) (%d+) (%d+) (%d+)") do
 		local part = Instance.new("Frame")
 		part.BorderSizePixel = 0
 		part.BackgroundColor3 = color
@@ -191,13 +211,23 @@ function Ui.tint(icon: Frame, color: Color3)
 	end
 end
 
+-- Au survol : le bord blanchit, le fond s'allume et un laser traverse le bouton.
 local function onHover(item: TextButton, stroke: UIStroke, color: Color3)
-	item.MouseEnter:Connect(function()
+	local function enter()
 		stroke.Color = Color3.new(1, 1, 1)
-	end)
-	item.MouseLeave:Connect(function()
+		stroke.Thickness = 3
+		item.BackgroundColor3 = Ui.INK:Lerp(color, 0.35)
+		NeonFx.sweep(item, color, 0.35, 60)
+	end
+	local function leave()
 		stroke.Color = color
-	end)
+		stroke.Thickness = 2
+		item.BackgroundColor3 = Ui.INK
+	end
+	item.MouseEnter:Connect(enter)
+	item.MouseLeave:Connect(leave)
+	item.SelectionGained:Connect(enter)
+	item.SelectionLost:Connect(leave)
 end
 
 function Ui.button(
@@ -215,7 +245,7 @@ function Ui.button(
 	item.TextSize = 17
 	item.TextColor3 = Ui.TEXT
 	item.Text = text
-	item.AutoButtonColor = onClick ~= nil
+	item.AutoButtonColor = false
 	item.Selectable = onClick ~= nil
 	local stroke = Ui.neon(item, color, 5)
 	if onClick then
@@ -246,7 +276,7 @@ function Ui.mainButton(
 	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 77, 184), Color3.fromRGB(201, 18, 127))
 	gradient.Rotation = 90
 	gradient.Parent = fill
-	border(fill, Color3.fromRGB(255, 179, 224), 2, 0)
+	NeonFx.runBorder(border(fill, Color3.fromRGB(255, 179, 224), 3, 0), Ui.PINK, Color3.fromRGB(255, 214, 90), 160)
 	fill.Parent = item
 	for thickness, transparency in { [7] = 0.65, [14] = 0.85 } do
 		local halo = Instance.new("Frame")
@@ -254,7 +284,12 @@ function Ui.mainButton(
 		halo.Size = UDim2.fromScale(1, 1)
 		halo.BackgroundTransparency = 1
 		Ui.round(halo, 5)
-		border(halo, Ui.PINK, thickness, transparency)
+		local light = border(halo, Ui.PINK, thickness, transparency)
+		if not NeonFx.isCalm() then
+			-- La lumière du bouton respire.
+			local info = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+			TweenService:Create(light, info, { Transparency = transparency - 0.3, Thickness = thickness + 4 }):Play()
+		end
 		halo.ZIndex = 0
 		halo.Parent = item
 	end
@@ -331,53 +366,255 @@ function Ui.slider(
 	end
 end
 
--- Un panneau au centre de l'écran avec une liste qui défile. `onToggle` est appelé à l'ouverture et à la fermeture.
--- `footer` : place gardée en bas pour un bouton.
-function Ui.menu(gui: ScreenGui, height: number, footer: number, onToggle: (open: boolean) -> ()): Menu
+-- Une grande carte à choisir : gros titre, petite phrase et icône.
+function Ui.card(
+	parent: Instance,
+	order: number,
+	title: string,
+	text: string,
+	icon: string,
+	color: Color3,
+	onClick: () -> ()
+): TextButton
+	local item = Ui.button(parent, "", UDim2.new(), UDim2.new(), color, onClick)
+	item.LayoutOrder = order
+	local heading = Ui.title(item, title, UDim2.fromOffset(18, 16), UDim2.new(1, -90, 0, 44), if #title > 4 then 25 else 40)
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	heading.TextColor3 = Color3.new(1, 1, 1)
+	Ui.glowText(heading, color, 3)
+	local note = Ui.label(item, text, UDim2.new(0, 18, 1, -40), UDim2.new(1, -36, 0, 26), 17)
+	note.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.55)
+	Ui.icon(item, icon, UDim2.new(1, -66, 0, 14), 48, color)
+	-- Deux coins épais, comme un viseur
+	for _, corner in { { 0, 0 }, { 1, 1 } } do
+		for _, size in { UDim2.fromOffset(26, 4), UDim2.fromOffset(4, 26) } do
+			local edge = Instance.new("Frame")
+			edge.AnchorPoint = Vector2.new(corner[1], corner[2])
+			edge.Position = UDim2.fromScale(corner[1], corner[2])
+			edge.Size = size
+			edge.BackgroundColor3 = color
+			edge.BorderSizePixel = 0
+			edge.Parent = item
+		end
+	end
+	return item
+end
+
+-- Un interrupteur oui / non.
+function Ui.switch(parent: Instance, position: UDim2, on: boolean, onClick: () -> ()): TextButton
+	local color = if on then Ui.GREEN else Ui.GREY
+	local item = Ui.button(parent, "", position, UDim2.fromOffset(76, 34), color, onClick)
+	local knob = Instance.new("Frame")
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.Position = UDim2.new(if on then 1 else 0, if on then -19 else 19, 0.5, 0)
+	knob.Size = UDim2.fromOffset(24, 24)
+	knob.BackgroundColor3 = color
+	Ui.round(knob, 4)
+	knob.Parent = item
+	local label = Ui.title(item, if on then "OUI" else "NON", UDim2.fromOffset(if on then 6 else 34, 0), UDim2.new(0, 36, 1, 0), 13)
+	label.TextColor3 = color
+	return item
+end
+
+local HEADER = 78
+local SIDEBAR = 190
+local TAB_HEIGHT = 54
+
+-- Un menu au centre de l'écran, avec les lasers derrière. `draw` remplit la page ouverte (menu.page).
+function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
+	local color = options.Color or Ui.BLUE
+	local pages = options.Pages or {}
+	local footer = options.Footer or 0
+	local left = if #pages > 0 then SIDEBAR else 0
+	local width, height = 580 + left, options.Height
+
 	-- Fond : libère la souris (Modal) et ferme le menu quand on clique à côté
 	local backdrop = Instance.new("TextButton")
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.BackgroundColor3 = Color3.fromRGB(4, 5, 18)
-	backdrop.BackgroundTransparency = 0.45
+	backdrop.BackgroundTransparency = 0.3
 	backdrop.Text = ""
 	backdrop.AutoButtonColor = false
 	backdrop.Selectable = false
-	backdrop.Modal = true
 	backdrop.Visible = false
 	backdrop.Parent = gui
+	local show = NeonFx.backdrop(backdrop, color, if color == Ui.PINK then Ui.BLUE else Ui.PINK)
 
-	local width = 580
-	local panel = Instance.new("TextButton") -- un bouton, pour que cliquer dessus ne ferme pas le menu
+	-- Le panneau s'ouvre en hauteur. Son contenu garde sa taille, il est seulement découvert.
+	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(width, height)
-	panel.Text = ""
-	panel.AutoButtonColor = false
-	panel.Selectable = false
-	Ui.neon(panel, Ui.BLUE, 6, true)
+	panel.ZIndex = 2
+	NeonFx.runBorder(Ui.neon(panel, color, 6, true), color, if color == Ui.PINK then Ui.BLUE else Ui.PINK)
+	panel.BackgroundTransparency = 0.06
 	panel.Parent = backdrop
 	Ui.autoScale(panel, Vector2.new(width + 40, height + 40))
+	local window = Instance.new("TextButton") -- un bouton, pour que cliquer dessus ne ferme pas le menu
+	window.Size = UDim2.fromScale(1, 1)
+	window.BackgroundTransparency = 1
+	window.Text = ""
+	window.AutoButtonColor = false
+	window.Selectable = false
+	window.ClipsDescendants = true
+	window.Parent = panel
+	local content = Instance.new("Frame")
+	content.AnchorPoint = Vector2.new(0.5, 0.5)
+	content.Position = UDim2.fromScale(0.5, 0.5)
+	content.Size = UDim2.fromOffset(width, height)
+	content.BackgroundTransparency = 1
+	content.Parent = window
+
+	-- Sous le titre, un trait de laser
+	local ruler = Instance.new("Frame")
+	ruler.Position = UDim2.fromOffset(24, HEADER - 14)
+	ruler.Size = UDim2.new(1, -48, 0, 2)
+	ruler.BackgroundColor3 = Color3.new(1, 1, 1)
+	ruler.BorderSizePixel = 0
+	local shade = Instance.new("UIGradient")
+	shade.Color = ColorSequence.new(color, Ui.PINK)
+	shade.Transparency = NumberSequence.new(0, 0.8)
+	shade.Parent = ruler
+	ruler.Parent = content
 
 	local list = Instance.new("ScrollingFrame")
-	list.Position = UDim2.fromOffset(24, 72)
-	list.Size = UDim2.new(1, -40, 1, -90 - footer)
+	list.Position = UDim2.fromOffset(24 + left, HEADER)
+	list.Size = UDim2.new(1, -40 - left, 1, -HEADER - 18 - footer)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 5
-	list.ScrollBarImageColor3 = Ui.BLUE
+	list.ScrollBarImageColor3 = color
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
+	list.Parent = content
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
+	local inset = Instance.new("UIPadding") -- sinon le bord lumineux des cartes est coupé
+	inset.PaddingTop, inset.PaddingLeft = UDim.new(0, 4), UDim.new(0, 4)
+	inset.PaddingBottom = UDim.new(0, 4)
+	inset.Parent = list
 
 	local open = false
+	local changes = 0 -- pour savoir si le menu a été rouvert pendant qu'il se fermait
+	local arriving, arrived = false, 0 -- les lignes entrent en glissant seulement quand la page change
 	local menu = {} :: Menu
-	menu.panel = panel
-	menu.title = Ui.title(panel, "", UDim2.fromOffset(26, 16), UDim2.new(1, -100, 0, 42), 30)
+	menu.panel = content
+	menu.page = if pages[1] then pages[1].Id else ""
+	menu.title = Ui.title(content, "", UDim2.fromOffset(26, 14), UDim2.new(1, -100, 0, 42), 32)
 	menu.title.TextXAlignment = Enum.TextXAlignment.Left
+	menu.title.TextColor3 = Color3.new(1, 1, 1)
+	Ui.glowText(menu.title, color, 3)
+
+	-- La colonne des sous-menus, avec une lumière qui glisse jusqu'à la page choisie
+	local tabs: { [string]: { Label: TextLabel, Icon: Frame, Y: number } } = {}
+	local cursor = Instance.new("Frame")
+	cursor.Name = "Curseur"
+	cursor.Position = UDim2.fromOffset(20, HEADER + 4)
+	cursor.Size = UDim2.fromOffset(SIDEBAR - 20, TAB_HEIGHT - 8)
+	cursor.BackgroundColor3 = Ui.PINK
+	cursor.BorderSizePixel = 0
+	cursor.Visible = #pages > 0
+	local cursorShade = Instance.new("UIGradient")
+	cursorShade.Transparency = NumberSequence.new(0.35, 0.95)
+	cursorShade.Parent = cursor
+	local cursorEdge = Instance.new("Frame")
+	cursorEdge.Size = UDim2.new(0, 4, 1, 0)
+	cursorEdge.BackgroundColor3 = Color3.new(1, 1, 1)
+	cursorEdge.BorderSizePixel = 0
+	border(cursorEdge, Ui.PINK, 3, 0.3)
+	cursorEdge.Parent = cursor
+	cursor.Parent = content
+	for index, page in pages do
+		local y = HEADER + 4 + (index - 1) * TAB_HEIGHT
+		local tab = Instance.new("TextButton")
+		tab.Name = page.Id
+		tab.Position = UDim2.fromOffset(20, y)
+		tab.Size = UDim2.fromOffset(SIDEBAR - 20, TAB_HEIGHT - 8)
+		tab.BackgroundColor3 = Ui.ROW
+		tab.BackgroundTransparency = 0.7
+		tab.BorderSizePixel = 0
+		tab.Text = ""
+		tab.AutoButtonColor = false
+		tab.ZIndex = 2
+		tab.Parent = content
+		local icon = Ui.icon(tab, page.Icon, UDim2.fromOffset(16, 11), 24, Ui.SKY)
+		local label = Ui.title(tab, page.Title, UDim2.fromOffset(50, 0), UDim2.new(1, -52, 1, 0), 16)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		tabs[page.Id] = { Label = label, Icon = icon, Y = y }
+		tab.MouseEnter:Connect(function()
+			tab.BackgroundTransparency = 0.4
+			NeonFx.sweep(tab, Ui.PINK, 0.3, 50)
+		end)
+		tab.MouseLeave:Connect(function()
+			tab.BackgroundTransparency = 0.7
+		end)
+		tab.Activated:Connect(function()
+			menu.openPage(page.Id)
+		end)
+	end
+
+	local function showTab(instant: boolean)
+		for id, tab in tabs do
+			local chosen = id == menu.page
+			tab.Label.TextColor3 = if chosen then Color3.new(1, 1, 1) else Ui.SKY
+			Ui.tint(tab.Icon, if chosen then Color3.new(1, 1, 1) else Ui.SKY)
+		end
+		local tab = tabs[menu.page]
+		if tab then
+			local place = UDim2.fromOffset(20, tab.Y)
+			local info = TweenInfo.new(if instant then 0 else 0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			TweenService:Create(cursor, info, { Position = place }):Play()
+		end
+	end
+
+	local function redraw()
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		draw()
+	end
+
+	local function arrive()
+		arriving, arrived = not NeonFx.isCalm(), 0
+		list.CanvasPosition = Vector2.zero
+		redraw()
+		arriving = false
+		NeonFx.sweep(list, color, 0.4, 160)
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = list:FindFirstChildWhichIsA("TextButton", true)
+		end
+	end
+
+	-- La place d'une ligne dans la liste. Ce qu'on met dedans arrive en glissant depuis la droite.
+	local function slot(order: number, size: number): Frame
+		local holder = Instance.new("Frame")
+		holder.Size = UDim2.new(1, -12, 0, size)
+		holder.BackgroundTransparency = 1
+		holder.LayoutOrder = order
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BorderSizePixel = 0
+		frame.Parent = holder
+		if arriving then
+			arrived += 1
+			frame.Position = UDim2.fromScale(1.05, 0)
+			local info = TweenInfo.new(
+				0.32,
+				Enum.EasingStyle.Quint,
+				Enum.EasingDirection.Out,
+				0,
+				false,
+				math.min(arrived, 10) * 0.035
+			)
+			TweenService:Create(frame, info, { Position = UDim2.new() }):Play()
+		end
+		holder.Parent = list
+		return frame
+	end
 
 	local function close()
 		menu.setOpen(false)
@@ -395,33 +632,61 @@ function Ui.menu(gui: ScreenGui, height: number, footer: number, onToggle: (open
 			closeCurrent()
 		end
 		open = value
+		changes += 1
 		closeCurrent = if open then close else nil
-		backdrop.Visible = open
-		onToggle(open)
-		local usesGamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-		GuiService.SelectedObject = if open and usesGamepad
-			then list:FindFirstChildWhichIsA("TextButton", true)
-			else nil
+		backdrop.Modal = open -- la souris est rendue au jeu tout de suite
+		show.setOpen(open)
+		if options.OnToggle then
+			options.OnToggle(open)
+		end
+		if open then
+			backdrop.Visible = true
+			showTab(true)
+			panel.Size = UDim2.fromOffset(width, if NeonFx.isCalm() then height else 6)
+			local info = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			TweenService:Create(panel, info, { Size = UDim2.fromOffset(width, height) }):Play()
+			arrive()
+		else
+			GuiService.SelectedObject = nil
+			local change = changes
+			local info = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			local tween = TweenService:Create(panel, info, { Size = UDim2.fromOffset(width, 4) })
+			tween:Play()
+			task.delay(0.12, function()
+				if change == changes then
+					backdrop.Visible = false
+				end
+			end)
+		end
 	end
 
 	function menu.toggle()
 		menu.setOpen(not open)
 	end
 
-	function menu.clear()
-		for _, child in list:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
+	function menu.openPage(id)
+		local changed = menu.page ~= id
+		menu.page = id
+		if not open then
+			menu.setOpen(true)
+		elseif changed then
+			showTab(false)
+			arrive()
+		end
+	end
+
+	function menu.refresh()
+		if open then
+			local position = list.CanvasPosition
+			redraw()
+			list.CanvasPosition = position
 		end
 	end
 
 	function menu.row(order, text, plain)
-		local frame = Instance.new("Frame")
-		frame.Size = UDim2.new(1, -12, 0, 46)
+		local frame = slot(order, 46)
 		frame.BackgroundColor3 = Ui.ROW
 		frame.BackgroundTransparency = if plain then 1 else 0.35
-		frame.LayoutOrder = order
 		Ui.round(frame, 4)
 		local label = Ui.label(
 			frame,
@@ -431,11 +696,28 @@ function Ui.menu(gui: ScreenGui, height: number, footer: number, onToggle: (open
 			18
 		)
 		label.TextColor3 = if plain then Ui.SKY else Ui.TEXT
-		frame.Parent = list
+		if not plain then
+			local edge = Instance.new("Frame")
+			edge.Size = UDim2.new(0, 3, 1, 0)
+			edge.BackgroundColor3 = color
+			edge.BorderSizePixel = 0
+			edge.Parent = frame
+		end
 		return frame
 	end
 
-	local cross = Ui.button(panel, "", UDim2.new(1, -62, 0, 18), UDim2.fromOffset(38, 38), Ui.PINK, close)
+	function menu.cards(order, size)
+		local frame = slot(order, size)
+		frame.BackgroundTransparency = 1
+		local grid = Instance.new("UIGridLayout")
+		grid.CellPadding = UDim2.fromOffset(14, 14)
+		grid.CellSize = UDim2.new(0.5, -7, 0, 128)
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = frame
+		return frame
+	end
+
+	local cross = Ui.button(content, "", UDim2.new(1, -62, 0, 14), UDim2.fromOffset(38, 38), Ui.PINK, close)
 	Ui.icon(cross, "Fermer", UDim2.fromOffset(8, 8), 22, Ui.ROSE)
 	backdrop.Activated:Connect(close)
 	return menu

@@ -1,5 +1,5 @@
 --!strict
--- L'interface du lobby : barre de boutons, victoires, choix du mode de jeu et liste des commandes.
+-- L'interface du lobby : barre de boutons, victoires et choix du mode de jeu.
 -- Dans la zone d'entraînement et en duel, il ne reste que de petits boutons en haut à gauche.
 
 local Players = game:GetService("Players")
@@ -8,32 +8,23 @@ local RunService = game:GetService("RunService")
 
 local ClientSettings = require(script.Parent.ClientSettings)
 local EndScreen = require(script.Parent.EndScreen)
+local NeonFx = require(script.Parent.NeonFx)
 local PartyHud = require(script.Parent.PartyHud)
 local Place = require(script.Parent.Place)
 local Ui = require(script.Parent.Ui)
 
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 
-local MODES = {
-	{ Title = "1 contre 1", Mode = "1V1" },
-	{ Title = "2 contre 2", Mode = "2V2" },
-	{ Title = "3 contre 3", Mode = "3V3" },
-	{ Title = "4 contre 4", Mode = "4V4" },
-	{ Title = "Contre des bots", Mode = "BOTS" },
+local PAGES: { Ui.Page } = {
+	{ Id = "Duel", Title = "DUEL", Icon = "Poing" },
+	{ Id = "Solo", Title = "SOLO", Icon = "Training" },
 }
 
--- « {Kick} » est remplacé par la touche choisie par le joueur.
-local HELP = {
-	{ "Coup de poing", "{Poing}", "Poing" },
-	{ "Coup de poing chargé", "maintenir {Poing}", "maintenir Poing" },
-	{ "Garde", "maintenir {Garde}", "maintenir Garde" },
-	{ "Frontkick", "{Kick}", "Kick" },
-	{ "Impact au sol", "{Kick} en l'air", "Kick en l'air" },
-	{ "Dash", "{Esquive}", "Dash" },
-	{ "Glissade", "{Accroupi}", "Glisse" },
-	{ "Double saut", "Espace en l'air", "Saut en l'air" },
-	{ "Courir sur un mur", "Espace près du mur", "Saut près du mur" },
-	{ "Barre ou tyrolienne", "Espace à côté", "Saut à côté" },
+local DUELS = {
+	{ Title = "1V1", Text = "Seul contre un joueur", Mode = "1V1", Icon = "Poing", Color = Ui.BLUE },
+	{ Title = "2V2", Text = "À deux contre deux", Mode = "2V2", Icon = "Kick", Color = Ui.PINK },
+	{ Title = "3V3", Text = "À trois contre trois", Mode = "3V3", Icon = "Groupe", Color = Ui.PINK },
+	{ Title = "4V4", Text = "La grosse bagarre", Mode = "4V4", Icon = "KO", Color = Ui.BLUE },
 }
 
 local LobbyHud = {}
@@ -58,7 +49,11 @@ local function navButton(
 	x: number,
 	run: () -> ()
 ): NavButton
-	local item = Ui.button(parent, "", UDim2.fromOffset(x, 8), UDim2.fromOffset(108, 84), Ui.BLUE, run)
+	local item = Ui.button(parent, "", UDim2.fromOffset(x, 8), UDim2.fromOffset(124, 84), Ui.BLUE, run)
+	local stroke = item:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		NeonFx.runBorder(stroke, Ui.BLUE, Ui.SKY, 70)
+	end
 	Ui.icon(item, icon, UDim2.new(0.5, -18, 0, 11), 36, Ui.BLUE)
 	local label = Ui.title(item, title, UDim2.fromOffset(0, 53), UDim2.new(1, 0, 0, 22), 13)
 	label.TextColor3 = Color3.fromRGB(191, 233, 255)
@@ -71,7 +66,7 @@ local function statValue(name: string): number
 	return if value and value:IsA("IntValue") then value.Value else 0
 end
 
-function LobbyHud.start(toggleSettings: () -> ())
+function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	local gui = Ui.screen("RumblersLobby", 4)
 
 	-- La barre du bas
@@ -79,27 +74,21 @@ function LobbyHud.start(toggleSettings: () -> ())
 	bar.Name = "Barre"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -16)
-	bar.Size = UDim2.fromOffset(712, 100)
+	bar.Size = UDim2.fromOffset(536, 100)
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
 	Ui.autoScale(bar)
 	local nav = {
-		navButton(bar, "Training", "TRAINING", "Training", 0, function()
-			LobbyHud.toggleTraining()
-		end),
-		navButton(bar, "Groupe", "GROUPE", "Groupe", 120, function()
+		navButton(bar, "Groupe", "GROUPE", "Groupe", 0, function()
 			PartyHud.toggle()
 		end),
-		navButton(bar, "Commandes", "TOUCHES", "Touches", 484, function()
-			LobbyHud.toggleHelp()
-		end),
-		navButton(bar, "Reglages", "RÉGLAGES", "P", 604, toggleSettings),
+		navButton(bar, "Reglages", "RÉGLAGES", "P", 412, toggleSettings),
 	}
 	local _, playLabel = Ui.mainButton(
 		bar,
 		"JOUER",
-		UDim2.fromOffset(244, 0),
-		UDim2.fromOffset(224, 92),
+		UDim2.fromOffset(144, 0),
+		UDim2.fromOffset(248, 92),
 		36,
 		function()
 			LobbyHud.togglePlay()
@@ -142,64 +131,45 @@ function LobbyHud.start(toggleSettings: () -> ())
 		LobbyRequest:FireServer(action, mode)
 	end
 	local function drawPlay()
-		if not play.isOpen() then
-			return
-		end
-		play.clear()
-		play.title.Text = "JOUER"
+		play.title.Text = "JOUER  /  " .. (if play.page == "Duel" then "DUEL" else "SOLO")
 		if PartyHud.size() > 1 then
 			local note = if PartyHud.isLeader()
 				then "Tout ton groupe part avec toi"
 				else "Le duel part quand le chef de ton groupe est là aussi"
 			play.row(0, note, true)
 		end
-		local place, size = UDim2.new(1, -138, 0, 6), UDim2.fromOffset(130, 34)
-		for index, mode in MODES do
-			Ui.button(play.row(index, mode.Title), "Y aller", place, size, Ui.PINK, function()
-				go("Duel", mode.Mode)
-			end)
+		if play.page == "Duel" then
+			local cards = play.cards(1, 272)
+			for index, duel in DUELS do
+				Ui.card(cards, index, duel.Title, duel.Text, duel.Icon, duel.Color, function()
+					go("Duel", duel.Mode)
+				end)
+			end
+			return
 		end
-		if not Place.inZone() then
-			Ui.button(play.row(10, "Zone d'entraînement"), "Y aller", place, size, Ui.BLUE, function()
+		local cards = play.cards(1, 130)
+		Ui.card(cards, 1, "BOTS", "Un duel contre des bots", "Bot", Ui.PINK, function()
+			go("Duel", "BOTS")
+		end)
+		if Place.inZone() then
+			Ui.card(cards, 2, "LOBBY", "Retourner au lobby", "Lobby", Ui.BLUE, function()
+				go("Lobby")
+			end)
+		else
+			Ui.card(cards, 2, "TRAINING", "La zone d'entraînement", "Training", Ui.BLUE, function()
 				go("Training")
 			end)
 		end
 	end
-	play = Ui.menu(gui, 480, 0, drawPlay)
+	play = Ui.menu(gui, { Height = 440, Pages = PAGES, Color = Ui.PINK }, drawPlay)
 	function LobbyHud.togglePlay()
 		if play.isOpen() or not Place.inMatch then
 			play.toggle()
 		end
 	end
-
-	-- Les commandes
-	local help: Ui.Menu
-	help = Ui.menu(gui, 500, 0, function(open)
-		if not open then
-			return
-		end
-		help.clear()
-		help.title.Text = "TOUCHES"
-		for index, line in HELP do
-			local text = if Ui.isTouch()
-				then line[3]
-				else string.gsub(line[2], "{(%a+)}", function(action: string)
-					return ClientSettings.keyName(action)
-				end)
-			local value = Ui.label(
-				help.row(index, line[1]),
-				text,
-				UDim2.new(0.45, 0, 0, 0),
-				UDim2.new(0.55, -14, 1, 0),
-				18
-			)
-			value.TextXAlignment = Enum.TextXAlignment.Right
-			value.TextColor3 = Ui.SKY
-		end
-	end)
 	function LobbyHud.toggleHelp()
-		if help.isOpen() or not Place.inMatch then
-			help.toggle()
+		if not Place.inMatch then
+			toggleKeys()
 		end
 	end
 
@@ -209,7 +179,6 @@ function LobbyHud.start(toggleSettings: () -> ())
 		local keyboard = Ui.isKeyboard()
 		if match then
 			play.setOpen(false)
-			help.setOpen(false)
 		end
 		bar.Visible = lobby
 		stats.Visible = lobby

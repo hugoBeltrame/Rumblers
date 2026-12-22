@@ -5,14 +5,19 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local NeonFx = require(script.Parent.NeonFx)
 local Ui = require(script.Parent.Ui)
 
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 
 local SHOW_DELAY = 1.2 -- laisse voir le dernier K.O.
+local COUNT_TIME = 0.9 -- les chiffres montent pendant ce temps
+local GOLD = Color3.fromRGB(255, 214, 90)
+local PURPLE = Color3.fromRGB(150, 70, 255)
 
 export type State = {
 	Phase: "None" | "Countdown" | "Fight" | "RoundEnd" | "MatchEnd",
@@ -62,25 +67,29 @@ function EndScreen.start()
 	local backdrop = Instance.new("TextButton")
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.BackgroundColor3 = Color3.fromRGB(6, 7, 24)
-	backdrop.BackgroundTransparency = 0.4
+	backdrop.BackgroundTransparency = 0.25
 	backdrop.Text = ""
 	backdrop.AutoButtonColor = false
 	backdrop.Selectable = false
 	backdrop.Modal = true -- libère la souris
 	backdrop.Visible = false
 	backdrop.Parent = gui
+	local show = NeonFx.backdrop(backdrop, Ui.BLUE, GOLD)
 
 	local content = Instance.new("Frame")
 	content.AnchorPoint = Vector2.new(0.5, 0.5)
 	content.Position = UDim2.fromScale(0.5, 0.5)
 	content.Size = UDim2.fromOffset(900, 460)
 	content.BackgroundTransparency = 1
+	content.ZIndex = 2
 	content.Parent = backdrop
 	Ui.autoScale(content, Vector2.new(900, 480))
 
 	local title = Ui.title(content, "", UDim2.fromOffset(0, 0), UDim2.fromOffset(900, 120), 100)
 	title.TextColor3 = Color3.new(1, 1, 1)
 	local glow = Ui.glowText(title, Ui.BLUE, 5)
+	local pop = Instance.new("UIScale")
+	pop.Parent = title
 	local yourName = Ui.label(content, "", UDim2.fromOffset(60, 140), UDim2.fromOffset(280, 60), 24)
 	yourName.TextXAlignment = Enum.TextXAlignment.Right
 	yourName.TextColor3 = Ui.SKY
@@ -131,6 +140,32 @@ function EndScreen.start()
 
 	local endsAt = 0
 	local shown = 0
+	local shownAt = 0
+	local results = { KnockOuts = 0, Damage = 0, Duration = 0 }
+
+	-- Les chiffres montent de 0 jusqu'au résultat.
+	local function drawResults(share: number)
+		knockOuts.Text = tostring(math.round(results.KnockOuts * share))
+		damage.Text = tostring(math.round(results.Damage * share))
+		local seconds = results.Duration * share
+		duration.Text = string.format("%d:%02d", seconds // 60, math.floor(seconds % 60))
+	end
+
+	local function enter()
+		show.setOpen(true)
+		shownAt = os.clock()
+		if NeonFx.isCalm() then
+			return
+		end
+		pop.Scale = 2.4
+		TweenService:Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		for index, button in { replay, lobby } do
+			local place = if index == 1 then UDim2.fromOffset(238, 330) else UDim2.fromOffset(498, 330)
+			button.Position = place + UDim2.fromOffset(0, 260)
+			local info = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.15 + index * 0.1)
+			TweenService:Create(button, info, { Position = place }):Play()
+		end
+	end
 
 	function EndScreen.show(state: State)
 		shown += 1
@@ -139,13 +174,12 @@ function EndScreen.start()
 		local won = state.Winner == state.YourTeam
 		title.Text = if draw then "ÉGALITÉ" elseif won then "VICTOIRE !" else "DÉFAITE"
 		glow.Color = if draw then Ui.GREY elseif won then Ui.BLUE else Ui.PINK
+		show.setColors(glow.Color, if won and not draw then GOLD else PURPLE)
 		yourName.Text = state.YourName or ""
 		theirName.Text = state.TheirName or ""
 		score.Text = `{state.YourScore or 0} - {state.TheirScore or 0}`
-		knockOuts.Text = tostring(state.KnockOuts or 0)
-		damage.Text = tostring(state.Damage or 0)
-		local seconds = state.Duration or 0
-		duration.Text = string.format("%d:%02d", seconds // 60, math.floor(seconds % 60))
+		results.KnockOuts, results.Damage = state.KnockOuts or 0, state.Damage or 0
+		results.Duration = state.Duration or 0
 		endsAt = state.EndsAt or 0
 		chosen = nil
 		replay.Visible = true
@@ -153,6 +187,7 @@ function EndScreen.start()
 		task.delay(SHOW_DELAY, function()
 			if id == shown then
 				backdrop.Visible = true
+				enter()
 				EndScreen.visible = true
 				if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 					GuiService.SelectedObject = replay
@@ -164,11 +199,14 @@ function EndScreen.start()
 	function EndScreen.hide()
 		shown += 1
 		backdrop.Visible = false
+		show.setOpen(false)
 		EndScreen.visible = false
 	end
 
 	RunService.RenderStepped:Connect(function()
 		if backdrop.Visible then
+			local share = math.clamp((os.clock() - shownAt) / COUNT_TIME, 0, 1)
+			drawResults(if NeonFx.isCalm() then 1 else 1 - (1 - share) ^ 3)
 			local left = math.max(0, math.ceil(endsAt - Workspace:GetServerTimeNow()))
 			waiting.Text = if chosen
 				then `{chosen}, dans {left} s au plus`

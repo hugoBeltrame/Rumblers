@@ -52,7 +52,7 @@ duel, « Rejouer » remet chacun au stand du même mode.
 ## Les interfaces
 
 Tout est en style néon : fond bleu nuit, bleu pour soi, rose pour l'adversaire et le bouton principal. Les pièces
-communes (panneaux, boutons, icônes, menus) sont dans `Ui.luau`, et tout s'adapte à la taille de l'écran.
+communes (panneaux, boutons, icônes, menus) sont dans `Ui.luau`, les lasers et néons animés des menus dans `NeonFx.luau`, et tout s'adapte à la taille de l'écran.
 Le lobby est dans `LobbyHud.luau`, le combat dans `Hud.luau`, le score dans `MatchHud.luau`, la fin de duel dans
 `EndScreen.luau`. Les icônes viennent de Phosphor (licence MIT).
 
@@ -98,7 +98,7 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Réglages | P | flèche bas |
 | Choisir un mode de jeu | J | Y |
 | Zone d'entraînement / retour au lobby | T | menu Jouer |
-| Liste des touches | H | |
+| Liste des touches (réglages, page Touches) | H | |
 | Menu de groupe | G | flèche haut |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |

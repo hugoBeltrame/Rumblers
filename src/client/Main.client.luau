@@ -46,5 +46,5 @@ SceneLights.start()
 Crowd.start()
 Music.start()
 SettingsMenu.start()
-LobbyHud.start(SettingsMenu.toggle)
+LobbyHud.start(SettingsMenu.toggle, SettingsMenu.toggleKeys)
 ClientSettings.start() -- en dernier : applique les réglages à tout le reste
