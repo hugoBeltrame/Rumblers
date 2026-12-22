@@ -16,10 +16,15 @@ local MatchHud = require(script.Parent.MatchHud)
 
 local function keysText(): string
 	local key = ClientSettings.keyName
-	return `{key("Poing")} : poing (maintenir = chargé)   {key("Garde")} : garde   {key("Kick")} : kick   `
-		.. `{key("Frontkick")} : frontkick\n{key("Esquive")} : esquive   {key("Sprint")} : sprint   `
+	return `{key("Poing")} : poing (maintenir = chargé)   {key("Garde")} : garde   {key("Kick")} : frontkick   `
+		.. `Saut + {key("Kick")} : impact au sol\n{key("Esquive")} : esquive   {key("Sprint")} : sprint   `
 		.. `{key("Accroupi")} : accroupi / glissade   Espace près d'un mur : wall run\n`
 		.. `Espace près d'une barre ou d'une tyrolienne : s'accrocher   {key("Groupe")} : groupe   P : réglages`
+end
+
+local function cooldownText(title: string, id: string): string
+	local wait = CombatController.cooldown(id)
+	return if wait > 0 then string.format("%s : %.1f s", title, wait) else `{title} prêt`
 end
 
 local Hud = {}
@@ -108,8 +113,9 @@ function Hud.start()
 		chargeBack.Visible = alpha > 0
 		charge.Size = UDim2.fromScale(alpha, 1)
 
-		local wait = CombatController.frontKickCooldown()
-		cooldown.Text = if wait > 0 then string.format("Frontkick : %.1f s", wait) else "Frontkick prêt"
+		cooldown.Text = cooldownText("Frontkick", "FrontKick")
+			.. "   "
+			.. cooldownText("Impact", "GroundSlam")
 
 		local hit = os.clock() < markerUntil
 		crosshair.Size = if hit then UDim2.fromOffset(14, 14) else UDim2.fromOffset(6, 6)

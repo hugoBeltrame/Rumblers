@@ -26,18 +26,16 @@ local AnimationIds = {
 	DodgeLeft = 0,
 	DodgeRight = 0,
 
-	-- Attaques
+	-- Attaques. Les poings se donnent aussi en courant : n'animer que le haut du corps.
 	Punch1 = 0,
 	Punch2 = 0,
 	Punch3 = 0,
 	Punch4 = 0,
 	ChargeHold = 0, -- en boucle pendant la charge
 	ChargedPunch = 0,
-	KickLeft = 0,
-	KickRight = 0,
 	FrontKick = 0,
-	AirKick = 0,
-	SlideKick = 0,
+	GroundSlam = 0, -- coup de pied vers le sol : pose tenue pendant la chute, en boucle
+	GroundSlamLand = 0, -- l'impact au sol
 
 	-- Défense et réactions
 	BlockHold = 0, -- en boucle

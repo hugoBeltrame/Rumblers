@@ -10,6 +10,7 @@ local AnimationPlayer = require(Shared.AnimationPlayer)
 local CombatRules = require(Shared.CombatRules)
 local Config = require(Shared.Config)
 local Fighter = require(Shared.Fighter)
+local GroundSlam = require(Shared.GroundSlam)
 local Hitbox = require(Shared.Hitbox)
 local Mover = require(Shared.Mover)
 
@@ -223,14 +224,22 @@ local function horizontal(vector: Vector3): Vector3?
 	return if flat.Magnitude > 0.01 then flat.Unit else nil
 end
 
-local function resolveHit(attacker: Entry, target: Entry, attackId: string, chargeAlpha: number)
-	local toTarget = horizontal(target.Root.Position - attacker.Root.Position)
+-- `origin` : d'où vient le coup. `power` : sa force, pour un impact au sol plus ou moins proche.
+local function resolveHit(
+	attacker: Entry,
+	target: Entry,
+	attackId: string,
+	chargeAlpha: number,
+	origin: Vector3,
+	power: number?
+)
+	local toTarget = horizontal(target.Root.Position - origin)
 		or horizontal(attacker.Root.CFrame.LookVector)
 		or Vector3.zAxis
 	local facing = horizontal(target.Root.CFrame.LookVector) or Vector3.zAxis
 	local inFront = CombatRules.isInFront(facing:Dot(-toTarget))
 
-	local result = target.Fighter:receiveHit(now(), attackId, chargeAlpha, inFront)
+	local result = target.Fighter:receiveHit(now(), attackId, chargeAlpha, inFront, power)
 	if result.Outcome == "Ignored" then
 		return
 	elseif result.Outcome == "Dodged" then
@@ -294,7 +303,48 @@ local function onHitClaim(attacker: Entry, seq: number, targetModel: Model)
 	if offset.Magnitude > attack.Range + Config.Combat.RangeTolerance then
 		return
 	end
-	resolveHit(attacker, target, attackId, chargeAlpha)
+	resolveHit(attacker, target, attackId, chargeAlpha, attacker.Root.Position)
+end
+
+-- L'impact d'un coup de pied vers le sol : le serveur cherche lui-même qui est dans la zone.
+local function onSlamLanded(attacker: Entry, seq: number, position: Vector3)
+	-- La position connue du serveur est toujours un peu en retard sur celle du joueur, qui tombe vite.
+	local gap = position - attacker.Root.Position
+	local slam = Config.Slam
+	-- « not <= » refuse aussi une position qui n'est pas un nombre.
+	if
+		not (Vector3.new(gap.X, 0, gap.Z).Magnitude <= slam.LandToleranceFlat)
+		or not (math.abs(gap.Y) <= slam.LandToleranceUp)
+	then
+		return
+	end
+	-- 7 studs de marge : il peut avoir atterri sur la tête de quelqu'un.
+	local ground = GroundSlam.groundBelow(position, 7, fighterModels())
+	if not ground or not attacker.Fighter:landSlam(now(), seq) then
+		return
+	end
+	CombatEvent:FireAllClients("Slam", ground, attacker.Model)
+
+	local origin = ground + Vector3.new(0, 2, 0)
+	local walls = wallsOnly()
+	local targets: { [Entry]: number } = {}
+	for model, target in entries do
+		local offset = target.Root.Position - ground
+		local power = CombatRules.slamPower(Vector3.new(offset.X, 0, offset.Z).Magnitude)
+		-- 3 studs : hauteur du centre d'un personnage debout.
+		local reached = power > 0 and math.abs(offset.Y - 3) <= slam.MaxHeightGap
+		if
+			target ~= attacker
+			and reached
+			and CombatService.canHit(attacker.Model, model)
+			and not Workspace:Raycast(origin, target.Root.Position - origin, walls)
+		then
+			targets[target] = power
+		end
+	end
+	for target, power in targets do
+		resolveHit(attacker, target, "GroundSlam", 0, ground, power)
+	end
 end
 
 local function onRequest(player: Player, action: unknown, a: unknown, b: unknown)
@@ -310,6 +360,8 @@ local function onRequest(player: Player, action: unknown, a: unknown, b: unknown
 	elseif action == "Hit" and typeof(a) == "number" and typeof(b) == "Instance" and b:IsA("Model") then
 		onHitClaim(entry, a, b)
 		return
+	elseif action == "Land" and typeof(a) == "number" and typeof(b) == "Vector3" then
+		onSlamLanded(entry, a, b)
 	elseif action == "ChargeStart" then
 		fighter:startCharge(now())
 	elseif action == "ChargeCancel" then
@@ -346,6 +398,36 @@ function CombatService.npcAttack(model: Model, attackId: string)
 		Hitbox.showDebug(attacker.Root.Position, look, attack)
 		for _, targetModel in Hitbox.find(model, attacker.Root.Position, look, attack) do
 			onHitClaim(attacker, seq, targetModel)
+		end
+	end)
+end
+
+-- Un mannequin déjà en l'air plonge dans la direction donnée.
+function CombatService.npcSlam(model: Model, aim: Vector3)
+	local entry = entries[model]
+	if not entry then
+		return
+	end
+	local attacker: Entry = entry
+	npcSeq += 1
+	local seq = npcSeq
+	if not attacker.Fighter:tryAttack(now(), "GroundSlam", seq) then
+		return
+	end
+	publish(attacker)
+	local animations = attacker.Animations
+	if animations then
+		animations:play("GroundSlam")
+	end
+	GroundSlam.dive(attacker.Root, aim, function(landedAt)
+		if landedAt and entries[model] == attacker then
+			if animations then
+				animations:play("GroundSlamLand", Config.Attacks.GroundSlam.Recovery)
+			end
+			onSlamLanded(attacker, seq, landedAt)
+			publish(attacker)
+		elseif animations then
+			animations:stopAction("GroundSlam")
 		end
 	end)
 end

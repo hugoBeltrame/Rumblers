@@ -17,6 +17,7 @@ local STYLES: { [string]: Style } = {
 	GuardBreak = { Words = { "CRAC!" }, Color = Color3.fromRGB(190, 110, 255), Size = 5 },
 	Dodged = { Words = { "RATÉ!" }, Color = Color3.fromRGB(235, 235, 235), Size = 0 },
 	WallStun = { Words = { "SPLAT!" }, Color = Color3.fromRGB(255, 80, 80), Size = 6 },
+	Slam = { Words = { "BOUM!" }, Color = Color3.fromRGB(255, 140, 50), Size = 0 },
 	KO = { Words = { "K.O.!" }, Color = Color3.fromRGB(255, 50, 50), Size = 7 },
 }
 

@@ -65,13 +65,6 @@ local BINDINGS: { Binding } = {
 		Run = onPress(CombatController.kick),
 	},
 	{
-		Name = "Frontkick",
-		Gamepad = Enum.KeyCode.ButtonY,
-		TouchTitle = "Front",
-		TouchPosition = UDim2.new(1, -100, 1, -190),
-		Run = onPress(CombatController.frontKick),
-	},
-	{
 		Name = "Esquive",
 		Gamepad = Enum.KeyCode.ButtonR1,
 		TouchTitle = "Esquive",

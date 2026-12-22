@@ -19,12 +19,15 @@ export type Decision = {
 	Block: boolean,
 	Dodge: boolean,
 	Attack: string?,
+	Slam: boolean, -- sauter puis plonger sur la cible
 }
 
 type Fields = {
 	_random: () -> number,
 	_combo: number, -- prochain coup du combo, 0 = pas de combo en cours
 	_nextAttack: number,
+	_nextSlam: number,
+	_slamUntil: number,
 	_blockUntil: number,
 	_sawAttack: boolean,
 	_reactAt: number?,
@@ -34,12 +37,15 @@ export type BotBrain = typeof(setmetatable({} :: Fields, BotBrain))
 
 local ATTACK_RANGE = 5.5
 local TOO_CLOSE = 2.5
+local SLAM_TIME = 0.7 -- plongeon et atterrissage
 
 function BotBrain.new(random: () -> number): BotBrain
 	local fields: Fields = {
 		_random = random,
 		_combo = 0,
 		_nextAttack = 0,
+		_nextSlam = 0,
+		_slamUntil = 0,
 		_blockUntil = 0,
 		_sawAttack = false,
 		_reactAt = nil,
@@ -61,12 +67,17 @@ function BotBrain.decide(self: BotBrain, now: number, view: View): Decision
 		Block = false,
 		Dodge = false,
 		Attack = nil,
+		Slam = false,
 	}
 	if not view.Ready then
 		self._combo = 0
 		self._reactAt = nil
 		self._blockUntil = 0
+		self._slamUntil = 0
 		return decision
+	end
+	if now < self._slamUntil then
+		return decision -- en plein saut, il ne fait rien d'autre
 	end
 
 	-- Une seule réaction par coup vu, avec un temps de réaction.
@@ -91,6 +102,21 @@ function BotBrain.decide(self: BotBrain, now: number, view: View): Decision
 		return decision
 	end
 
+	if self._nextSlam == 0 then
+		self._nextSlam = now + settings.SlamPause * self._random()
+	elseif
+		now >= math.max(self._nextSlam, self._nextAttack)
+		and view.Distance >= settings.SlamMinDistance
+		and view.Distance <= settings.SlamMaxDistance
+	then
+		decision.Slam = true
+		self._combo = 0
+		self._nextSlam = now + settings.SlamPause * (0.5 + self._random())
+		self._slamUntil = now + settings.SlamJumpTime + SLAM_TIME
+		self._nextAttack = self._slamUntil
+		return decision
+	end
+
 	if view.Distance > ATTACK_RANGE or now < self._nextAttack then
 		return decision
 	end
@@ -101,8 +127,6 @@ function BotBrain.decide(self: BotBrain, now: number, view: View): Decision
 		local roll = self._random()
 		if roll < settings.FrontKickChance then
 			id = "FrontKick"
-		elseif roll < settings.FrontKickChance + settings.KickChance then
-			id = if self._random() < 0.5 then "KickLeft" else "KickRight"
 		else
 			id = "Punch1"
 			self._combo = 1

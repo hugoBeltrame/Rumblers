@@ -29,6 +29,9 @@ local LOOPS = {
 	Zipline = true,
 }
 
+-- Actions tenues jusqu'à la suivante.
+local HELD_ACTIONS = { GroundSlam = true }
+
 function AnimationPlayer.new(humanoid: Humanoid): AnimationPlayer
 	local self = setmetatable({ _tracks = {}, _loop = nil, _action = nil } :: Fields, AnimationPlayer)
 	local animator = humanoid:FindFirstChildOfClass("Animator")
@@ -44,7 +47,7 @@ function AnimationPlayer.new(humanoid: Humanoid): AnimationPlayer
 			animation.Name = name
 			animation.AnimationId = `rbxassetid://{id}`
 			local track = (animator :: Animator):LoadAnimation(animation)
-			track.Looped = LOOPS[name] == true or HOLDS[name] == true
+			track.Looped = LOOPS[name] or HOLDS[name] or HELD_ACTIONS[name] or false
 			track.Priority = if LOOPS[name]
 				then Enum.AnimationPriority.Movement
 				elseif HOLDS[name] then Enum.AnimationPriority.Action
@@ -76,8 +79,9 @@ function AnimationPlayer.play(self: AnimationPlayer, name: string, duration: num
 	end
 end
 
-function AnimationPlayer.stopAction(self: AnimationPlayer)
-	if self._action then
+-- Arrête cette action, si c'est bien elle qui est en cours.
+function AnimationPlayer.stopAction(self: AnimationPlayer, name: string)
+	if self._action and self._action == self._tracks[name] then
 		self._action:Stop(0.1)
 		self._action = nil
 	end

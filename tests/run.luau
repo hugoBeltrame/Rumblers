@@ -80,11 +80,67 @@ test("tricher sur la vitesse ne donne pas plus de coups", function()
 	assert(hits <= 10 / CombatRules.duration(Config.Attacks.Punch1) + 2, `{hits} coups`)
 end)
 
-test("les kicks gauche et droit partagent leur recharge", function()
+test("le frontkick a un temps de recharge", function()
 	local f = Fighter.new()
-	assert(f:tryAttack(10, "KickLeft", 1))
-	assert(not f:tryAttack(10.2, "KickRight", 2))
-	assert(f:tryAttack(10.6, "KickRight", 3))
+	assert(f:tryAttack(10, "FrontKick", 1))
+	assert(not f:tryAttack(11.5, "FrontKick", 2))
+	assert(f:tryAttack(12.5, "FrontKick", 3))
+	assert(not f:tryAttack(20, "KickLeft", 4), "les anciens kicks n'existent plus")
+end)
+
+test("impact au sol : plus on est près, plus ça fait mal", function()
+	local radius = Config.Attacks.GroundSlam.Range
+	near(CombatRules.slamPower(0), 1)
+	near(CombatRules.slamPower(radius), Config.Slam.EdgePower)
+	near(CombatRules.slamPower(radius + 0.1), 0)
+	local last = math.huge
+	for distance = 0, radius do
+		local power = CombatRules.slamPower(distance)
+		assert(power <= last)
+		last = power
+	end
+	local full = Fighter.new():receiveHit(10, "GroundSlam", 0, true, 1)
+	local half = Fighter.new():receiveHit(10, "GroundSlam", 0, true, 0.5)
+	near(half.Damage, full.Damage / 2)
+	near(half.Knockback, full.Knockback / 2)
+end)
+
+test("impact au sol : compte une fois, après un vrai plongeon", function()
+	local f = Fighter.new()
+	assert(not f:landSlam(10, 1), "sans plonger")
+	assert(f:tryAttack(10, "GroundSlam", 1))
+	assert(f:claimHit(10.3, 1, "a") == nil, "ne touche pas pendant la chute")
+	assert(not f:landSlam(10.01, 1), "trop tôt")
+	assert(not f:landSlam(10.3, 2), "mauvais numéro")
+	assert(f:landSlam(10.3, 1) and not f:landSlam(10.31, 1))
+	-- Après l'atterrissage, on peut vite refaire autre chose.
+	assert(f:tryAttack(10.3 + Config.Attacks.GroundSlam.Recovery, "Punch1", 3))
+	assert(not f:tryAttack(12, "GroundSlam", 4), "en recharge")
+end)
+
+test("impact au sol : un coup reçu en l'air annule le plongeon", function()
+	local f = Fighter.new()
+	f:tryAttack(10, "GroundSlam", 1)
+	f:receiveHit(10.2, "Punch1", 0, true)
+	assert(not f:landSlam(10.3, 1))
+	assert(f:tryAttack(10.2 + Config.Attacks.Punch1.Stun, "Punch1", 2), "bloqué trop longtemps")
+end)
+
+test("les poings ne ralentissent pas", function()
+	for id, attack in Config.Attacks do
+		if string.find(id, "Punch") then
+			assert(attack.MoveMultiplier == 1, id)
+		end
+	end
+end)
+
+test("le bot saute et plonge à moyenne distance", function()
+	local brain, slams = BotBrain.new(math.random), 0
+	for i = 1, 20 * 60 do
+		local decision = brain:decide(i * 0.05, { Distance = 10, TargetAttacking = false, Ready = true })
+		slams += if decision.Slam then 1 else 0
+	end
+	assert(slams >= 4 and slams <= 18, `{slams}`)
 end)
 
 test("un coup ne touche une cible qu'une fois, et au bon moment", function()
@@ -296,7 +352,7 @@ test("réglages : valeurs abîmées corrigées", function()
 	near(PlayerSettings.clamp(ranges[1], 1.1 + 0.1), 1.2)
 	assert(clean({ Keys = { Kick = "Escape" } }).Keys.Kick == "E")
 	local same = PlayerSettings.default()
-	same.Keys.Kick = "F" -- déjà prise par le frontkick
+	same.Keys.Kick = "Q" -- déjà prise par l'esquive
 	assert(clean(same).Keys.Kick == "E")
 	for _, action in PlayerSettings.Actions do
 		assert(PlayerSettings.isAllowed(action.Key), action.Name)
@@ -306,10 +362,10 @@ end)
 test("réglages : changer une touche, échange si elle est prise", function()
 	local keys = PlayerSettings.default().Keys
 	assert(PlayerSettings.rebind(keys, "Kick", "R") and keys.Kick == "R")
-	assert(PlayerSettings.rebind(keys, "Kick", "F") and keys.Kick == "F" and keys.Frontkick == "R")
-	assert(PlayerSettings.rebind(keys, "Kick", "F") and keys.Kick == "F")
+	assert(PlayerSettings.rebind(keys, "Kick", "Q") and keys.Kick == "Q" and keys.Esquive == "R")
+	assert(PlayerSettings.rebind(keys, "Kick", "Q") and keys.Kick == "Q")
 	assert(not PlayerSettings.rebind(keys, "Kick", "W") and not PlayerSettings.rebind(keys, "Rien", "R"))
-	assert(PlayerSettings.sanitize({ Keys = keys }).Keys.Frontkick == "R")
+	assert(PlayerSettings.sanitize({ Keys = keys }).Keys.Esquive == "R")
 end)
 
 print(`{passed} tests réussis, {failed} ratés`)

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local CombatRules = require(Shared.CombatRules)
 local Config = require(Shared.Config)
+local GroundSlam = require(Shared.GroundSlam)
 local Hitbox = require(Shared.Hitbox)
 local Mover = require(Shared.Mover)
 
@@ -20,6 +21,7 @@ local MovementController = require(script.Parent.MovementController)
 local Music = require(script.Parent.Music)
 local SceneEffects = require(script.Parent.SceneEffects)
 local SceneLights = require(script.Parent.SceneLights)
+local Shockwave = require(script.Parent.Shockwave)
 local Sounds = require(script.Parent.Sounds)
 local Stadium = require(script.Parent.Stadium)
 
@@ -27,6 +29,7 @@ local CombatRequest = ReplicatedStorage.Remotes.CombatRequest
 local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
 
 local settings = Config.Combat
+local SLAM_SHAKE_DISTANCE = 35
 
 type Attack = {
 	Id: string,
@@ -43,7 +46,6 @@ local seq = 0
 local attack: Attack? = nil
 local lastPunch = 0
 local lastPunchEnd = 0
-local lastKickWasLeft = false
 local cooldowns: { [string]: number } = {}
 local dodgeReadyAt = 0
 local pressedAt: number? = nil
@@ -77,15 +79,17 @@ function CombatController.cancelCharge()
 end
 
 -- Fait l'action maintenant, ou dès que possible si on a appuyé un tout petit peu trop tôt.
-local function runOrBuffer(readyAt: number, run: () -> ())
+-- `getReadyAt` est relu à chaque essai, car il peut changer entre-temps (en l'air ou au sol).
+local function runOrBuffer(getReadyAt: () -> number, run: () -> ())
 	local now = os.clock()
+	local readyAt = getReadyAt()
 	if canAct() and now >= readyAt then
 		buffered = nil
 		run()
 	elseif readyAt - now < settings.InputBuffer then
 		buffered = {
 			Run = function()
-				runOrBuffer(readyAt, run)
+				runOrBuffer(getReadyAt, run)
 			end,
 			Expires = now + settings.InputBuffer,
 		}
@@ -134,35 +138,72 @@ function CombatController.releasePunch()
 		end
 		return
 	end
-	runOrBuffer(0, function()
+	runOrBuffer(function()
+		return 0
+	end, function()
 		startAttack(`Punch{CombatRules.nextPunch(lastPunch, lastPunchEnd, os.clock())}`)
 	end)
 end
 
-function CombatController.kick()
-	CombatController.cancelCharge()
-	local id: string, key: string
-	if MovementController.mode == "Slide" then
-		id, key = "SlideKick", "SlideKick"
-	elseif MovementController.isAirborne() then
-		id, key = "AirKick", "AirKick"
-	else
-		id, key = if lastKickWasLeft then "KickRight" else "KickLeft", "Kick"
+local function slamEffects(ground: Vector3, current: LocalFighter.Current?)
+	Shockwave.slam(ground)
+	Effects.impact(ground + Vector3.new(0, 1, 0), "Slam")
+	if Stadium.isHere(ground) then
+		Crowd.react("Slam")
 	end
-	runOrBuffer(cooldowns[key] or 0, function()
-		if key == "Kick" then
-			lastKickWasLeft = id == "KickLeft"
+	if current then
+		local distance = (current.Root.Position - ground).Magnitude
+		CameraController.shake(6 * math.max(0, 1 - distance / SLAM_SHAKE_DISTANCE))
+	end
+end
+
+local function groundSlam()
+	local current = LocalFighter.current
+	if not current then
+		return
+	end
+	startAttack("GroundSlam")
+	local dive = attack :: Attack
+	MovementController.slam(CameraController.look(), function(landedAt)
+		if attack ~= dive then
+			return -- étourdi ou K.O. en plein vol
+		elseif not landedAt then
+			attack = nil
+			current.Animations:stopAction("GroundSlam")
+			return
 		end
-		cooldowns[key] = os.clock() + Config.Attacks[id].Cooldown
-		startAttack(id)
+		CombatRequest:FireServer("Land", dive.Seq, landedAt)
+		-- Il ne reste que le temps de se relever.
+		dive.StartedAt = os.clock() - dive.Data.Windup - dive.Data.Active
+		current.Animations:play("GroundSlamLand", dive.Data.Recovery)
+		local ground = GroundSlam.groundBelow(landedAt, 7, { current.Character })
+		if ground then
+			slamEffects(ground, current)
+		end
 	end)
 end
 
-function CombatController.frontKick()
+-- Un seul bouton : frontkick au sol, coup de pied vers le sol en l'air.
+local function kickReadyAt(): number
+	if not MovementController.isAirborne() then
+		return cooldowns.FrontKick or 0
+	elseif MovementController.canSlam() then
+		return cooldowns.GroundSlam or 0
+	end
+	-- Trop bas : le saut commence à peine, ou on va toucher le sol. Un instant plus tard, on saura.
+	return math.max(cooldowns.GroundSlam or 0, os.clock() + 0.01)
+end
+
+function CombatController.kick()
 	CombatController.cancelCharge()
-	runOrBuffer(cooldowns.FrontKick or 0, function()
-		cooldowns.FrontKick = os.clock() + Config.Attacks.FrontKick.Cooldown
-		startAttack("FrontKick")
+	runOrBuffer(kickReadyAt, function()
+		if not MovementController.isAirborne() then
+			cooldowns.FrontKick = os.clock() + Config.Attacks.FrontKick.Cooldown
+			startAttack("FrontKick")
+		else
+			cooldowns.GroundSlam = os.clock() + Config.Attacks.GroundSlam.Cooldown
+			groundSlam()
+		end
 	end)
 end
 
@@ -175,7 +216,9 @@ end
 
 function CombatController.dodge()
 	CombatController.cancelCharge()
-	runOrBuffer(dodgeReadyAt, function()
+	runOrBuffer(function()
+		return dodgeReadyAt
+	end, function()
 		local current = LocalFighter.current
 		local animation = MovementController.dodge()
 		if current and animation then
@@ -192,17 +235,19 @@ function CombatController.chargeAlpha(): number
 	return if charging and pressedAt then CombatRules.chargeAlpha(os.clock() - pressedAt) else 0
 end
 
--- Pour l'interface : secondes restantes avant le prochain frontkick
-function CombatController.frontKickCooldown(): number
-	return math.max(0, (cooldowns.FrontKick or 0) - os.clock())
+-- Pour l'interface : secondes restantes avant de pouvoir refaire ce coup
+function CombatController.cooldown(id: string): number
+	return math.max(0, (cooldowns[id] or 0) - os.clock())
 end
 
 local function updateAttack(current: LocalFighter.Current, active: Attack, now: number)
 	local elapsed = now - active.StartedAt
 	local data = active.Data
+	-- Le coup de pied vers le sol ne touche qu'à l'atterrissage, et c'est le serveur qui cherche qui.
+	local hits = active.Id ~= "GroundSlam"
 	local inWindow = elapsed >= data.Windup and elapsed <= data.Windup + data.Active
 	-- Sur un ordinateur qui rame, on vérifie quand même au moins une fois.
-	if inWindow or (elapsed > data.Windup and not active.Checked) then
+	if hits and (inWindow or (elapsed > data.Windup and not active.Checked)) then
 		local origin, look = current.Root.Position, CameraController.look()
 		if not active.Checked then
 			active.Checked = true
@@ -305,6 +350,12 @@ local function onEvent(kind: string, ...: any)
 			CameraController.shake(if impact == "Light" or impact == "Blocked" then 2 else 5)
 		elseif current and attacker == current.Character and impact ~= "Dodged" then
 			Effects.hitMarker()
+		end
+	elseif kind == "Slam" then
+		local ground: Vector3, attacker: Model? = ...
+		-- Les effets de notre propre impact sont déjà joués, sans attendre le serveur.
+		if not current or attacker ~= current.Character then
+			slamEffects(ground, current)
 		end
 	elseif not current then
 		return

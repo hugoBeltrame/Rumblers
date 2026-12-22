@@ -73,8 +73,8 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | --- | --- | --- |
 | Poing / coup chargé | clic / clic maintenu | R2 |
 | Garde | clic droit | L2 |
-| Kick (aussi en l'air et en glissade) | E | X |
-| Frontkick | F | Y |
+| Frontkick (au sol) | E | X |
+| Coup de pied vers le sol (en l'air) : gros impact autour de soi | E | X |
 | Esquive | A | R1 |
 | Sprint | Maj | L3 |
 | Accroupi, ou glissade en sprintant | C ou Ctrl | B |

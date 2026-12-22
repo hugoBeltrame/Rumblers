@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
+local Shockwave = require(script.Parent.Shockwave)
 local Stadium = require(script.Parent.Stadium)
 
 local CONFETTI = {
@@ -24,42 +25,15 @@ local settings = Config.Scene
 
 local KnockOutEffects = {}
 
-local function newPart(size: Vector3, position: Vector3, color: Color3): Part
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = color
-	part.Size = size
-	part.CFrame = CFrame.new(position)
-	return part
-end
-
--- Un cylindre posé debout : sa longueur est sur X.
-local function newCylinder(height: number, width: number, position: Vector3, color: Color3): Part
-	local part = newPart(Vector3.new(height, width, width), position, color)
-	part.Shape = Enum.PartType.Cylinder
-	part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
-	return part
-end
-
 local function shockwave(position: Vector3)
 	for i = 0, 2 do
-		local ring = newCylinder(0.2, 3, position - Vector3.new(0, 2.6 - i * 0.15, 0), CONFETTI[i + 1])
-		ring.Transparency = 0.45
-		ring.Parent = Workspace
-		local width = 26 + i * 10
-		local info = TweenInfo.new(0.7 + i * 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		TweenService:Create(ring, info, { Size = Vector3.new(0.2, width, width), Transparency = 1 }):Play()
-		Debris:AddItem(ring, 1.5)
+		local ground = position - Vector3.new(0, 2.6 - i * 0.15, 0)
+		Shockwave.ring(ground, 26 + i * 10, 0.7 + i * 0.25, CONFETTI[i + 1])
 	end
 end
 
 local function lightColumn(position: Vector3)
-	local column = newCylinder(90, 5, position + Vector3.new(0, 42, 0), Color3.new(1, 1, 1))
+	local column = Shockwave.newCylinder(90, 5, position + Vector3.new(0, 42, 0), Color3.new(1, 1, 1))
 	column.Transparency = 0.6
 	column.Parent = Workspace
 	local info = TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -69,7 +43,8 @@ end
 
 -- Tombent d'au-dessus du K.O., pour ne pas cacher les autres joueurs.
 local function confetti(position: Vector3)
-	local source = newPart(Vector3.new(24, 1, 24), position + Vector3.new(0, 26, 0), Color3.new(1, 1, 1))
+	local source =
+		Shockwave.newPart(Vector3.new(24, 1, 24), position + Vector3.new(0, 26, 0), Color3.new(1, 1, 1))
 	source.Transparency = 1
 	source.Parent = Workspace
 	for _, color in CONFETTI do

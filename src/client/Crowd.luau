@@ -20,6 +20,7 @@ local settings = Config.Crowd
 local REACTIONS: { [string]: { Excitement: number, Sound: string? } } = {
 	Light = { Excitement = 0.04 },
 	Heavy = { Excitement = 0.12 },
+	Slam = { Excitement = 0.12 },
 	Dodged = { Excitement = 0.08 },
 	GuardBreak = { Excitement = 0.25, Sound = "CrowdOoh" },
 	WallStun = { Excitement = 0.35, Sound = "CrowdOoh" },

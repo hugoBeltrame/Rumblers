@@ -79,7 +79,7 @@ Config.Combat = {
 	PunchHoldThreshold = 0.18, -- clic plus court = coup normal, plus long = coup chargé
 	MaxChargeTime = 1, -- charge maximum
 	ChargeAutoRelease = 1.6, -- le coup part tout seul après ce temps
-	ChargeMoveMultiplier = 0.55,
+	ChargeMoveMultiplier = 0.9, -- au-dessus de 0,75, on peut sprinter en chargeant
 	ChargeDamageBonus = 20, -- dégâts ajoutés à charge maximum
 	ChargeKnockbackBonus = 5,
 	ComboWindow = 0.6, -- temps pour continuer le combo après un coup
@@ -111,42 +111,31 @@ Config.Combat = {
 }
 
 Config.Attacks = {
-	-- Combo de 4 coups de poing : gauche, droite, crochet, uppercut
+	-- Combo de 4 coups de poing : gauche, droite, crochet, uppercut. On frappe sans ralentir, même en sprintant.
 	Punch1 = {
 		Damage = 6, GuardDamage = 10, Windup = 0.07, Active = 0.1, Recovery = 0.13,
 		Range = 6, Width = 4.5, Height = 5, Knockback = 1, Stun = 0.25, Lunge = 1.5,
-		MoveMultiplier = 0.8, Cooldown = 0, Heavy = false, WallStun = false,
+		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch2 = {
 		Damage = 6, GuardDamage = 10, Windup = 0.07, Active = 0.1, Recovery = 0.13,
 		Range = 6, Width = 4.5, Height = 5, Knockback = 1, Stun = 0.25, Lunge = 1.5,
-		MoveMultiplier = 0.8, Cooldown = 0, Heavy = false, WallStun = false,
+		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch3 = {
 		Damage = 8, GuardDamage = 14, Windup = 0.1, Active = 0.12, Recovery = 0.16,
 		Range = 6, Width = 6, Height = 5, Knockback = 1.5, Stun = 0.32, Lunge = 2,
-		MoveMultiplier = 0.7, Cooldown = 0, Heavy = false, WallStun = false,
+		MoveMultiplier = 1, Cooldown = 0, Heavy = false, WallStun = false,
 	},
 	Punch4 = {
 		Damage = 12, GuardDamage = 22, Windup = 0.13, Active = 0.12, Recovery = 0.35,
 		Range = 6, Width = 5, Height = 6.5, Knockback = 5, Stun = 0.45, Lunge = 2.5,
-		MoveMultiplier = 0.5, Cooldown = 0, Heavy = true, WallStun = false,
+		MoveMultiplier = 1, Cooldown = 0, Heavy = true, WallStun = false,
 	},
 	ChargedPunch = {
 		Damage = 12, GuardDamage = 45, Windup = 0.08, Active = 0.14, Recovery = 0.4,
 		Range = 7, Width = 5, Height = 5.5, Knockback = 4, Stun = 0.5, Lunge = 5,
-		MoveMultiplier = 0.4, Cooldown = 0, Heavy = true, WallStun = false,
-	},
-	-- Kick classique : alterne gauche et droite
-	KickLeft = {
-		Damage = 10, GuardDamage = 18, Windup = 0.12, Active = 0.12, Recovery = 0.22,
-		Range = 7.5, Width = 6, Height = 5, Knockback = 2, Stun = 0.35, Lunge = 2,
-		MoveMultiplier = 0.6, Cooldown = 0.6, Heavy = false, WallStun = false,
-	},
-	KickRight = {
-		Damage = 10, GuardDamage = 18, Windup = 0.12, Active = 0.12, Recovery = 0.22,
-		Range = 7.5, Width = 6, Height = 5, Knockback = 2, Stun = 0.35, Lunge = 2,
-		MoveMultiplier = 0.6, Cooldown = 0.6, Heavy = false, WallStun = false,
+		MoveMultiplier = 1, Cooldown = 0, Heavy = true, WallStun = false,
 	},
 	-- Frontkick : repousse, et étourdit contre un mur
 	FrontKick = {
@@ -154,17 +143,27 @@ Config.Attacks = {
 		Range = 8, Width = 4.5, Height = 5, Knockback = 9, Stun = 0.4, Lunge = 2,
 		MoveMultiplier = 0.35, Cooldown = 2.5, Heavy = true, WallStun = true,
 	},
-	AirKick = {
-		Damage = 12, GuardDamage = 22, Windup = 0.1, Active = 0.25, Recovery = 0.25,
-		Range = 7.5, Width = 5, Height = 6.5, Knockback = 4, Stun = 0.4, Lunge = 5,
-		MoveMultiplier = 1, Cooldown = 1, Heavy = true, WallStun = false,
-	},
-	SlideKick = {
-		Damage = 9, GuardDamage = 15, Windup = 0.06, Active = 0.3, Recovery = 0.25,
-		Range = 6.5, Width = 6, Height = 4.5, Knockback = 3, Stun = 0.45, Lunge = 0,
-		MoveMultiplier = 1, Cooldown = 1, Heavy = false, WallStun = false,
+	-- En l'air : plonge vers le sol et frappe tout autour de l'impact (voir Config.Slam)
+	-- Damage, GuardDamage et Knockback sont les valeurs au centre, Range est le rayon de l'impact.
+	-- Active est la durée maximum du plongeon.
+	GroundSlam = {
+		Damage = 28, GuardDamage = 50, Windup = 0.14, Active = 1.5, Recovery = 0.35,
+		Range = 12, Width = 0, Height = 0, Knockback = 9, Stun = 0.45, Lunge = 0,
+		MoveMultiplier = 0.4, Cooldown = 3, Heavy = true, WallStun = false,
 	},
 } :: { [string]: Attack }
+
+Config.Slam = {
+	DiveSpeed = 110,
+	MaxForwardSpeed = 60, -- le plongeon va là où on vise, avec cette vitesse horizontale au maximum
+	MinHeight = 2.5, -- hauteur minimum au-dessus du sol pour plonger
+	FullPowerRadius = 2.5, -- dégâts maximum jusqu'à cette distance de l'impact
+	EdgePower = 0.25, -- part des dégâts tout au bord de l'impact
+	MaxHeightGap = 4, -- on évite l'onde de choc en sautant plus haut que ça
+	-- Écart accepté par le serveur entre l'atterrissage annoncé et la position qu'il connaît
+	LandToleranceFlat = 18,
+	LandToleranceUp = 40,
+}
 
 Config.Match = {
 	RoundsToWin = 5, -- manches gagnées pour remporter le duel
@@ -193,8 +192,12 @@ Config.Bot = {
 	DodgeChance = 0.2,
 	BlockTime = 0.6,
 	AttackPause = 0.45, -- pause moyenne entre deux enchaînements
-	FrontKickChance = 0.25,
-	KickChance = 0.3, -- sinon, combo de coups de poing
+	FrontKickChance = 0.25, -- sinon, combo de coups de poing
+	SlamPause = 7, -- temps moyen entre deux coups de pied vers le sol
+	SlamMinDistance = 6,
+	SlamMaxDistance = 15,
+	SlamJumpUp = 62, -- le bot saute, puis plonge sur sa cible
+	SlamJumpTime = 0.3,
 }
 
 Config.Scene = {

@@ -39,6 +39,17 @@ function CombatRules.timeToReach(reached: number, distance: number, duration: nu
 	return duration * (1 - math.sqrt(1 - math.clamp(reached / distance, 0, 1)))
 end
 
+-- Force d'un impact au sol selon la distance : 1 au centre, EdgePower au bord, 0 en dehors.
+function CombatRules.slamPower(distance: number): number
+	local slam = Config.Slam
+	local radius = Config.Attacks.GroundSlam.Range
+	if distance > radius then
+		return 0
+	end
+	local alpha = math.clamp((distance - slam.FullPowerRadius) / (radius - slam.FullPowerRadius), 0, 1)
+	return 1 + (slam.EdgePower - 1) * alpha
+end
+
 -- facingDot : produit scalaire entre le regard du défenseur et la direction vers l'attaquant.
 function CombatRules.isInFront(facingDot: number): boolean
 	return facingDot >= math.cos(math.rad(Config.Combat.BlockAngle))

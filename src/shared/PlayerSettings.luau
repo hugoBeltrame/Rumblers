@@ -31,7 +31,6 @@ PlayerSettings.Actions = {
 	{ Name = "Poing", Key = "MouseButton1" },
 	{ Name = "Garde", Key = "MouseButton2" },
 	{ Name = "Kick", Key = "E" },
-	{ Name = "Frontkick", Key = "F" },
 	{ Name = "Esquive", Key = "Q" },
 	{ Name = "Accroupi", Key = "C" },
 	{ Name = "Sprint", Key = "LeftShift" },

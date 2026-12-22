@@ -130,9 +130,7 @@ function Fighter.tryAttack(self: Fighter, now: number, attackId: string, seq: nu
 		chargeAlpha = CombatRules.chargeAlpha(now - chargeStart + Config.Combat.PunchHoldThreshold)
 	end
 
-	-- Les deux kicks classiques partagent le même temps de recharge.
-	local cooldownKey = if attackId == "KickLeft" or attackId == "KickRight" then "Kick" else attackId
-	if not reserve(self, now, cooldownKey, attack.Cooldown, CombatRules.duration(attack)) then
+	if not reserve(self, now, attackId, attack.Cooldown, CombatRules.duration(attack)) then
 		return false
 	end
 
@@ -167,6 +165,9 @@ function Fighter.claimHit(self: Fighter, now: number, seq: number, target: any):
 	if not active or active.Seq ~= seq or active.Hits[target] or self.knockedOut then
 		return nil, 0
 	end
+	if active.Id == "GroundSlam" then
+		return nil, 0 -- seul l'atterrissage fait des dégâts
+	end
 	local attack = Config.Attacks[active.Id]
 	local elapsed = now - active.StartedAt
 	local tolerance = Config.Combat.LatencyTolerance
@@ -180,6 +181,26 @@ function Fighter.claimHit(self: Fighter, now: number, seq: number, target: any):
 	active.Hits[target] = true
 	active.HitCount += 1
 	return active.Id, active.ChargeAlpha
+end
+
+-- Fin du plongeon : vrai si l'impact au sol compte. Une seule fois par coup.
+function Fighter.landSlam(self: Fighter, now: number, seq: number): boolean
+	local active = self._attack
+	if not active or active.Seq ~= seq or active.Id ~= "GroundSlam" or self.knockedOut then
+		return false
+	end
+	local attack = Config.Attacks.GroundSlam
+	local elapsed = now - active.StartedAt
+	if
+		elapsed < attack.Windup * 0.5
+		or elapsed > attack.Windup + attack.Active + Config.Combat.LatencyTolerance
+	then
+		return false
+	end
+	self._attack = nil
+	-- Le temps réservé était celui du plus long plongeon possible.
+	self._busyUntil = now + attack.Recovery
+	return true
 end
 
 function Fighter.setBlocking(self: Fighter, now: number, blocking: boolean): boolean
@@ -224,15 +245,20 @@ local function stun(self: Fighter, now: number, duration: number, heavy: boolean
 	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
 	self.blocking = false
 	self._chargeStart = nil
+	if self._attack and self._attack.Id == "GroundSlam" then
+		self._busyUntil = now -- plongeon interrompu : le reste de la chute ne compte plus
+	end
 	self._attack = nil
 end
 
+-- `power` réduit la force du coup (1 = entière).
 function Fighter.receiveHit(
 	self: Fighter,
 	now: number,
 	attackId: string,
 	chargeAlpha: number,
-	inFront: boolean
+	inFront: boolean,
+	power: number?
 ): HitResult
 	if self.knockedOut or now < self.protectedUntil then
 		return { Outcome = "Ignored", Damage = 0, Knockback = 0 }
@@ -242,8 +268,9 @@ function Fighter.receiveHit(
 	end
 
 	local attack = Config.Attacks[attackId]
-	local damage = attack.Damage
-	local knockback = attack.Knockback
+	local share = power or 1
+	local damage = attack.Damage * share
+	local knockback = attack.Knockback * share
 	if attackId == "ChargedPunch" then
 		damage += Config.Combat.ChargeDamageBonus * chargeAlpha
 		knockback += Config.Combat.ChargeKnockbackBonus * chargeAlpha
@@ -251,7 +278,7 @@ function Fighter.receiveHit(
 	self.lastHurt = now
 
 	if self.blocking and inFront then
-		self._guard = math.max(0, self:guardAt(now) - attack.GuardDamage)
+		self._guard = math.max(0, self:guardAt(now) - attack.GuardDamage * share)
 		self._guardRegenAt = now + Config.Combat.GuardRegenDelay
 		damage *= Config.Combat.BlockDamageMultiplier
 		if self._guard > 0 then

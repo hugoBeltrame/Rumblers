@@ -109,6 +109,20 @@ local function createNavigator(model: Model, humanoid: Humanoid, root: BasePart)
 	end
 end
 
+-- Saute vers la cible, puis plonge dessus.
+local function leapAndSlam(model: Model, humanoid: Humanoid, root: BasePart, targetRoot: BasePart)
+	local settings = Config.Bot
+	local offset = targetRoot.Position - root.Position
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	Mover.launch(root, flat * (0.5 / settings.SlamJumpTime), settings.SlamJumpUp, settings.SlamJumpTime)
+	task.delay(settings.SlamJumpTime, function()
+		if model.Parent and targetRoot.Parent then
+			CombatService.npcSlam(model, targetRoot.Position - root.Position)
+		end
+	end)
+end
+
 -- `findTarget` donne le personnage à attaquer. `isActive` est faux pendant le décompte.
 function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isActive: () -> boolean): Model
 	local model, root = NpcFactory.create(name, cframe)
@@ -166,6 +180,8 @@ function Bot.spawn(name: string, cframe: CFrame, findTarget: () -> Model?, isAct
 				CombatService.npcDodge(model, -direction)
 			elseif decision.Attack then
 				CombatService.npcAttack(model, decision.Attack)
+			elseif decision.Slam and humanoid.FloorMaterial ~= Enum.Material.Air then
+				leapAndSlam(model, humanoid, root, targetRoot)
 			end
 
 			local movement = Vector3.zero

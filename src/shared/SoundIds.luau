@@ -9,6 +9,7 @@ local SoundIds = {
 	Heavy = 0, -- gros coup qui touche
 	Blocked = 0,
 	GuardBreak = 0,
+	Slam = 0, -- impact du coup de pied vers le sol
 	Dodged = 0,
 	WallStun = 0,
 	KO = 0,

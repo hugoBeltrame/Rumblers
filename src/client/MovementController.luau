@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local CombatRules = require(Shared.CombatRules)
 local Config = require(Shared.Config)
+local GroundSlam = require(Shared.GroundSlam)
 local Grips = require(Shared.Grips)
 local Hitbox = require(Shared.Hitbox)
 local Mover = require(Shared.Mover)
@@ -23,7 +24,7 @@ local UP = Vector3.yAxis
 local HANDS_HEIGHT = 2.5
 local ZIPLINE_END = 3 -- on lâche un peu avant le poteau
 
-type Mode = "Normal" | "Slide" | "WallRun" | "Dodge" | "Bar" | "Zipline"
+type Mode = "Normal" | "Slide" | "WallRun" | "Dodge" | "Bar" | "Zipline" | "Slam"
 
 local MovementController = {
 	mode = "Normal" :: Mode,
@@ -92,6 +93,28 @@ function MovementController.lunge(direction: Vector3, distance: number, duration
 				+ forward * CombatRules.knockbackSpeed(distance, duration, elapsed)
 		end,
 	})
+end
+
+-- Vrai si on est assez haut pour plonger.
+function MovementController.canSlam(): boolean
+	local current = LocalFighter.current
+	return current ~= nil
+		and MovementController.isAirborne()
+		and GroundSlam.groundBelow(current.Root.Position, Config.Slam.MinHeight, { current.Character })
+			== nil
+end
+
+-- Plonge là où on vise. `onEnd` reçoit la position à l'atterrissage, ou rien si on a été interrompu.
+function MovementController.slam(aim: Vector3, onEnd: (landedAt: Vector3?) -> ())
+	local current = LocalFighter.current
+	if not current then
+		return
+	end
+	GroundSlam.dive(current.Root, aim, function(landedAt)
+		endMode("Slam")
+		onEnd(landedAt)
+	end)
+	MovementController.mode = "Slam"
 end
 
 -- Renvoie le nom de l'animation d'esquive.
@@ -310,7 +333,7 @@ local function onJumpPressed()
 		return
 	end
 	local root = current.Root
-	if MovementController.mode == "Bar" then
+	if MovementController.mode == "Bar" or MovementController.mode == "Slam" then
 		return
 	elseif MovementController.mode == "Zipline" then
 		launch(current, ziplineVelocity, settings.ZiplineJumpUp)
