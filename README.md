@@ -48,7 +48,7 @@ compté. Les portails orange ramènent au lobby. Dans le lobby, les coups ne fon
 
 ## Les sons du public
 
-Les fichiers sont dans `sons/` (fabriqués par `tools/build_sounds.py`). Pour les entendre dans le jeu : les importer
+Les fichiers sont dans `sons/` (sources : `sons/CREDITS.md`). Pour les entendre dans le jeu : les importer
 dans Roblox avec le compte qui publie le jeu, puis coller leurs numéros dans `src/shared/SoundIds.luau` (`Crowd...`).
 L'annonceur n'a besoin d'aucun fichier : c'est la voix de synthèse de Roblox.
 
