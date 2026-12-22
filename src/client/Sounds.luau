@@ -37,7 +37,7 @@ local function create(name: string): Sound?
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = `rbxassetid://{id}`
-	local volume = Config.Crowd.Reactions[name] or (if entry then entry.Volume else 0.5)
+	local volume = Config.Crowd.Reactions[name] or (if entry then entry.Volume else 0.5) * Config.HitVolume
 	sound.Volume = volume * ClientSettings.values.Volume / 100
 	if ownId == 0 then
 		sound.PlaybackRegionsEnabled = true
