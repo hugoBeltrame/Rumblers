@@ -47,6 +47,8 @@ type Session = {
 local TutorialService = {}
 local sessions: { [Player]: Session } = {}
 local slots: { [number]: boolean } = {}
+-- Ceux dont l'écran du tutoriel est prêt. On n'attend pas la fin du chargement des images et des sons.
+local ready: { [Player]: boolean } = {}
 
 local function pointOf(session: Session, name: string): BasePart
 	return session.Map:FindFirstChild(name) :: BasePart
@@ -340,7 +342,7 @@ local function onPlayer(player: Player)
 	while player.Parent and os.clock() < deadline do
 		local character = player.Character
 		if
-			player.Presence == Enum.PlayerPresence.Connected
+			ready[player]
 			and ProgressService.isLoaded(player)
 			and character
 			and CombatService.isReady(character)
@@ -356,7 +358,10 @@ end
 
 local function onRequest(player: Player, action: unknown, value: unknown)
 	local session = sessions[player]
-	if action == "Start" then
+	if action == "Ready" then
+		ready[player] = true
+		return
+	elseif action == "Start" then
 		local character = player.Character
 		if not session and character and CombatService.isReady(character) then
 			start(player)
@@ -422,6 +427,9 @@ function TutorialService.start()
 	end)
 	TutorialEvent.OnServerEvent:Connect(onRequest)
 	Players.PlayerAdded:Connect(onPlayer)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		ready[player] = nil
+	end)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayer, player)
 	end

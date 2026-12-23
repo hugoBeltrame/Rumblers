@@ -110,8 +110,8 @@ local function load(player: Player): (Progress.Profile, boolean)
 		end)
 		if ok and data then
 			return Progress.sanitize(data), true
-		elseif not player.Parent then
-			break
+		elseif not player.Parent or (not ok and RunService:IsStudio()) then
+			break -- dans Studio sans accès aux sauvegardes, réessayer ne sert à rien
 		end
 		task.wait(LOAD_PAUSE)
 	end

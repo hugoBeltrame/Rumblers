@@ -276,6 +276,7 @@ function TutorialHud.start()
 		end
 	end)
 	gui.Parent = playerGui
+	TutorialEvent:FireServer("Ready")
 end
 
 return TutorialHud
