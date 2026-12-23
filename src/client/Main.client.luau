@@ -18,6 +18,7 @@ local MovementController = require(script.Parent.MovementController)
 local Music = require(script.Parent.Music)
 local PartyHud = require(script.Parent.PartyHud)
 local Progression = require(script.Parent.Progression)
+local RankedHud = require(script.Parent.RankedHud)
 local SceneEffects = require(script.Parent.SceneEffects)
 local SceneLights = require(script.Parent.SceneLights)
 local ScreenEffects = require(script.Parent.ScreenEffects)
@@ -26,6 +27,7 @@ local Skins = require(script.Parent.Skins)
 local Sounds = require(script.Parent.Sounds)
 local Streaks = require(script.Parent.Streaks)
 local TouchButtons = require(script.Parent.TouchButtons)
+local TravelScreen = require(script.Parent.TravelScreen)
 
 local player = Players.LocalPlayer
 
@@ -40,6 +42,7 @@ if player.Character then
 	task.spawn(onCharacter, player.Character)
 end
 
+TravelScreen.start()
 Progression.start()
 CameraController.start()
 Skins.start()
@@ -61,6 +64,7 @@ Footsteps.start()
 Crowd.start()
 Music.start()
 SettingsMenu.start()
+RankedHud.start()
 LobbyHud.start(SettingsMenu.toggle, SettingsMenu.toggleKeys)
 LobbyShow.start()
 ClientSettings.start() -- en dernier : applique les réglages à tout le reste

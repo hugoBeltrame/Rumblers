@@ -17,6 +17,7 @@ local PartyHud = require(script.Parent.PartyHud)
 local Place = require(script.Parent.Place)
 local Progression = require(script.Parent.Progression)
 local QuestMenu = require(script.Parent.QuestMenu)
+local RankedHud = require(script.Parent.RankedHud)
 local ShopMenu = require(script.Parent.ShopMenu)
 local SkinCards = require(script.Parent.SkinCards)
 local Ui = require(script.Parent.Ui)
@@ -24,7 +25,8 @@ local Ui = require(script.Parent.Ui)
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 
 local PAGES: { Ui.Page } = {
-	{ Id = "Duel", Title = "MATCH", Icon = "Poing" },
+	{ Id = "Ranked", Title = "RANKED", Icon = "Chef" },
+	{ Id = "Duel", Title = "UNRANKED", Icon = "Poing" },
 	{ Id = "Solo", Title = "TRAINING", Icon = "Training" },
 }
 
@@ -36,15 +38,17 @@ local DUELS = {
 	{ Title = "4V4", Text = "La grosse bagarre", Mode = "4V4", Players = 4, Color = Ui.BLUE },
 }
 
+local PAGE_TITLES = { Ranked = "RANKED", Duel = "UNRANKED", Solo = "TRAINING" }
+
 local LobbyHud = {}
 
 -- Remplacés dans start
 function LobbyHud.togglePlay() end
 function LobbyHud.toggleHelp() end
 
--- Les menus du lobby restent fermés en match et pendant l'ouverture d'une caisse.
+-- Les menus du lobby restent fermés en match, pendant le vote de map et pendant l'ouverture d'une caisse.
 local function canOpen(): boolean
-	return not Place.inMatch and not CrateOpening.active
+	return not Place.inMatch and not RankedHud.voting and not CrateOpening.active
 end
 
 function LobbyHud.toggleInventory()
@@ -189,14 +193,19 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		LobbyRequest:FireServer(action, mode)
 	end
 	local function drawPlay()
-		play.title.Text = "JOUER  /  " .. (if play.page == "Duel" then "MATCH" else "TRAINING")
+		play.title.Text = `JOUER  /  {PAGE_TITLES[play.page]}`
 		if PartyHud.size() > 1 then
 			local note = if PartyHud.isLeader()
 				then "Tout ton groupe part avec toi"
 				else "Le match part quand le chef de ton groupe est là aussi"
 			play.row(0, note, true)
 		end
-		if play.page == "Duel" then
+		if play.page == "Ranked" then
+			RankedHud.drawPage(play, function()
+				play.setOpen(false)
+			end)
+			return
+		elseif play.page == "Duel" then
 			local cards = play.cards(1, 272)
 			for index, duel in DUELS do
 				Ui.card(cards, index, duel.Title, duel.Text, "Joueur", duel.Color, function()
@@ -219,7 +228,13 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 			end)
 		end
 	end
-	play = Ui.menu(gui, { Height = 440, Pages = PAGES, Color = Ui.PINK }, drawPlay)
+	play = Ui.menu(gui, { Height = 520, Pages = PAGES, Color = Ui.PINK, Width = 640 }, drawPlay)
+	RankedHud.onChanged(play.refresh)
+	Progression.onChanged(function()
+		if play.page == "Ranked" then
+			play.refresh()
+		end
+	end)
 	function LobbyHud.togglePlay()
 		if play.isOpen() or canOpen() then
 			play.toggle()
@@ -235,7 +250,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		local match, zone = Place.inMatch, Place.inZone()
 		local lobby = not match and not zone
 		local keyboard = Ui.isKeyboard()
-		if match then
+		if match or RankedHud.voting then
 			play.setOpen(false)
 			InventoryMenu.close()
 			ShopMenu.close()

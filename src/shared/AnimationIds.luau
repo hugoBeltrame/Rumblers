@@ -21,7 +21,6 @@ local AnimationIds = {
 	Jump = 98205273351738,
 	DoubleJump = 129698507446073,
 	WallJump = 71842485919811,
-	BarSwing = 0, -- s'accroche à une barre et se propulse
 	DodgeForward = 0,
 	DodgeBack = 0,
 	DodgeLeft = 0,

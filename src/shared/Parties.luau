@@ -102,6 +102,17 @@ function Parties.accept(self: Parties, now: number, id: Id, from: Id): boolean
 	return true
 end
 
+-- Refait un groupe d'un coup, chef en premier, sans invitation.
+function Parties.restore(self: Parties, ids: { Id })
+	for _, id in ids do
+		self:leave(id)
+	end
+	local members = table.move(ids, 1, math.min(#ids, settings.MaxSize), 1, {})
+	for _, id in members do
+		self._partyOf[id] = members
+	end
+end
+
 function Parties.kick(self: Parties, leader: Id, id: Id): boolean
 	local members = self:members(leader)
 	if leader == id or members[1] ~= leader or not table.find(members, id) then

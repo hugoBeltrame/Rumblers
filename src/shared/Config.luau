@@ -75,11 +75,9 @@ Config.Movement = {
 	WallJumpPush = 40,
 	WallJumpPushTime = 0.2,
 
-	-- Barres : sauter à côté en l'air pour s'accrocher et repartir plus haut
-	BarGrabDistance = 5.5,
-	BarSwingTime = 0.12,
-	BarLaunchUp = 84,
-	BarLaunchForward = 38,
+	-- Jump pads : marcher dessus propulse. Leur hauteur est réglée sur la map (tools/build_maps.py).
+	PadForward = 38, -- vitesse vers là où on avance
+	PadCooldown = 0.4,
 
 	-- Tyroliennes : sauter à côté pour s'accrocher, sauter encore pour lâcher
 	ZiplineGrabDistance = 7,
@@ -198,6 +196,14 @@ Config.Match = {
 	MatchEndTime = 8, -- écran de fin ; il se ferme plus tôt quand tout le monde a choisi « Rejouer » ou « Lobby »
 	QueueRadius = 5.5, -- distance au centre d'une plateforme de duel
 	QueueDelay = 2, -- temps à attendre une fois les deux équipes complètes
+	ArrivalTime = 45, -- sur un serveur privé : temps laissé aux joueurs pour arriver
+}
+
+Config.Ranked = {
+	VoteMaps = 3, -- maps proposées au vote
+	VoteTime = 12,
+	ChosenTime = 2.5, -- la map choisie reste affichée
+	StudioBotDelay = 6, -- dans Studio seulement : sans adversaire, un bot prend sa place pour pouvoir tester
 }
 
 Config.Zone = {

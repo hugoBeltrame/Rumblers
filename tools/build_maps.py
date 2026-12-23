@@ -2,7 +2,7 @@
 """Fabrique le lobby et les arènes (maps/*.model.json). Lancer : python3 tools/build_maps.py
 
 x = largeur, z = longueur, y = hauteur ; tout est en studs et posé sur le sol (y = 0).
-Un saut normal monte de 6 studs, une barre de 14. `pair` ajoute aussi la copie tournée de 180°,
+Un saut normal monte de 6 studs, un jump pad d'autant qu'on veut (`rise`). `pair` ajoute aussi la copie tournée de 180°,
 pour que les deux équipes aient exactement le même terrain.
 """
 import json
@@ -14,10 +14,10 @@ OUT = Path(__file__).resolve().parent.parent / "maps"
 
 WHITE = [0.93, 0.94, 0.96]
 ARENA_WHITE = [0.69, 0.714, 0.8]  # plus sombre : dans les arènes, le blanc pur éblouit
-ARENAS = ("Cube", "Diagonale", "Canyon", "Tours")
+ARENAS = ("Cube", "Diagonale", "Canyon", "Tours", "Colisee", "Pont", "Pyramide", "Labyrinthe")
 FLOOR = [0.82, 0.84, 0.88]
 BLUE = [0.45, 0.72, 1.0]  # murs conseillés pour le wall run
-ORANGE = [1.0, 0.55, 0.15]  # barres
+ORANGE = [1.0, 0.55, 0.15]  # jump pads
 YELLOW = [1.0, 0.82, 0.2]  # tyroliennes
 DARK = [0.35, 0.37, 0.43]
 NAVY = [0.12, 0.17, 0.33]
@@ -33,6 +33,10 @@ NEONS = {
     "Diagonale": ([1.0, 0.5, 0.05], [0.65, 0.2, 1.0]),
     "Canyon": ([0.15, 1.0, 0.45], [0.1, 0.6, 1.0]),
     "Tours": ([1.0, 0.15, 0.25], [0.2, 0.4, 1.0]),
+    "Colisee": ([1.0, 0.72, 0.2], [1.0, 0.2, 0.3]),
+    "Pont": ([0.2, 0.55, 1.0], [0.85, 0.3, 1.0]),
+    "Pyramide": ([0.7, 0.25, 1.0], [0.1, 0.9, 1.0]),
+    "Labyrinthe": ([0.1, 1.0, 0.75], [1.0, 0.25, 0.7]),
 }
 # Le décor ne gêne ni les joueurs ni les coups
 DECOR = dict(grid=False, CanCollide=False, CanQuery=False, CanTouch=False, CastShadow=False)
@@ -176,15 +180,28 @@ class Map:
     def wallrun(self, x, z, w, h, d, base=0):
         self.block(x, z, w, h, d, base=base, color=BLUE, name="MurWallRun")
 
-    def bar(self, x, y, z, length, yaw=0, posts=False, ground=0):
-        """yaw 0 : barre le long de x. Avec posts, deux poteaux la tiennent."""
-        self.part("Barre", [length, 0.6, 0.6], [x, y, z], yaw, ORANGE, False, tag="Barre", CanCollide=False)
-        if posts:
-            a = math.radians(yaw)
-            for side in (-1, 1):
-                offset = side * length / 2
-                px, pz = x + offset * math.cos(a), z - offset * math.sin(a)
-                self.part("Poteau", [0.8, y + 0.6 - ground, 0.8], [px, (y + 0.6 + ground) / 2, pz], yaw, DARK, False)
+    def jumppad(self, x, z, rise, base=0, size=7):
+        """Un disque qui propulse dès qu'on marche dessus. rise : hauteur gagnée. base : hauteur du sol dessous."""
+        self.part(
+            "JumpPad", [0.6, size, size], [x, base + 0.3, z], color=BLACK, grid=False, upright=True, tag="JumpPad",
+            attrs={"Hauteur": float(rise)},
+        )
+        self.neon([0.4, size + 0.8, size + 0.8], [x, base + 0.25, z], ORANGE, upright=True, name="AnneauPad")
+        self.neon([0.64, size * 0.72, size * 0.72], [x, base + 0.32, z], ORANGE, upright=True, phase=0, name="AnneauPad")
+        self.part("AnneauPad", [0.68, size * 0.6, size * 0.6], [x, base + 0.34, z], color=BLACK, upright=True, **DECOR)
+        # Une flèche au milieu, et une colonne de lumière qui se voit de loin
+        for side in (-1, 1):
+            for back in (0, 1.3):
+                self.neon_line(
+                    [x + side * size * 0.17, base + 0.72, z + 0.9 - back], [x, base + 0.72, z - 0.1 - back], 0.32, WHITE,
+                    name="FlechePad",
+                )
+        for i in range(4):
+            width = size * (0.72 - i * 0.08)
+            self.neon(
+                [1.6, width, width], [x, base + 1.5 + i * 1.6, z], ORANGE, upright=True, name="LueurPad",
+                Transparency=0.82 + i * 0.045,
+            )
 
     def zipline(self, start, end, poles=(None, None)):
         """poles : hauteur du sol sous chaque bout, pour poser un poteau (None = pas de poteau)."""
@@ -425,7 +442,7 @@ def cube():
 
     def half():
         m.block(22, 0, 6, 9, 18)
-        m.bar(15, 8, 0, 8)
+        m.jumppad(15, 0, 15)
         m.arch(0, 25, 16, 10, 4)
         m.block(-22, 26, 16, 9, 6)
         m.ramp(-26, 36, 8, 9, 14, 180)
@@ -446,7 +463,7 @@ def diagonale():
     def half():
         m.block(20, 0, 12, 9, 8)
         m.block(39, 0, 12, 9, 8)
-        m.bar(29.5, 8, 0, 7)
+        m.jumppad(29.5, 0, 14, size=6)
         m.block(-13, 21, 20, 8, 5, 35)
         m.block(12, 27, 20, 8, 5, -35)
         m.block(2, 46, 22, 6, 7)
@@ -462,7 +479,7 @@ def diagonale():
 
 
 def canyon():
-    """Longue et étroite : un couloir de wall run au milieu, avec des barres pour monter sur les murs."""
+    """Longue et étroite : un couloir de wall run au milieu, avec des jump pads pour monter sur les murs."""
     m = Map("Canyon", {"JoueursMax": 6})
     m.arena(72, 160, wall=28, ceiling=50)
     m.table(0, 0, 16, 12, 16)
@@ -470,8 +487,8 @@ def canyon():
     def half():
         for x in (-12, 12):
             m.wallrun(x, 28, 3, 17, 32)
-        m.bar(0, 10, 22, 21)
-        m.bar(0, 10, 36, 21)
+        m.jumppad(0, 21, 21)
+        m.jumppad(0, 37, 21)
         m.block(0, 58, 18, 6, 6)
         m.block(24, 18, 11, 6, 5)
         m.block(-25, 14, 11, 6, 5)
@@ -497,11 +514,11 @@ def tours():
         m.zipline([-37, 25.5, 35], [-9, 22.5, 9], (18, 16))
         m.block(40, 38, 14, 18, 14)
         m.block(40, 53, 14, 6, 6)
-        m.bar(40, 13, 48, 12, posts=True)
+        m.jumppad(40, 53, 15, base=6, size=5.6)
         m.zipline([37, 25.5, 35], [9, 22.5, 9], (18, 16))
         m.wallrun(0, 40, 44, 16, 3)
         m.wallrun(44, 0, 3, 16, 40)
-        m.bar(19, 11, 0, 10)
+        m.jumppad(19, 0, 19)
         m.block(26, 0, 4, 12, 10)
         m.block(-22, 24, 14, 6, 5, -45)
         m.block(22, 24, 14, 6, 5, 45)
@@ -511,6 +528,96 @@ def tours():
 
     m.pair(half)
     m.spawns(0, 68)
+    return m
+
+
+def colisee():
+    """Ronde et ouverte : un cercle de piliers, et deux tribunes reliées par des tyroliennes."""
+    m = Map("Colisee", {"JoueursMax": 4})
+    m.arena(92, 92, wall=28)
+    m.table(0, 0, 18, 9, 18)
+
+    def half():
+        m.block(40.5, 0, 11, 12, 56, name="Tribune")
+        m.ramp(40.5, 36, 10, 12, 16, 180)
+        m.jumppad(27, 0, 16)
+        for z in (-21, 21):
+            m.block(23, z, 5, 15, 5, name="Pilier")
+        m.block(8, 27, 5, 15, 5, name="Pilier")
+        m.block(-12, 32, 14, 6, 4, 20)
+        m.zipline([36.5, 20.5, 14], [-36.5, 20.5, 14], (12, 12))
+
+    m.pair(half)
+    m.spawns(0, 40)
+    return m
+
+
+def pont():
+    """Un grand pont au milieu, deux plateformes de chaque côté : on se bat dessus ou dessous."""
+    m = Map("Pont", {"JoueursMax": 6})
+    m.arena(84, 132, wall=30, ceiling=54)
+    m.table(0, 0, 13, 13, 72, leg=4)
+
+    def half():
+        m.ramp(0, 45, 11, 13, 18, 180)
+        m.block(30, 0, 13, 13, 26)
+        m.jumppad(15, 0, 17)
+        m.wallrun(41.8, 0, 0.4, 13, 70, base=13)
+        m.block(24, 30, 15, 7, 5, 30)
+        m.block(-24, 30, 15, 7, 5, -30)
+        m.arch(-29, 48, 16, 11, 5)
+        m.block(27, 50, 12, 8, 6)
+        m.jumppad(-15, 24, 17, size=6)
+
+    m.pair(half)
+    m.spawns(0, 60)
+    return m
+
+
+def pyramide():
+    """Une pyramide à étages au centre : celui qui tient le sommet voit tout, mais tout le monde le voit."""
+    m = Map("Pyramide", {"JoueursMax": 8})
+    m.arena(120, 120, wall=32, ceiling=56)
+    for level, size in enumerate((50, 38, 26, 14)):
+        m.block(0, 0, size, 5, size, base=level * 5, name="Etage")
+
+    def half():
+        for x in (-41, 41):
+            m.block(x, 38, 9, 18, 9, name="Obelisque")
+            m.zipline([x, 26.5, 38], [math.copysign(5, x), 27.5, 5], (18, 20))
+            m.jumppad(x, 26, 21)
+        m.wallrun(0, 43, 28, 15, 3)
+        m.arch(51, 0, 14, 12, 6)
+        m.block(24, 48, 12, 7, 5, 25)
+        m.block(-24, 48, 12, 7, 5, -25)
+
+    m.pair(half)
+    m.spawns(0, 54)
+    return m
+
+
+def labyrinthe():
+    """Des couloirs étroits : en bas on se surprend, en haut des murs on court après l'autre."""
+    m = Map("Labyrinthe", {"JoueursMax": 6})
+    m.arena(96, 120, wall=26)
+    m.jumppad(0, 0, 15)
+    m.zipline([36, 22.5, 14], [-36, 22.5, -14], (14, 14))
+
+    def half():
+        m.block(0, 10, 30, 9, 3)
+        m.block(26, 6, 3, 9, 30)
+        m.block(-20, 22, 24, 9, 3)
+        m.block(12, 30, 3, 9, 18)
+        m.block(34, 34, 20, 9, 3)
+        m.block(-36, 38, 3, 9, 22)
+        m.block(6, 46, 22, 9, 3)
+        m.block(-15, 41, 3, 9, 14)
+        m.block(40, 14, 12, 14, 12, name="Tour")
+        m.jumppad(40, 26, 17)
+        m.jumppad(-26, 32, 15, size=6)
+
+    m.pair(half)
+    m.spawns(0, 54)
     return m
 
 
@@ -882,20 +989,20 @@ def entrainement():
     m.block(0, 0, 18, 12, 18, base=28, name="Sommet")
 
     def quarter(x, z):
-        """Une tour d'angle : base accessible par une rampe, sommet par une barre."""
+        """Une tour d'angle : base accessible par une rampe, sommet par un jump pad."""
         sx, sz = (1 if x > 0 else -1), (1 if z > 0 else -1)
         m.block(x, z, 28, 16, 28, name="BaseTour")
         m.block(x, z, 14, 18, 14, base=16, name="Tour")
         m.ramp(x, z + sz * 28, 12, 16, 28, 180 if sz > 0 else 0)
-        m.bar(x - sx * 10.5, 28, z, 7)
+        m.jumppad(x - sx * 10.5, z, 21, base=16, size=5.6)
         m.zipline([x - sx * 4, 41.5, z - sz * 4], [sx * 13, 35, sz * 13], (34, 28))
 
     def half():
         quarter(85, 85)
         quarter(-85, 85)
         m.ramp(0, 36, 12, 14, 28, 180)
-        m.bar(18.5, 21.5, 0, 7)
-        m.bar(12, 35, 0, 6)
+        m.jumppad(18.6, 0, 17, base=14, size=5.6)
+        m.jumppad(12.2, 0, 15, base=28, size=4.8)
         # Tyrolienne le long du bord, d'une tour à l'autre
         m.zipline([90, 41.5, 81], [90, 41, -81], (34, 34))
         # Passerelle est / ouest
@@ -903,12 +1010,11 @@ def entrainement():
         m.ramp(82, 27, 10, 18, 28, 180)
         m.wallrun(56, 34, 3, 24, 40)
         m.wallrun(56, -34, 3, 24, 40)
-        # Couloir nord / sud : wall run et barres sur deux niveaux
+        # Couloir nord / sud : wall run, et jump pads pour monter sur les murs
         for x in (-15, 15):
             m.wallrun(x, 84, 3, 26, 46)
-        m.bar(0, 10, 72, 27)
-        m.bar(0, 20, 84, 27)
-        m.bar(0, 10, 96, 27)
+        m.jumppad(0, 74, 30)
+        m.jumppad(0, 94, 30)
         # Couvertures au sol
         m.block(36, 44, 18, 8, 5, 35)
         m.block(-36, 44, 18, 8, 5, -35)
@@ -952,7 +1058,7 @@ def entrainement():
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for build in (lobby, entrainement, cube, diagonale, canyon, tours):
+    for build in (lobby, entrainement, cube, diagonale, canyon, tours, colisee, pont, pyramide, labyrinthe):
         result = build()
         result.save()
         print(f"{result.name} : {len(result.parts)} pièces")

@@ -18,6 +18,11 @@ export type State = {
 	DayEndsAt: number,
 	Restricted: boolean, -- caisses payantes interdites dans ce pays
 	CanSave: boolean,
+	Points: number, -- le rang en ranked (voir Ranks)
+	RankedWins: number,
+	RankedLosses: number,
+	Place: number?, -- 1, 2 ou 3 : dans le top 3 du jeu
+	Top: { { Id: number, Name: string, Points: number } },
 }
 
 local Progression = {

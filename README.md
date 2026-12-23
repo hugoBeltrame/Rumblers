@@ -26,6 +26,9 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les boutons du téléphone | `src/client/TouchButtons.luau` |
 | le style des interfaces (couleurs, polices, boutons) | `src/client/Ui.luau` |
 | les icônes | `tools/build_icons.js` |
+| le mode ranked : rangs, points, adversaires | `src/shared/Ranks.luau`, et `Config.Ranked` pour le vote |
+| le nom et la phrase des maps dans le vote | `src/shared/Maps.luau` |
+| la hauteur d'un jump pad | `tools/build_maps.py` (`jumppad`) |
 | les mannequins | leur place : `tools/build_maps.py` (`DepartMannequin`), leur comportement : `src/server/TrainingDummies.luau` |
 | le décor du lobby (stands, statues, caisses, vitrines...) | `src/server/LobbyDecor.luau` |
 | les skins, finishers, effets, caisses, prix et chances | `src/shared/Cosmetics.luau` |
@@ -48,6 +51,24 @@ boutique à droite. Les murs et les néons viennent de `tools/build_maps.py`, le
 
 Le bouton JOUER du lobby emmène directement au bon stand, de préférence face à quelqu'un qui attend déjà. À la fin d'un
 duel, « Rejouer » remet chacun au stand du même mode.
+
+## Le mode ranked
+
+Menu JOUER, page RANKED : 1V1 ou 2V2. On cherche des adversaires au nombre de points proche, tout le monde vote pour une
+map parmi trois, puis le match commence. Gagner rapporte environ 28 points, perdre en coûte environ 20, un peu plus ou
+un peu moins selon la force d'en face. Quitter en plein match, c'est le perdre.
+
+Rangs : Bronze, Argent, Or, Platine, Diamant, Maître, Légende (trois divisions de 100 points chacun), puis Divin à 2100.
+Les trois Divins qui ont le plus de points sont TOP 1, TOP 2 et TOP 3.
+
+- La recherche se fait entre les joueurs du même lobby.
+- Dans Studio, sans adversaire, un bot prend la place au bout de 6 secondes pour pouvoir tester.
+
+## Les serveurs privés
+
+Une fois le jeu publié, chaque match part sur son propre serveur, sans le lobby, et ramène ensuite les joueurs avec leur
+groupe (`src/server/Servers.luau`). Dans Studio, ou si Roblox n'arrive pas à ouvrir un serveur, le match se joue sur le
+serveur du lobby.
 
 ## Progression et skins
 
@@ -121,7 +142,7 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Menu de groupe | G | flèche haut |
 | Inventaire / boutique / quêtes | T / B / K | |
 | Wall run | sauter le long d'un mur en avançant | |
-| Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
+| Jump pad (orange) | marcher dessus | marcher dessus |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |
 
 ## Les déplacements
@@ -136,4 +157,6 @@ Ils s'inspirent de Rivals : on court sans rien appuyer, et l'élan se garde.
 ## Tests
 
 `luau tests/run.luau` vérifie les règles de combat sans Roblox. `tests/progression.luau` vérifie les caisses, la boutique,
-les quêtes et les niveaux : à coller dans la barre de commandes de Studio.
+les quêtes et les niveaux, `tests/ranked.luau` vérifie les rangs et la file ranked : à coller dans la barre de commandes de Studio.
+
+Pour mettre les scripts et les maps dans Studio sans Rojo : `node tools/studio/livraison.js`, puis `tools/studio/pose_maps.luau`.

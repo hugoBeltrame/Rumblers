@@ -11,11 +11,13 @@ local Config = require(Shared.Config)
 local GroundSlam = require(Shared.GroundSlam)
 local Grips = require(Shared.Grips)
 local Hitbox = require(Shared.Hitbox)
+local JumpPads = require(Shared.JumpPads)
 local Mover = require(Shared.Mover)
 
 local CameraController = require(script.Parent.CameraController)
 local ClientSettings = require(script.Parent.ClientSettings)
 local LocalFighter = require(script.Parent.LocalFighter)
+local Shockwave = require(script.Parent.Shockwave)
 local Sounds = require(script.Parent.Sounds)
 
 local settings = Config.Movement
@@ -23,8 +25,9 @@ local UP = Vector3.yAxis
 
 local HANDS_HEIGHT = 2.5
 local ZIPLINE_END = 3 -- on lâche un peu avant le poteau
+local PAD_COLOR = Color3.fromRGB(255, 160, 60)
 
-type Mode = "Normal" | "Slide" | "WallRun" | "Dodge" | "Bar" | "Zipline" | "Slam"
+type Mode = "Normal" | "Slide" | "WallRun" | "Dodge" | "Zipline" | "Slam"
 
 local MovementController = {
 	mode = "Normal" :: Mode,
@@ -42,6 +45,7 @@ local wallOnLeft = false
 local lastTouchJump = 0
 local ziplineVelocity = Vector3.zero
 local grabReadyAt = 0
+local padReadyAt = 0
 local momentum = 0 -- vitesse gardée au-dessus de la course
 local momentumSetAt = 0
 local canDoubleJump = false
@@ -314,28 +318,24 @@ local function launch(current: LocalFighter.Current, horizontal: Vector3, up: nu
 	grabReadyAt = os.clock() + settings.GrabCooldown
 end
 
-local function grabBar(current: LocalFighter.Current, grip: Grips.Grip)
-	local root = current.Root
-	local hang = grip.Point - UP * HANDS_HEIGHT
-	Mover.start(root, {
-		Duration = settings.BarSwingTime + 1,
-		Vertical = true,
-		Velocity = function(elapsed)
-			if elapsed >= settings.BarSwingTime then
-				local direction = flat(current.Humanoid.MoveDirection)
-				launch(current, direction * settings.BarLaunchForward, settings.BarLaunchUp)
-				return nil
-			end
-			return (hang - root.Position) * 14
-		end,
-		OnEnd = function()
-			endMode("Bar")
-		end,
-	})
-	MovementController.mode = "Bar"
-	lastWallNormal = nil -- une barre permet de reprendre le même mur
-	current.Animations:play("BarSwing")
-	Sounds.play("Bar")
+-- Marcher ou atterrir sur un jump pad propulse tout de suite, vers là où on avance.
+local function tryPad(current: LocalFighter.Current, now: number)
+	if now < padReadyAt or MovementController.mode == "Slam" or MovementController.mode == "Zipline" then
+		return
+	end
+	local pad = JumpPads.under(current.Root.Position)
+	if not pad then
+		return
+	end
+	padReadyAt = now + settings.PadCooldown
+	lastWallNormal = nil -- permet de reprendre le même mur
+	jumpWantedUntil = 0
+	slideWantedUntil = 0
+	current.Humanoid:ChangeState(Enum.HumanoidStateType.Freefall) -- sinon il reste collé au sol
+	launch(current, flat(current.Humanoid.MoveDirection) * settings.PadForward, JumpPads.speed(pad))
+	current.Animations:play(if current.Animations:has("DoubleJump") then "DoubleJump" else "Jump")
+	Sounds.play("JumpPad")
+	Shockwave.ring(pad.Position + UP * 0.5, pad.Size.Y * 2.2, 0.45, PAD_COLOR)
 end
 
 local function grabZipline(current: LocalFighter.Current, grip: Grips.Grip)
@@ -373,19 +373,12 @@ local function grabZipline(current: LocalFighter.Current, grip: Grips.Grip)
 	Sounds.play("Zipline")
 end
 
--- S'accroche à la barre ou à la tyrolienne la plus proche. Renvoie false s'il n'y en a pas.
+-- S'accroche à la tyrolienne la plus proche. Renvoie false s'il n'y en a pas.
 local function tryGrab(current: LocalFighter.Current): boolean
 	if os.clock() < grabReadyAt then
 		return false
 	end
 	local hands = current.Root.Position + UP * HANDS_HEIGHT
-	if MovementController.isAirborne() then
-		local bar = Grips.nearest("Barre", hands, settings.BarGrabDistance)
-		if bar then
-			grabBar(current, bar)
-			return true
-		end
-	end
 	local zipline = Grips.nearest("Tyrolienne", hands, settings.ZiplineGrabDistance)
 	if zipline then
 		grabZipline(current, zipline)
@@ -407,7 +400,7 @@ local function onJumpPressed()
 		return
 	end
 	local root = current.Root
-	if MovementController.mode == "Bar" or MovementController.mode == "Slam" then
+	if MovementController.mode == "Slam" then
 		return
 	elseif MovementController.mode == "Zipline" then
 		launch(current, ziplineVelocity, settings.ZiplineJumpUp)
@@ -434,7 +427,7 @@ local function onJumpPressed()
 	then
 		jumpWantedUntil = os.clock() + settings.JumpBuffer -- presque au sol : on garde le double saut
 	elseif canDoubleJump and os.clock() >= grabReadyAt then
-		-- grabReadyAt : juste après une barre ou un mur, un appui en trop ne casse pas la propulsion.
+		-- grabReadyAt : juste après un jump pad ou un mur, un appui en trop ne casse pas la propulsion.
 		canDoubleJump = false
 		local velocity = root.AssemblyLinearVelocity
 		root.AssemblyLinearVelocity =
@@ -535,6 +528,9 @@ local function update(dt: number)
 		Mover.stop(current.Root) -- le moindre coup annule le plongeon
 	end
 
+	if not stopped and now >= knockedUntil then
+		tryPad(current, now)
+	end
 	if MovementController.mode == "Normal" and now >= knockedUntil then
 		updateMomentum(current, airborne, now, dt)
 		if stopped then

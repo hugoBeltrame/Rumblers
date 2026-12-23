@@ -12,6 +12,7 @@ local PartyState = ReplicatedStorage.Remotes.PartyState
 
 local PartyService = {}
 local parties = Parties.new()
+local expected: { [number]: { number } } = {} -- au retour d'un match : le groupe d'avant, chef en premier
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -55,6 +56,35 @@ function PartyService.membersOf(player: Player): { Player }
 	return found
 end
 
+local function sameParty(first: { number }, second: { number }?): boolean
+	return second ~= nil and table.concat(first, " ") == table.concat(second, " ")
+end
+
+-- Un joueur revient d'un match sur un autre serveur : il retrouve ceux de son groupe qui sont revenus ici aussi.
+-- Chacun doit annoncer la même liste : on ne peut pas s'inviter dans le groupe d'un autre.
+function PartyService.expect(player: Player, ids: { number })
+	expected[player.UserId] = ids
+	local present: { number } = {}
+	for _, id in ids do
+		if Players:GetPlayerByUserId(id) and sameParty(ids, expected[id]) then
+			table.insert(present, id)
+		end
+	end
+	if #present > 1 then
+		parties:restore(present)
+		sendAll(present)
+	end
+end
+
+-- Attend un peu que tout le groupe soit revenu.
+function PartyService.waitForParty(player: Player, duration: number)
+	local ids = expected[player.UserId] or {}
+	local deadline = os.clock() + duration
+	while #parties:members(player.UserId) < #ids and os.clock() < deadline and player.Parent do
+		task.wait(0.2)
+	end
+end
+
 local function onRequest(player: Player, action: unknown, targetId: unknown)
 	local id = player.UserId
 	-- Tous ceux dont l'affichage peut changer : l'ancien groupe, le nouveau et la cible
@@ -95,6 +125,7 @@ function PartyService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local members = table.clone(parties:members(player.UserId))
 		parties:forget(player.UserId)
+		expected[player.UserId] = nil
 		table.remove(members, table.find(members, player.UserId))
 		sendAll(members)
 	end)

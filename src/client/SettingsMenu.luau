@@ -46,7 +46,8 @@ local KEY_GROUPS: { KeyGroup } = {
 		{ Title = "Sprint", Action = "Sprint", Pad = "L3", Touch = "Automatique" },
 		{ Title = "Double saut", Key = "Espace en l'air", Pad = "A en l'air", Touch = "Saut en l'air" },
 		{ Title = "Courir sur un mur", Key = "Espace au mur", Pad = "A au mur", Touch = "Saut au mur" },
-		{ Title = "Barre ou tyrolienne", Key = "Espace à côté", Pad = "A à côté", Touch = "Saut à côté" },
+		{ Title = "Tyrolienne", Key = "Espace à côté", Pad = "A à côté", Touch = "Saut à côté" },
+		{ Title = "Jump pad orange", Key = "Marche dessus", Pad = "Marche dessus", Touch = "Marche dessus" },
 	} },
 	{ Title = "MENUS", Lines = {
 		{ Title = "Jouer", Action = "Jouer", Pad = "Y", Touch = "En bas" },

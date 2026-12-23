@@ -18,7 +18,7 @@ local SoundBank: { [string]: Entry } = {
 	KO = { Volume = 1.0, Regions = { NumberRange.new(11.610, 13.210) } },
 	Jump = { Volume = 0.25, Regions = { NumberRange.new(13.360, 13.600) } },
 	Slide = { Volume = 0.35, Regions = { NumberRange.new(13.750, 14.450) } },
-	Bar = { Volume = 0.4, Regions = { NumberRange.new(14.600, 15.300) } },
+	JumpPad = { Volume = 0.4, Regions = { NumberRange.new(14.600, 15.300) } },
 	Zipline = { Volume = 0.35, Regions = { NumberRange.new(15.450, 16.350) } },
 	Countdown = { Volume = 0.4, Regions = { NumberRange.new(16.500, 16.720) } },
 	RoundStart = { Volume = 0.5, Regions = { NumberRange.new(16.870, 18.770) } },

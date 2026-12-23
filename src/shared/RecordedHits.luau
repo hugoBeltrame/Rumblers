@@ -22,7 +22,6 @@ local AIR_4 = { Id = 9120716870, Region = NumberRange.new(0.35, 0.8) }
 local SWISH = { Id = 9118159730, Region = NumberRange.new(0.05, 0.3) }
 local SWISH_2 = { Id = 9118159730, Region = NumberRange.new(0.42, 0.7) }
 local SCRAPE = { Id = 9119197706, Region = NumberRange.new(0.15, 0.7) }
-local SCRAPE_2 = { Id = 9119197753, Region = NumberRange.new(0.1, 0.5) }
 local WHIRR = { Id = 9125772217, Region = NumberRange.new(0.35, 1.2) }
 local BEEP = { Id = 9117060548, Region = NumberRange.new(0, 0.33) }
 local BLIP = { Id = 9117060548, Region = NumberRange.new(0, 0.08) }
@@ -57,7 +56,7 @@ local RecordedHits: { [string]: { Take } } = {
 	Dodged = { take(SWISH, 0.9, 1.2) },
 	Jump = { take(SWISH_2, 0.35, 1.1) },
 	Slide = { take(SCRAPE, 0.4, 0.9) },
-	Bar = { take(SCRAPE_2, 0.4, 1.3) },
+	JumpPad = { take(WHIRR, 0.35, 2.2), take(WHIRR, 0.35, 2) },
 	Zipline = { take(WHIRR, 0.4, 1.2) },
 	Step = { take(STEP_1, 0.12, 0.7), take(STEP_2, 0.12, 0.7) },
 	Countdown = { take(BEEP, 0.6, 1) },

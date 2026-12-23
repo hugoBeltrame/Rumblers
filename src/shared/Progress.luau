@@ -15,6 +15,9 @@ export type Profile = {
 	Quests: { Quest },
 	PremiumCrates: number, -- achetées, pas encore ouvertes
 	Receipts: { string }, -- derniers achats Robux déjà donnés
+	Points: number, -- le rang en ranked (voir Ranks)
+	RankedWins: number,
+	RankedLosses: number,
 }
 type QuestKind = { Id: string, Event: string, Text: string, Goal: number, Coins: number, Xp: number }
 
@@ -91,6 +94,9 @@ function Progress.new(): Profile
 		Quests = {},
 		PremiumCrates = 0,
 		Receipts = {},
+		Points = 0,
+		RankedWins = 0,
+		RankedLosses = 0,
 	}
 end
 
@@ -109,6 +115,9 @@ function Progress.sanitize(raw: any): Profile
 	profile.Xp = number(raw.Xp, 0)
 	profile.PremiumCrates = number(raw.PremiumCrates, 0)
 	profile.Day = number(raw.Day, -1)
+	profile.Points = number(raw.Points, 0)
+	profile.RankedWins = number(raw.RankedWins, 0)
+	profile.RankedLosses = number(raw.RankedLosses, 0)
 	for id, count in if typeof(raw.Owned) == "table" then raw.Owned else {} do
 		-- Un objet inconnu est gardé : il reviendra peut-être dans une prochaine version.
 		if typeof(id) == "string" and number(count, 0) > 0 then

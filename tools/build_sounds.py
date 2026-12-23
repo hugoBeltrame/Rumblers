@@ -224,7 +224,7 @@ SOUNDS = {
     "KO": (1.0, [knock_out()]),
     "Jump": (0.25, [jump()]),
     "Slide": (0.35, [slide()]),
-    "Bar": (0.4, [finish(room(mix(0.7, (1, ring(0.7, [410, 1083, 1770, 2690], 0.2)), (1, band(noise(0.7), 1500, 5000) * decay(0.7, 0.006))), 0.2, 0.1), 1.2)]),
+    "JumpPad": (0.4, [finish(room(mix(0.7, (1, ring(0.7, [410, 1083, 1770, 2690], 0.2)), (1, band(noise(0.7), 1500, 5000) * decay(0.7, 0.006))), 0.2, 0.1), 1.2)]),
     "Zipline": (0.35, [zipline()]),
     "Countdown": (0.4, [finish(synth(523.25, 0.22, 0.07))]),
     "RoundStart": (0.5, [bell()]),

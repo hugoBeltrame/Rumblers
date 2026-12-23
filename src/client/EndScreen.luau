@@ -9,7 +9,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Ranks = require(ReplicatedStorage.Shared.Ranks)
+
 local NeonFx = require(script.Parent.NeonFx)
+local QuestMenu = require(script.Parent.QuestMenu)
+local RankBadge = require(script.Parent.RankBadge)
 local Ui = require(script.Parent.Ui)
 
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
@@ -20,7 +24,11 @@ local GOLD = Color3.fromRGB(255, 214, 90)
 local PURPLE = Color3.fromRGB(150, 70, 255)
 
 export type State = {
-	Phase: "None" | "Countdown" | "Fight" | "RoundEnd" | "MatchEnd",
+	-- Travel : on change de serveur. Waiting : le serveur du match attend les joueurs.
+	Phase: "None" | "Travel" | "Waiting" | "Countdown" | "Fight" | "RoundEnd" | "MatchEnd",
+	Home: boolean?, -- Travel : vers le lobby
+	Ready: number?,
+	Expected: number?,
 	YourScore: number?,
 	TheirScore: number?,
 	YourTeam: number?,
@@ -32,6 +40,7 @@ export type State = {
 	EndsAt: number?,
 	Winner: number?,
 	Reward: { Coins: number, Xp: number, Levels: { number } }?,
+	Rank: { Before: number, After: number }?, -- seulement en ranked
 }
 
 local EndScreen = {
@@ -84,7 +93,7 @@ function EndScreen.start()
 	content.BackgroundTransparency = 1
 	content.ZIndex = 2
 	content.Parent = backdrop
-	Ui.autoScale(content, Vector2.new(900, 480))
+	Ui.autoScale(content, Vector2.new(900, 600))
 
 	local title = Ui.title(content, "", UDim2.fromOffset(0, 0), UDim2.fromOffset(900, 120), 100)
 	title.TextColor3 = Color3.new(1, 1, 1)
@@ -143,6 +152,41 @@ function EndScreen.start()
 	local waiting = Ui.label(content, "", UDim2.fromOffset(0, 446), UDim2.fromOffset(900, 26), 18)
 	waiting.TextXAlignment = Enum.TextXAlignment.Center
 
+	-- En ranked : l'écusson, le rang, les points gagnés ou perdus et la barre qui avance
+	local rankRow = Ui.panel(content, UDim2.fromOffset(226, 492), UDim2.fromOffset(448, 78), Ui.PINK)
+	local rankStroke = rankRow:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local rankName = Ui.title(rankRow, "", UDim2.fromOffset(86, 8), UDim2.fromOffset(230, 32), 23)
+	rankName.TextXAlignment = Enum.TextXAlignment.Left
+	local rankChange = Ui.title(rankRow, "", UDim2.fromOffset(306, 8), UDim2.fromOffset(128, 32), 20)
+	rankChange.TextXAlignment = Enum.TextXAlignment.Right
+	local rankBar = QuestMenu.bar(rankRow, UDim2.fromOffset(86, 50), UDim2.fromOffset(348, 12), 0, Ui.PINK)
+	local ranked: { Before: number, After: number }? = nil
+	local drawnPoints = -1
+
+	local function drawRank(share: number)
+		if not ranked then
+			return
+		end
+		local points = math.round(ranked.Before + (ranked.After - ranked.Before) * share)
+		if points == drawnPoints then
+			return
+		end
+		local rank = Ranks.of(points)
+		if drawnPoints < 0 or Ranks.of(drawnPoints).Name ~= rank.Name then
+			local old = rankRow:FindFirstChild("Rang")
+			if old then
+				old:Destroy()
+			end
+			RankBadge.create(rankRow, UDim2.fromOffset(12, 8), 62, points)
+			rankName.Text = Ui.upper(rank.Name)
+			rankName.TextColor3 = rank.Tier.Light
+			rankBar.BackgroundColor3 = rank.Tier.Color
+			rankStroke.Color = rank.Tier.Color
+		end
+		drawnPoints = points
+		rankBar.Size = UDim2.fromScale(rank.Progress, 1)
+	end
+
 	local endsAt = 0
 	local shown = 0
 	local shownAt = 0
@@ -187,6 +231,16 @@ function EndScreen.start()
 		results.Duration = state.Duration or 0
 		endsAt = state.EndsAt or 0
 		reward.Text = if state.Reward then `+{state.Reward.Coins} PIÈCES     +{state.Reward.Xp} XP` else ""
+		ranked = state.Rank
+		drawnPoints = -1
+		rankRow.Visible = ranked ~= nil
+		content.Size = UDim2.fromOffset(900, if ranked then 580 else 480)
+		if ranked then
+			local change = ranked.After - ranked.Before
+			rankChange.Text = `{if change < 0 then "" else "+"}{change} POINTS`
+			rankChange.TextColor3 = if change < 0 then Ui.ROSE else Ui.GREEN
+			drawRank(0)
+		end
 		chosen = nil
 		replay.Visible = true
 		lobby.Visible = true
@@ -212,7 +266,9 @@ function EndScreen.start()
 	RunService.RenderStepped:Connect(function()
 		if backdrop.Visible then
 			local share = math.clamp((os.clock() - shownAt) / COUNT_TIME, 0, 1)
-			drawResults(if NeonFx.isCalm() then 1 else 1 - (1 - share) ^ 3)
+			local eased = if NeonFx.isCalm() then 1 else 1 - (1 - share) ^ 3
+			drawResults(eased)
+			drawRank(eased)
 			local left = math.max(0, math.ceil(endsAt - Workspace:GetServerTimeNow()))
 			waiting.Text = if chosen
 				then `{chosen}, dans {left} s au plus`

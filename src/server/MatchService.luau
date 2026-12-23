@@ -1,5 +1,6 @@
 --!strict
 -- Stands de duel et duels en manches. Dans le lobby, chaque stand a une plateforme par équipe.
+-- Une fois le jeu publié, chaque duel se joue sur un serveur privé (voir Servers) : le même code y tourne avec startHost.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local Bot = require(script.Parent.Bot)
 local CombatService = require(script.Parent.CombatService)
 local PartyService = require(script.Parent.PartyService)
 local ProgressService = require(script.Parent.ProgressService)
+local Servers = require(script.Parent.Servers)
 local StatsService = require(script.Parent.StatsService)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -34,6 +36,17 @@ type Participant = {
 	Damage: number,
 	Choice: ("Replay" | "Lobby")?, -- sur l'écran de fin
 	Reward: ProgressService.Reward?, -- pièces et expérience gagnées
+	Rank: ProgressService.RankChange?, -- points ranked gagnés ou perdus, une fois comptés
+}
+
+-- Un duel à lancer. Contre des bots, la deuxième équipe est vide.
+export type Plan = {
+	Teams: { { Player } },
+	Mode: string, -- « 1V1 », « 2V2 »... ou « BOTS »
+	Bots: boolean,
+	Counted: boolean, -- faux contre un bot ou entre amis : ni victoire ni K.O. comptés
+	Ranked: boolean, -- les points ranked bougent
+	Map: string?, -- nil : une map au hasard
 }
 
 type Match = {
@@ -44,7 +57,9 @@ type Match = {
 	Mode: string, -- « 1V1 », « 2V2 »... ou « BOTS »
 	StartedAt: number,
 	Over: boolean, -- l'écran de fin est affiché
-	Ranked: boolean, -- faux contre un bot ou entre amis : rien n'est compté
+	Counted: boolean,
+	Ranked: boolean,
+	Points: { number }, -- la moyenne des points ranked de chaque équipe, au départ
 }
 
 type Booth = {
@@ -58,6 +73,12 @@ type Booth = {
 
 local MatchService = {}
 local matchOf: { [Player]: Match } = {}
+local held: { [Player]: boolean } = {} -- vote de map ou téléportation : on ne peut rien faire d'autre
+local hostData: Servers.MatchData? = nil -- sur un serveur privé : le match à jouer
+local hostStarted = false
+
+-- Remplacé par RankedService : remet un joueur dans la file ranked.
+MatchService.queueRanked = function(_player: Player, _mode: string) end
 local fighterOf: { [Model]: { Match: Match, Participant: Participant } } = {}
 
 -- Chaque duel joue sur sa propre copie de map, loin du lobby et des autres duels.
@@ -104,6 +125,7 @@ local function publish(match: Match, phase: string, extra: { [string]: any }?)
 				KnockOuts = participant.KnockOuts,
 				Damage = math.round(participant.Damage),
 				Reward = participant.Reward,
+				Rank = participant.Rank,
 			}
 			for key, value in extra or {} do
 				state[key] = value
@@ -272,9 +294,20 @@ local function playRound(match: Match): number
 	return result :: number
 end
 
+function MatchService.isFree(player: Player): boolean
+	return matchOf[player] == nil and not held[player] and not Servers.isMatch
+end
+
+-- Réserve des joueurs pour un match qui se prépare, ou les libère.
+function MatchService.hold(players: { Player }, on: boolean)
+	for _, player in players do
+		held[player] = if on and player.Parent then true else nil
+	end
+end
+
 local function isAvailable(player: Player): boolean
 	local character = player.Character
-	return character ~= nil and matchOf[player] == nil and CombatService.isReady(character)
+	return character ~= nil and MatchService.isFree(player) and CombatService.isReady(character)
 end
 
 local function isOn(player: Player, pad: BasePart): boolean
@@ -340,15 +373,48 @@ local function everyoneChose(match: Match): boolean
 	return true
 end
 
-local function returnToLobby(player: Player, replayMode: string?)
-	pcall(player.LoadCharacterAsync, player)
-	local deadline = now() + 5
-	while replayMode and now() < deadline do
+-- Dès que le joueur est prêt au lobby, le remet au stand du même mode ou dans la file ranked.
+local function replay(player: Player, mode: string, ranked: boolean)
+	local deadline = now() + 10
+	while player.Parent and now() < deadline do
 		if isAvailable(player) then
-			goToBooth(player, replayMode)
+			if ranked then
+				MatchService.queueRanked(player, mode)
+			else
+				goToBooth(player, mode)
+			end
 			return
 		end
 		task.wait(0.1)
+	end
+end
+
+local function returnToLobby(player: Player, replayMode: string?, ranked: boolean)
+	pcall(player.LoadCharacterAsync, player)
+	if replayMode then
+		replay(player, replayMode, ranked)
+	end
+end
+
+-- Sur un serveur privé : ramène tout le monde au lobby, ensemble.
+local function sendHome(players: { Player }, choices: { [string]: string }, message: string?)
+	local data = hostData
+	for _, player in players do
+		MatchState:FireClient(player, { Phase = "Travel", Home = true })
+	end
+	Servers.sendToLobby(players, {
+		Kind = "Lobby",
+		Parties = if data then data.Parties else {},
+		Replay = choices,
+		Ranked = data ~= nil and data.Ranked,
+		Message = message,
+	}, data and data.Vip)
+end
+
+-- Compte les points ranked d'un joueur, une seule fois : à la fin, ou dès qu'il quitte (il perd alors le match).
+local function settleRank(match: Match, participant: Participant, won: boolean)
+	if match.Ranked and participant.Player and not participant.Rank then
+		participant.Rank = ProgressService.finishRanked(participant.Player, match.Points[3 - participant.Team], won)
 	end
 end
 
@@ -358,7 +424,10 @@ local function finish(match: Match, winner: number)
 		if participant.Player and not participant.Left then
 			local won = participant.Team == winner
 			participant.Reward =
-				ProgressService.finishMatch(participant.Player, won, participant.KnockOuts, match.Ranked)
+				ProgressService.finishMatch(participant.Player, won, participant.KnockOuts, match.Counted)
+			if winner ~= 0 then
+				settleRank(match, participant, won)
+			end
 		end
 	end
 	publish(match, "MatchEnd", {
@@ -367,7 +436,7 @@ local function finish(match: Match, winner: number)
 		EndsAt = now() + settings.MatchEndTime,
 	})
 	for _, participant in match.Participants do
-		if participant.Player and not participant.Left and participant.Team == winner and match.Ranked then
+		if participant.Player and not participant.Left and participant.Team == winner and match.Counted then
 			StatsService.add(participant.Player, "Victoires")
 		end
 	end
@@ -376,6 +445,8 @@ local function finish(match: Match, winner: number)
 		task.wait(0.1)
 	end
 
+	local leaving: { Player } = {}
+	local choices: { [string]: string } = {}
 	for _, participant in match.Participants do
 		if participant.Character then
 			fighterOf[participant.Character] = nil
@@ -383,10 +454,19 @@ local function finish(match: Match, winner: number)
 		removeBot(participant)
 		local player = participant.Player
 		if player and not participant.Left then
+			local mode = if participant.Choice == "Replay" then match.Mode else nil
 			matchOf[player] = nil
-			MatchState:FireClient(player, { Phase = "None" })
-			task.spawn(returnToLobby, player, if participant.Choice == "Replay" then match.Mode else nil)
+			if Servers.isMatch then
+				table.insert(leaving, player)
+				choices[tostring(player.UserId)] = mode :: string
+			else
+				MatchState:FireClient(player, { Phase = "None" })
+				task.spawn(returnToLobby, player, mode, match.Ranked)
+			end
 		end
+	end
+	if Servers.isMatch then
+		sendHome(leaving, choices)
 	end
 end
 
@@ -423,23 +503,29 @@ local function freePosition(): number?
 	return nil
 end
 
--- Une map au hasard, à la bonne taille, et si possible pas deux fois la même de suite.
-local function createArena(playerCount: number, position: number): Model
-	local choices: { Model } = {}
-	local lastChoice: Model? = nil
+-- Les maps à la bonne taille pour ce nombre de joueurs.
+function MatchService.mapsFor(playerCount: number): { string }
+	local names: { string } = {}
 	for _, map in ServerStorage:WaitForChild("Arenes"):GetChildren() do
 		local min: number = map:GetAttribute("JoueursMin") :: any or 0
 		local max: number = map:GetAttribute("JoueursMax") :: any or math.huge
 		if map:IsA("Model") and playerCount >= min and playerCount <= max then
-			if map.Name == lastMap then
-				lastChoice = map
-			else
-				table.insert(choices, map)
-			end
+			table.insert(names, map.Name)
 		end
 	end
-	local chosen = if #choices > 0 then choices[random:NextInteger(1, #choices)] else lastChoice
-	assert(chosen, `aucune map pour {playerCount} joueurs`)
+	return names
+end
+
+-- La map demandée, sinon une au hasard et si possible pas deux fois la même de suite.
+local function createArena(playerCount: number, position: number, wanted: string?): Model
+	local choices = MatchService.mapsFor(playerCount)
+	assert(#choices > 0, `aucune map pour {playerCount} joueurs`)
+	local last = table.find(choices, lastMap or "")
+	if last and #choices > 1 then
+		table.remove(choices, last)
+	end
+	local maps = ServerStorage:WaitForChild("Arenes")
+	local chosen = (wanted and maps:FindFirstChild(wanted) or maps:FindFirstChild(choices[random:NextInteger(1, #choices)])) :: Model
 	lastMap = chosen.Name
 	local arena = chosen:Clone()
 	arena:TranslateBy(Vector3.new(position * POSITION_SPACING, 0, 0))
@@ -447,27 +533,39 @@ local function createArena(playerCount: number, position: number): Model
 	return arena
 end
 
--- `teams` : les joueurs de chaque équipe. Contre des bots, la deuxième est vide.
-local function startMatch(teams: { { Player } }, mode: string, withBot: boolean, ranked: boolean)
+-- Joue un duel ici, sur ce serveur.
+local function startMatch(plan: Plan)
+	local teams = plan.Teams
+	local everyone: { Player } = {}
+	for _, players in teams do
+		table.move(players, 1, #players, #everyone + 1, everyone)
+	end
+	MatchService.hold(everyone, false)
 	local position = freePosition()
 	if not position then
+		for _, player in everyone do
+			MatchState:FireClient(player, { Phase = "None" })
+		end
 		return
 	end
 	local teamSize = #teams[1]
-	local arena = createArena(teamSize * 2, position)
+	local arena = createArena(math.max(teamSize, #teams[2]) * 2, position, plan.Map)
 	usedPositions[position] = true
 	local match: Match = {
 		Arena = arena,
 		Participants = {},
 		Scores = { 0, 0 },
 		Fighting = false,
-		Mode = mode,
+		Mode = plan.Mode,
 		StartedAt = now(),
 		Over = false,
-		Ranked = ranked,
+		Counted = plan.Counted,
+		Ranked = plan.Ranked,
+		Points = { 0, 0 },
 	}
 	for team, players in teams do
 		for slot, player in players do
+			match.Points[team] += ProgressService.pointsOf(player) / #players
 			table.insert(
 				match.Participants,
 				{
@@ -486,7 +584,8 @@ local function startMatch(teams: { { Player } }, mode: string, withBot: boolean,
 			ZoneService.leave(player)
 		end
 	end
-	if withBot then
+	if plan.Bots then
+		match.Points[2] = match.Points[1]
 		for slot = 1, teamSize do
 			table.insert(
 				match.Participants,
@@ -520,10 +619,14 @@ local function startMatch(teams: { { Player } }, mode: string, withBot: boolean,
 				local player = participant.Player
 				if player and matchOf[player] == match then
 					matchOf[player] = nil
-					MatchState:FireClient(player, { Phase = "None" })
-					task.spawn(function()
-						pcall(player.LoadCharacterAsync, player)
-					end)
+					if Servers.isMatch then
+						task.spawn(sendHome, { player }, {}, "Le match a été interrompu")
+					else
+						MatchState:FireClient(player, { Phase = "None" })
+						task.spawn(function()
+							pcall(player.LoadCharacterAsync, player)
+						end)
+					end
 				end
 			end
 		end
@@ -531,6 +634,64 @@ local function startMatch(teams: { { Player } }, mode: string, withBot: boolean,
 		task.wait(2)
 		arena:Destroy()
 		usedPositions[position] = nil
+	end)
+end
+
+-- Lance un duel sur son propre serveur privé, ou ici si ce n'est pas possible.
+function MatchService.launch(plan: Plan)
+	if not Servers.available() then
+		startMatch(plan)
+		return
+	end
+	local everyone: { Player } = {}
+	local ids: { { number } } = { {}, {} }
+	local parties: { { number } } = {}
+	for team, players in plan.Teams do
+		for _, player in players do
+			table.insert(everyone, player)
+			table.insert(ids[team], player.UserId)
+			local members = PartyService.membersOf(player)
+			if #members > 1 and members[1] == player then
+				local party = {}
+				for _, member in members do
+					table.insert(party, member.UserId)
+				end
+				table.insert(parties, party)
+			end
+		end
+	end
+	MatchService.hold(everyone, true)
+	for _, player in everyone do
+		MatchState:FireClient(player, { Phase = "Travel" })
+	end
+	local function release(player: Player)
+		MatchService.hold({ player }, false)
+		MatchState:FireClient(player, { Phase = "None" })
+	end
+	task.spawn(function()
+		local sent = Servers.sendToMatch(everyone, {
+			Kind = "Match",
+			Teams = ids,
+			Mode = plan.Mode,
+			Bots = plan.Bots,
+			Counted = plan.Counted,
+			Ranked = plan.Ranked,
+			Map = plan.Map,
+			Parties = parties,
+		}, release)
+		if sent then
+			return
+		end
+		-- Roblox n'a pas pu ouvrir de serveur : on joue ici, si tout le monde est encore là.
+		for _, player in everyone do
+			if not player.Parent then
+				for _, other in everyone do
+					release(other)
+				end
+				return
+			end
+		end
+		startMatch(plan)
 	end)
 end
 
@@ -593,7 +754,7 @@ local function updateBooth(booth: Booth)
 	local ready = if booth.Bots
 		then #teams[1] > 0
 		else #teams[1] == booth.TeamSize and #teams[2] == booth.TeamSize
-	local full = ready and not freePosition()
+	local full = ready and not Servers.available() and not freePosition()
 	for team, pad in booth.Pads do
 		pad:SetAttribute("Occupe", #teams[team] > 0) -- allume la pyramide de lasers
 		pad:SetAttribute("Depart", ready and not full)
@@ -617,7 +778,13 @@ local function updateBooth(booth: Booth)
 	if now() - since >= settings.QueueDelay then
 		booth.ReadySince = nil
 		-- Entre amis du même groupe ou contre des bots, rien n'est compté.
-		startMatch(teams :: { { Player } }, booth.Mode, booth.Bots, groupCount > 1)
+		MatchService.launch({
+			Teams = teams :: { { Player } },
+			Mode = booth.Mode,
+			Bots = booth.Bots,
+			Counted = groupCount > 1,
+			Ranked = false,
+		})
 	end
 end
 
@@ -661,7 +828,7 @@ local function onKnockOut(victim: Model, attacker: Model?)
 			ProgressService.count(killer.Participant.Player, "KO", 1)
 		end
 	end
-	if fighter.Match.Ranked and killer and killer.Participant.Player and fighter.Participant.Player then
+	if fighter.Match.Counted and killer and killer.Participant.Player and fighter.Participant.Player then
 		StatsService.add(killer.Participant.Player, "KO")
 	end
 end
@@ -669,7 +836,13 @@ end
 local function canHit(attacker: Model, target: Model): boolean
 	local first, second = fighterOf[attacker], fighterOf[target]
 	if not first and not second then
-		-- Hors d'un duel, on ne se bat que dans la zone d'entraînement.
+		-- Hors d'un duel, on ne se bat que dans la zone d'entraînement, et jamais contre quelqu'un qui vote.
+		for _, model in { attacker, target } do
+			local player = Players:GetPlayerFromCharacter(model)
+			if player and held[player] then
+				return false
+			end
+		end
 		return ZoneService.contains(attacker) and ZoneService.contains(target)
 	elseif not first or not second or first.Match ~= second.Match then
 		return false
@@ -719,25 +892,139 @@ local function onLobbyRequest(player: Player, action: unknown, mode: unknown)
 	end
 end
 
-function MatchService.start()
-	CombatService.canHit = canHit
-	local function isFree(player: Player): boolean
-		return matchOf[player] == nil
+-- Quitter un match ranked en cours, c'est le perdre.
+local function settleLeaver(player: Player)
+	local match, participant = participantOf(player)
+	if match and participant and not match.Over then
+		settleRank(match, participant, false)
 	end
-	CombatService.canRespawn = isFree
-	ZoneService.canEnter = isFree
+end
+
+-- Ce qui sert autant au lobby que sur un serveur privé
+local function connect()
+	CombatService.canHit = canHit
+	CombatService.canRespawn = function(player)
+		return matchOf[player] == nil and not Servers.isMatch
+	end
+	ZoneService.canEnter = MatchService.isFree
+	ProgressService.beforeLeave = settleLeaver
 	CombatService.onKnockOut(onKnockOut)
 	CombatService.onDamage(onDamage)
 	LobbyRequest.OnServerEvent:Connect(onLobbyRequest)
 
 	Players.PlayerRemoving:Connect(function(player: Player)
+		settleLeaver(player)
 		local _, participant = participantOf(player)
 		if participant then
 			participant.Left = true
 			participant.Alive = false
 		end
 		matchOf[player] = nil
+		held[player] = nil
 	end)
+end
+
+-- Un joueur qui revient d'un serveur privé retrouve son groupe, et rejoue s'il l'a demandé.
+local function onReturn(player: Player)
+	local data: Servers.LobbyData? = Servers.dataOf(player)
+	if not data or data.Kind ~= "Lobby" then
+		return
+	end
+	for _, ids in if typeof(data.Parties) == "table" then data.Parties else {} do
+		if table.find(ids, player.UserId) then
+			PartyService.expect(player, ids)
+		end
+	end
+	if typeof(data.Message) == "string" then
+		ReplicatedStorage.Remotes.RankedState:FireClient(player, { Kind = "None", Message = data.Message })
+	end
+	local mode = if typeof(data.Replay) == "table" then data.Replay[tostring(player.UserId)] else nil
+	if typeof(mode) == "string" then
+		player.CharacterAdded:Wait()
+		PartyService.waitForParty(player, 8)
+		replay(player, mode, data.Ranked == true)
+	end
+end
+
+-- Attend les joueurs du match sur un serveur privé. Renvoie ceux qui sont arrivés, par équipe.
+local function gather(data: Servers.MatchData): { { Player } }
+	local expected = 0
+	for _, ids in data.Teams do
+		expected += #ids
+	end
+	local deadline = now() + settings.ArrivalTime
+	while true do
+		local teams: { { Player } } = { {}, {} }
+		local ready = 0
+		for team, ids in data.Teams do
+			for _, id in ids do
+				local player = Players:GetPlayerByUserId(id)
+				-- Présent, mais aussi prêt à jouer : jeu chargé, et ses points connus
+				if
+					player
+					and player.Presence == Enum.PlayerPresence.Connected
+					and ProgressService.isLoaded(player)
+				then
+					ready += 1
+					table.insert(teams[team], player)
+				end
+			end
+		end
+		if ready == expected or now() >= deadline then
+			return teams
+		end
+		for _, player in Players:GetPlayers() do
+			MatchState:FireClient(player, { Phase = "Waiting", Ready = ready, Expected = expected })
+		end
+		task.wait(0.5)
+	end
+end
+
+-- Sur un serveur privé : un seul match, puis tout le monde rentre et le serveur se ferme.
+function MatchService.startHost()
+	connect()
+	local function onArrival(player: Player)
+		local data = Servers.dataOf(player)
+		if not hostData and data and data.Kind == "Match" then
+			hostData = data
+		elseif hostData and matchOf[player] == nil and hostStarted then
+			sendHome({ player }, {}, "Ton match est déjà fini") -- arrivé trop tard
+		end
+	end
+	Players.PlayerAdded:Connect(onArrival)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onArrival, player)
+	end
+	task.spawn(function()
+		while not hostData do
+			task.wait(0.1)
+		end
+		local data = hostData :: Servers.MatchData
+		local teams = gather(data)
+		hostStarted = true
+		local complete = #teams[1] == #data.Teams[1] and #teams[2] == #data.Teams[2]
+		local playable = #teams[1] > 0 and (data.Bots or #teams[2] > 0)
+		if not playable or (data.Ranked and not complete) then
+			sendHome(Players:GetPlayers(), {}, "Un joueur n'est pas arrivé : le match est annulé, aucun point perdu")
+			return
+		end
+		startMatch({
+			Teams = teams,
+			Mode = data.Mode,
+			Bots = data.Bots,
+			Counted = data.Counted,
+			Ranked = data.Ranked,
+			Map = data.Map,
+		})
+	end)
+end
+
+function MatchService.start()
+	connect()
+	Players.PlayerAdded:Connect(onReturn)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onReturn, player)
+	end
 
 	booths = findBooths()
 	for _, booth in booths do

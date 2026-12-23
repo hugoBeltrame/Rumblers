@@ -8,7 +8,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local BotBrain = require(Shared.BotBrain)
 local Config = require(Shared.Config)
 local GroundSlam = require(Shared.GroundSlam)
-local Grips = require(Shared.Grips)
+local JumpPads = require(Shared.JumpPads)
 local Mover = require(Shared.Mover)
 
 local CombatService = require(script.Parent.CombatService)
@@ -17,9 +17,9 @@ local NpcFactory = require(script.Parent.NpcFactory)
 local STEP = 0.05
 local STUCK_TIME = 0.5
 local PATH_TIME = 0.5 -- temps entre deux calculs de chemin
-local BAR_SEARCH_DISTANCE = 60
-local BAR_FLIGHT_TIME = 0.55
-local BAR_MAX_SPEED = 58
+local PAD_SEARCH_DISTANCE = 60
+local PAD_FLIGHT_TIME = 0.55
+local PAD_MAX_SPEED = 58
 local SLIDE_LENGTH = 20
 
 local Bot = {}
@@ -38,13 +38,13 @@ local function isClear(from: Vector3, to: Vector3, ignore: { Instance }): boolea
 end
 
 -- Renvoie une fonction qui donne la direction à suivre pour rejoindre la cible :
--- tout droit si c'est dégagé, sinon par le chemin calculé, sinon en montant par une barre.
+-- tout droit si c'est dégagé, sinon par le chemin calculé, sinon en montant par un jump pad.
 local function createNavigator(model: Model, humanoid: Humanoid, root: BasePart)
 	local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
 	local waypoints: { PathWaypoint } = {}
 	local index = 1
 	local nextPathAt = 0
-	local bar: Grips.Grip? = nil
+	local pad: BasePart? = nil
 	local dropDirection: Vector3? = nil
 
 	local function computePath(goal: Vector3): boolean
@@ -73,27 +73,26 @@ local function createNavigator(model: Model, humanoid: Humanoid, root: BasePart)
 			return flatDirection(offset)
 		end
 
-		if now >= nextPathAt then
-			nextPathAt = now + PATH_TIME
-			bar = nil
-			-- Cible perchée et aucun chemin : le bot va se propulser avec une barre, comme un joueur.
-			if not computePath(targetRoot.Position) and offset.Y > 5 then
-				bar = Grips.nearest("Barre", targetRoot.Position, BAR_SEARCH_DISTANCE)
-				if bar then
-					computePath(Vector3.new(bar.Point.X, root.Position.Y, bar.Point.Z))
-				end
-			end
+		-- Cible plus haute et un jump pad sous les pieds : il s'envole vers elle, comme un joueur.
+		local under = if offset.Y > 3 then JumpPads.under(root.Position) else nil
+		if under then
+			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+			local direction = flatDirection(offset) or Vector3.zero
+			local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+			local speed = math.min(distance / PAD_FLIGHT_TIME, PAD_MAX_SPEED)
+			Mover.launch(root, direction * speed, JumpPads.speed(under), PAD_FLIGHT_TIME)
+			return direction
 		end
 
-		if bar then
-			local toBar = bar.Point - root.Position
-			if Vector3.new(toBar.X, 0, toBar.Z).Magnitude < 2.5 then
-				humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
-				local direction = flatDirection(offset) or Vector3.zero
-				local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
-				local speed = math.min(distance / BAR_FLIGHT_TIME, BAR_MAX_SPEED)
-				Mover.launch(root, direction * speed, Config.Movement.BarLaunchUp, BAR_FLIGHT_TIME)
-				return direction
+		if now >= nextPathAt then
+			nextPathAt = now + PATH_TIME
+			pad = nil
+			-- Cible perchée et aucun chemin : le bot va chercher un jump pad.
+			if not computePath(targetRoot.Position) and offset.Y > 5 then
+				pad = JumpPads.nearest(targetRoot.Position, PAD_SEARCH_DISTANCE)
+				if pad then
+					computePath(pad.Position + Vector3.yAxis)
+				end
 			end
 		end
 		while waypoints[index] do
@@ -107,7 +106,7 @@ local function createNavigator(model: Model, humanoid: Humanoid, root: BasePart)
 			end
 			index += 1
 		end
-		return flatDirection(if bar then bar.Point - root.Position else offset)
+		return flatDirection(if pad then pad.Position - root.Position else offset)
 	end
 end
 

@@ -17,6 +17,9 @@ local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Cosmetics)
 local Products = require(Shared.Products)
 local Progress = require(Shared.Progress)
+local Ranks = require(Shared.Ranks)
+
+local TopService = require(script.Parent.TopService)
 
 local ProgressEvent = ReplicatedStorage.Remotes.ProgressEvent
 local ProgressRequest = ReplicatedStorage.Remotes.ProgressRequest
@@ -24,8 +27,8 @@ local ProgressRequest = ReplicatedStorage.Remotes.ProgressRequest
 local STORE_NAME = "RumblersProgression_v1"
 local AUTOSAVE_TIME = 120
 local LOCK_TIME = 300 -- un verrou plus vieux vient d'un serveur qui a planté
-local LOAD_TRIES = 8
-local LOAD_PAUSE = 4
+local LOAD_TRIES = 16 -- en changeant de serveur, l'ancien met une seconde ou deux à rendre la fiche
+local LOAD_PAUSE = 2
 local MAX_RECEIPTS = 60
 local SERVER = HttpService:GenerateGUID(false)
 
@@ -37,8 +40,12 @@ type Entry = {
 	Saving: boolean,
 }
 export type Reward = { Coins: number, Xp: number, Levels: { number } }
+export type RankChange = { Before: number, After: number }
 
 local ProgressService = {}
+
+-- Remplacé par MatchService : appelé juste avant la dernière sauvegarde d'un joueur qui s'en va.
+ProgressService.beforeLeave = function(_player: Player) end
 local entries: { [Player]: Entry } = {}
 local store: DataStore? = nil
 local random = Random.new()
@@ -142,6 +149,11 @@ local function push(player: Player)
 	if level and level:IsA("IntValue") then
 		level.Value = profile.Level
 	end
+	local place = TopService.placeOf(player.UserId)
+	local rank = stats and stats:FindFirstChild("Rang")
+	if rank and rank:IsA("StringValue") then
+		rank.Value = Ranks.title(profile.Points, place)
+	end
 	ProgressEvent:FireClient(player, "State", {
 		Coins = profile.Coins,
 		Level = profile.Level,
@@ -150,6 +162,11 @@ local function push(player: Player)
 		Equipped = profile.Equipped,
 		Quests = profile.Quests,
 		PremiumCrates = profile.PremiumCrates,
+		Points = profile.Points,
+		RankedWins = profile.RankedWins,
+		RankedLosses = profile.RankedLosses,
+		Place = place,
+		Top = TopService.list(),
 		Shop = Progress.dailyShop(profile.Day),
 		DayEndsAt = (profile.Day + 1) * Progress.DAY,
 		Restricted = entry.Restricted,
@@ -191,6 +208,34 @@ function ProgressService.finishMatch(player: Player, won: boolean, knockOuts: nu
 		ProgressService.count(player, "Victoires", 1)
 	end
 	return { Coins = coins, Xp = xp, Levels = addXp(player, entry, xp) }
+end
+
+function ProgressService.isLoaded(player: Player): boolean
+	return entries[player] ~= nil
+end
+
+function ProgressService.pointsOf(player: Player): number
+	local entry = entries[player]
+	return if entry then entry.Profile.Points else 0
+end
+
+-- Fin d'un match ranked. `enemy` : la moyenne des points de l'équipe d'en face.
+function ProgressService.finishRanked(player: Player, enemy: number, won: boolean): RankChange?
+	local entry = entries[player]
+	if not entry then
+		return nil
+	end
+	local profile = entry.Profile
+	local before = profile.Points
+	profile.Points = Ranks.after(before, enemy, won)
+	if won then
+		profile.RankedWins += 1
+	else
+		profile.RankedLosses += 1
+	end
+	entry.Changed = true
+	TopService.report(player, profile.Points, entry.CanSave)
+	return { Before = before, After = profile.Points }
 end
 
 local productById: { [number]: Products.Product } = {}
@@ -348,8 +393,13 @@ local function onPlayer(player: Player)
 			level.Name = "Niveau"
 			level.Value = entry.Profile.Level
 			level.Parent = stats
+			local rank = Instance.new("StringValue")
+			rank.Name = "Rang"
+			rank.Value = Ranks.title(entry.Profile.Points, TopService.placeOf(player.UserId))
+			rank.Parent = stats
 		end
 	end)
+	TopService.report(player, profile.Points, false)
 	dress(player)
 	push(player)
 	entry.Restricted = isRestricted(player)
@@ -357,6 +407,7 @@ local function onPlayer(player: Player)
 end
 
 local function leave(player: Player)
+	ProgressService.beforeLeave(player)
 	save(player, true)
 	entries[player] = nil
 end
@@ -369,6 +420,12 @@ function ProgressService.start()
 		store = result
 	end
 	ProgressRequest.OnServerInvoke = onRequest
+	-- Le top 3 est affiché dans le menu de tout le monde.
+	TopService.onChanged(function()
+		for _, entry in entries do
+			entry.Changed = true
+		end
+	end)
 	MarketplaceService.ProcessReceipt = onReceipt
 
 	Players.PlayerAdded:Connect(onPlayer)

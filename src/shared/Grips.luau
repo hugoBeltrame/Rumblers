@@ -1,5 +1,5 @@
 --!strict
--- Trouve les barres et les tyroliennes de la map (repérées par leur tag « Barre » ou « Tyrolienne »).
+-- Trouve les tyroliennes de la map (repérées par leur tag « Tyrolienne »).
 
 local CollectionService = game:GetService("CollectionService")
 
@@ -13,11 +13,9 @@ export type Grip = {
 
 local Grips = {}
 
--- Les barres sont longues sur leur axe X, les câbles sur leur axe Z.
+-- Les câbles sont longs sur leur axe Z.
 local function ends(part: BasePart): (Vector3, Vector3)
-	local half = if part.Size.X > part.Size.Z
-		then part.CFrame.RightVector * (part.Size.X / 2)
-		else part.CFrame.LookVector * (part.Size.Z / 2)
+	local half = part.CFrame.LookVector * (part.Size.Z / 2)
 	return part.Position - half, part.Position + half
 end
 

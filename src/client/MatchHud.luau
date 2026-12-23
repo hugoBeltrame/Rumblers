@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Crowd = require(script.Parent.Crowd)
 local EndScreen = require(script.Parent.EndScreen)
 local Sounds = require(script.Parent.Sounds)
+local TravelScreen = require(script.Parent.TravelScreen)
 local Ui = require(script.Parent.Ui)
 
 local MatchState = ReplicatedStorage.Remotes.MatchState
@@ -92,7 +93,7 @@ function MatchHud.start(gui: ScreenGui)
 
 	local banner = Instance.new("Frame")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.3)
+	banner.Position = UDim2.fromScale(0.5, 0.35) -- sous le bandeau d'un K.O.
 	banner.Size = UDim2.fromOffset(1000, 110)
 	banner.BackgroundTransparency = 1
 	banner.Parent = gui
@@ -124,8 +125,21 @@ function MatchHud.start(gui: ScreenGui)
 		if phase == "None" then
 			centerUntil = 0
 			EndScreen.hide()
+			TravelScreen.hide()
+			return
+		elseif phase == "Travel" then
+			EndScreen.hide()
+			if state.Home then
+				TravelScreen.show("RETOUR AU LOBBY", "Tu gardes ton groupe et ta progression")
+			else
+				TravelScreen.show("EN ROUTE POUR LE MATCH", "On t'ouvre un serveur rien que pour ce match")
+			end
+			return
+		elseif phase == "Waiting" then
+			TravelScreen.show("LE MATCH SE PRÉPARE", `{state.Ready or 0} / {state.Expected or 0} joueurs prêts`)
 			return
 		end
+		TravelScreen.hide()
 		local yours, theirs = state.YourScore or 0, state.TheirScore or 0
 		yourScore.Text = tostring(yours)
 		theirScore.Text = tostring(theirs)
@@ -167,7 +181,7 @@ function MatchHud.start(gui: ScreenGui)
 				Sounds.play("Countdown")
 			end
 		end
-		board.Visible = phase ~= "None" and phase ~= "MatchEnd"
+		board.Visible = phase == "Countdown" or phase == "Fight" or phase == "RoundEnd"
 		timer.Text = if phase == "Fight"
 			then string.format("%d:%02d", remaining // 60, math.floor(remaining % 60))
 			else "VS"

@@ -14,7 +14,8 @@
         "PartyState": { "$className": "RemoteEvent" },
         "PlayerSettings": { "$className": "RemoteEvent" },
         "ProgressEvent": { "$className": "RemoteEvent" },
-        "ProgressRequest": { "$className": "RemoteFunction" }
+        "ProgressRequest": { "$className": "RemoteFunction" },
+        "RankedState": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {
@@ -26,7 +27,11 @@
         "Cube": { "$path": "maps/Cube.model.json" },
         "Diagonale": { "$path": "maps/Diagonale.model.json" },
         "Canyon": { "$path": "maps/Canyon.model.json" },
-        "Tours": { "$path": "maps/Tours.model.json" }
+        "Tours": { "$path": "maps/Tours.model.json" },
+        "Colisee": { "$path": "maps/Colisee.model.json" },
+        "Pont": { "$path": "maps/Pont.model.json" },
+        "Pyramide": { "$path": "maps/Pyramide.model.json" },
+        "Labyrinthe": { "$path": "maps/Labyrinthe.model.json" }
       }
     },
     "StarterPlayer": {

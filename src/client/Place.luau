@@ -7,11 +7,11 @@ local Workspace = game:GetService("Workspace")
 local LocalFighter = require(script.Parent.LocalFighter)
 
 local Place = {
-	inMatch = false,
+	inMatch = Workspace:GetAttribute("ServeurMatch") == true, -- un serveur privé n'a pas de lobby
 }
 
 ReplicatedStorage.Remotes.MatchState.OnClientEvent:Connect(function(state: { Phase: string })
-	Place.inMatch = state.Phase ~= "None"
+	Place.inMatch = state.Phase ~= "None" or Workspace:GetAttribute("ServeurMatch") == true
 end)
 
 function Place.inZone(): boolean
