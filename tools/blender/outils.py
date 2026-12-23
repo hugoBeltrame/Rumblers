@@ -7,14 +7,17 @@ from mathutils import Matrix, Vector
 
 MODELES = {}  # nom du modèle -> {matière: [objets]}
 _nom = [None]
+_coupe = [None]  # gants : au-dessus de cette hauteur, la pièce suit l'avant-bras et pas la main
 
 
-def modele(nom):
-    _nom[0] = nom
+def modele(nom, coupe=None):
+    _nom[0], _coupe[0] = nom, coupe
     MODELES[nom] = {}
 
 
 def _range(ob, matiere):
+    if _coupe[0] is not None and not matiere.startswith("Poignet_") and ob.matrix_world.translation.z >= _coupe[0]:
+        matiere = "Poignet_" + matiere
     MODELES[_nom[0]].setdefault(matiere, []).append(ob)
     return ob
 

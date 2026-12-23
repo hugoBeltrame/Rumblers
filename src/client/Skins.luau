@@ -37,6 +37,17 @@ function Skins.glove(item: Cosmetics.Item, side: string): Model
 	return model
 end
 
+-- L'avant-bras et sa place par rapport à la main quand le poignet est droit.
+local function forearm(character: Model, hand: BasePart, side: string): (BasePart?, CFrame)
+	local lower = character:WaitForChild(side .. "LowerArm", 5)
+	local ours = hand:FindFirstChild(side .. "WristRigAttachment")
+	local theirs = lower and lower:FindFirstChild(side .. "WristRigAttachment")
+	if lower and lower:IsA("BasePart") and ours and ours:IsA("Attachment") and theirs and theirs:IsA("Attachment") then
+		return lower, ours.CFrame * theirs.CFrame:Inverse()
+	end
+	return nil, CFrame.identity
+end
+
 local function wear(character: Model)
 	local old = character:FindFirstChild(Skins.FOLDER)
 	if old then
@@ -55,6 +66,7 @@ local function wear(character: Model)
 			folder:Destroy()
 			return
 		end
+		local lower, straight = forearm(character, hand, if side == "D" then "Right" else "Left")
 		local model = Skins.glove(item, side)
 		model:ScaleTo(math.clamp((hand.Size.X / HAND.X + hand.Size.Z / HAND.Z) / 2, 0.7, 1.5))
 		model:PivotTo(hand.CFrame)
@@ -63,6 +75,11 @@ local function wear(character: Model)
 				part.CastShadow = false
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0, weld.Part1 = hand, part
+				-- Le poignet du gant suit l'avant-bras : sinon la peau le traverse dès que la main se plie.
+				if lower and string.find(part.Name, "^Poignet_") then
+					part.CFrame = lower.CFrame * (hand.CFrame * straight):ToObjectSpace(part.CFrame)
+					weld.Part0 = lower
+				end
 				weld.Parent = part
 				part.Anchored = false
 			end

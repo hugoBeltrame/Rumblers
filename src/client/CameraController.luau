@@ -32,6 +32,7 @@ local VISIBLE_LIMBS = {
 }
 
 local FOLDED = 0.35 -- 1 : bras tendu ; 0 : coude à angle droit
+local FOLDED_GLOVED = 0.9 -- avec un gant, le haut du bras rentre dans le poignet du gant dès que le coude plie un peu
 
 local CameraController = {
 	-- Valeurs voulues, changées par MovementController
@@ -119,16 +120,16 @@ local function afterCamera(dt: number)
 				limb.LocalTransparencyModifier = 0
 			end
 		end
+		local gloves = current.Character:FindFirstChild("GantsPortes") -- posés par Skins
 		-- Bras replié : le haut du bras passerait devant le gant, comme si la main le tenait.
 		for _, side in { "Left", "Right" } do
 			local upper = current.Character:FindFirstChild(side .. "UpperArm")
 			local lower = current.Character:FindFirstChild(side .. "LowerArm")
 			if upper and lower and upper:IsA("BasePart") and lower:IsA("BasePart") then
-				local folded = upper.CFrame.UpVector:Dot(lower.CFrame.UpVector) < FOLDED
+				local folded = upper.CFrame.UpVector:Dot(lower.CFrame.UpVector) < (if gloves then FOLDED_GLOVED else FOLDED)
 				upper.LocalTransparencyModifier = if folded then 1 else 0
 			end
 		end
-		local gloves = current.Character:FindFirstChild("GantsPortes") -- posés par Skins
 		for _, part in if gloves then gloves:GetDescendants() else {} do
 			if part:IsA("BasePart") then
 				part.LocalTransparencyModifier = 0

@@ -1,5 +1,7 @@
 """Les gants (main droite). La main de Roblox est un bloc de 1 x 1 x 0,3 centré sur l'origine, le bras monte vers +z.
-Les phalanges sont en bas (−z), le dos de la main vers +x, le pouce devant (+y)."""
+Les phalanges sont en bas (−z), le dos de la main vers +x, le pouce devant (+y).
+Chaque gant est coupé au poignet (coupe) : les pièces au-dessus s'appellent « Poignet_... » et suivent l'avant-bras,
+sinon la peau traverse dès que le poignet se plie."""
 import math
 from outils import *
 
@@ -23,9 +25,15 @@ def manchette(matiere, bas=0.28, haut=0.78, l=1.2, evase=1.0, biseau=0.07):
     boite(matiere, (l, l, haut - bas), (0, 0, (bas + haut) / 2), biseau, 3, haut=(evase, evase))
 
 
+def doublure(matiere, haut, l=1.11):
+    """Un étui fermé autour de l'avant-bras, sous le reste du poignet : la peau ne peut pas dépasser."""
+    boite("Poignet_" + matiere, (l, l, haut - 0.08), (0, 0, (haut + 0.08) / 2), 0.05, 3)
+
+
 def laiton():
     """Poing américain sur des bandages."""
-    modele("GantLaiton")
+    modele("GantLaiton", 0.19)
+    doublure("Tissu", 0.84)
     poing("Tissu")
     for i in range(6):  # les bandes, un peu de travers
         z = 0.2 + i * 0.12
@@ -49,7 +57,8 @@ def laiton():
 
 def tactique():
     """Gants de combat façon jeu de tir : coque aux phalanges, coutures, et trois motifs au choix."""
-    modele("GantTactique")
+    modele("GantTactique", 0.25)
+    doublure("Tissu", 0.84)
     poing("Tissu", "Doigts")
     manchette("Tissu", 0.22, 0.86, 1.15)
     boite("Doigts", (1.2, 1.2, 0.2), (0, 0, 0.5), 0.05, 3)
@@ -67,7 +76,7 @@ def tactique():
         plaque(m, points, e, Matrix.Translation((0.575, y, z)) @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), 0.012, 1)
         plaque(m, points, e, Matrix.Translation((0, 0.582, z)) @ Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1))), 0.012, 1)
     eclair = [(-0.05, 0.42), (0.2, 0.42), (0.08, 0.14), (0.26, 0.14), (-0.14, -0.3), (-0.02, 0.02), (-0.2, 0.02)]
-    au_dos(eclair, 0, 0.16, "MotifA")
+    au_dos([(x * 0.75, y * 0.75) for x, y in eclair], 0, 0.02, "MotifA")
     for i in range(4):  # griffures de tigre
         s = 1 if i % 2 else -1
         au_dos([(s * 0.5, 0.05), (s * 0.5, -0.07), (s * 0.02, 0.0)][::s], 0, 0.42 - i * 0.17, "MotifB")
@@ -83,7 +92,8 @@ def tactique():
 
 def punk():
     """Mitaine en cuir cloutée, pleine de piques."""
-    modele("GantPunk")
+    modele("GantPunk", 0.31)
+    doublure("Cuir", 0.93)
     poing("Cuir", "Peau")
     boite("Cuir", (1.18, 1.2, 0.5), (0, 0, 0.1), 0.1, 3)
     manchette("Cuir", 0.3, 0.95, 1.17)
@@ -115,7 +125,8 @@ def punk():
 
 def cyber():
     """Gantelet de robot : plaques, articulations et lignes de lumière."""
-    modele("GantCyber")
+    modele("GantCyber", 0.25)
+    doublure("Joint", 0.97, 1.1)
     boite("Joint", (1.06, 1.08, 0.6), (0, 0, 0.02), 0.08, 2)
     for i, y in enumerate(DOIGTS):
         boite("Joint", (0.96, 0.21, 0.3), (-0.02, y, -0.33), 0.05, 2)
@@ -128,7 +139,6 @@ def cyber():
     tube("Joint", 0.2, 0.2, 0.1, (0.67, 0, 0.05, 0, 90, 0), 24, 0.02)
     tube("Neon", 0.14, 0.14, 0.14, (0.67, 0, 0.05, 0, 90, 0), 24, 0.02)
     anneau("Plaque", 0.21, 0.035, (0.71, 0, 0.05, 0, 90, 0), 24, 8)
-    boite("Joint", (1.02, 1.02, 0.7), (0, 0, 0.62), 0.05, 2)
     for z, l in ((0.46, 1.24), (0.86, 1.3)):
         boite("Plaque", (l, l, 0.27), (0, 0, z), 0.08, 3, haut=(1.04, 1.04))
     boite("Neon", (1.12, 1.12, 0.07), (0, 0, 0.655), 0.02, 1)
@@ -140,7 +150,8 @@ def cyber():
 
 def boxe():
     """Gant de boxe rebondi."""
-    modele("GantBoxe")
+    modele("GantBoxe", 0.25)
+    doublure("Manche", 0.88)
     boule("Cuir", 0.76, (0.02, 0, -0.14), (0.96, 0.94, 0.84), 32, 20)
     boite("Cuir", (1.24, 1.26, 0.62), (0, 0, 0.02), 0.28, 6)
     boule("Cuir", 0.3, (-0.3, 0.62, -0.02), (0.95, 0.8, 1.35), 20, 14)
@@ -157,7 +168,8 @@ def boxe():
 
 def dragon():
     """PREMIUM : gantelet de dragon, écailles, cornes et griffes."""
-    modele("GantDragon")
+    modele("GantDragon", 0.25)
+    doublure("Peau", 0.97)
     poing("Peau")
     boite("Peau", (1.12, 1.12, 0.75), (0, 0, 0.6), 0.1, 3)
     # rangées d'écailles qui se chevauchent sur trois côtés
@@ -190,7 +202,8 @@ def dragon():
 
 def ange():
     """PREMIUM : gantelet céleste, avec des ailes."""
-    modele("GantAnge")
+    modele("GantAnge", 0.25)
+    doublure("Blanc", 0.98)
     poing("Blanc")
     manchette("Blanc", 0.22, 1.0, 1.14, 1.08)
     for y in DOIGTS:
@@ -215,7 +228,8 @@ def ange():
 
 def cristal():
     """PREMIUM : la roche éclate en cristaux."""
-    modele("GantCristal")
+    modele("GantCristal", 0.2)
+    doublure("Roche", 0.92)
     poing("Roche")
     boite("Roche", (1.16, 1.16, 0.75), (0, 0, 0.55), 0.09, 2, haut=(1.05, 1.05))
     def eclat(m, r, h, ou):
