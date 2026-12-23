@@ -175,7 +175,10 @@ function Controls.setup()
 	end
 	-- L'inventaire est lu directement au clavier : la caméra de Roblox utilise aussi la touche I.
 	UserInputService.InputBegan:Connect(function(input)
-		if active and input.KeyCode == ClientSettings.inputOf("Inventaire") and not UserInputService:GetFocusedTextBox() then
+		-- V marche aussi, sauf si le joueur l'a donné à une autre action.
+		local wanted = input.KeyCode == ClientSettings.inputOf("Inventaire")
+			or input.KeyCode == Enum.KeyCode.V and not isUsed("V")
+		if active and wanted and not UserInputService:GetFocusedTextBox() then
 			LobbyHud.toggleInventory()
 		end
 	end)

@@ -118,7 +118,7 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Zone d'entraînement / retour au lobby | T | menu Jouer |
 | Liste des touches (réglages, page Touches) | H | |
 | Menu de groupe | G | flèche haut |
-| Inventaire / boutique / quêtes | I / B / K | |
+| Inventaire / boutique / quêtes | I ou V / B / K | |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |

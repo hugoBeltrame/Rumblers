@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Products = require(ReplicatedStorage.Shared.Products)
 local CrateOpening = require(script.Parent.CrateOpening)
+local InventoryMenu = require(script.Parent.InventoryMenu)
 local Progression = require(script.Parent.Progression)
 local SkinCards = require(script.Parent.SkinCards)
 local Ui = require(script.Parent.Ui)
@@ -17,6 +18,7 @@ local PAGES: { Ui.Page } = {
 	{ Id = "Jour", Title = "DU JOUR", Icon = "Boutique" },
 	{ Id = "Caisses", Title = "CAISSES", Icon = "Caisse" },
 	{ Id = "Pieces", Title = "PIÈCES", Icon = "Piece" },
+	{ Id = "Inventaire", Title = "INVENTAIRE", Icon = "Inventaire" }, -- ouvre l'autre menu
 }
 local PREMIUM: Products.Product
 for _, product in Products do
@@ -249,6 +251,14 @@ function ShopMenu.start(gui: ScreenGui)
 			chosen, confirm = nil, nil
 		end,
 	}, draw)
+	local openPage = menu.openPage
+	function menu.openPage(id)
+		if id == "Inventaire" then
+			InventoryMenu.toggle()
+		else
+			openPage(id)
+		end
+	end
 	ShopMenu.toggle = menu.toggle
 	function ShopMenu.close()
 		menu.setOpen(false)
