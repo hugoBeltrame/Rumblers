@@ -46,7 +46,7 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 ## Le tutoriel
 
 Un nouveau joueur y arrive tout seul : une petite map rien que pour lui, onze étapes d'environ cinq secondes, puis le retour au
-lobby avec 100 pièces. On ne peut pas y perdre : la vie ne descend jamais à zéro. On peut toujours le passer (O), et un bouton
+lobby avec 100 pièces. On ne peut pas y perdre : la vie ne descend jamais à zéro. Il n'y a pas de bouton pour le passer en entier, mais un bouton
 permet de sauter une étape au bout de 12 secondes (N). Il se rejoue depuis le menu JOUER, page TRAINING.
 Dans Studio, rien n'est sauvegardé : il se lance donc à chaque test. Pour l'enlever, mettre `Config.Tutorial.InStudio` à `false`.
 

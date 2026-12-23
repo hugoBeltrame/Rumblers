@@ -20,7 +20,7 @@ local Ui = require(script.Parent.Ui)
 
 local TutorialEvent = ReplicatedStorage.Remotes.Tutorial
 local WHITE = Color3.new(1, 1, 1)
-local NEXT_KEY, QUIT_KEY = Enum.KeyCode.N, Enum.KeyCode.O -- à la même place sur tous les claviers
+local NEXT_KEY = Enum.KeyCode.N -- à la même place sur tous les claviers
 
 -- Pour chaque étape : ce qu'il faut appuyer (clavier, téléphone, manette), puis la phrase.
 type Help = { Keys: () -> string, Touch: string, Gamepad: string, Text: string }
@@ -116,22 +116,18 @@ function TutorialHud.start()
 		dots[index] = dot
 	end
 
-	-- Passer, toujours possible
+	-- Pour ne jamais rester bloqué : passer l'étape, au bout d'un moment
 	local buttons = Instance.new("Frame")
 	buttons.AnchorPoint = Vector2.new(1, 0)
 	buttons.Position = UDim2.new(1, -16, 0, 12)
-	buttons.Size = UDim2.fromOffset(200, 110)
+	buttons.Size = UDim2.fromOffset(200, 50)
 	buttons.BackgroundTransparency = 1
 	buttons.Parent = gui
 	Ui.autoScale(buttons)
-	local function quit()
-		TutorialEvent:FireServer("Quit")
-	end
 	local function skip()
 		TutorialEvent:FireServer("Next")
 	end
-	local quitButton = Ui.button(buttons, "", UDim2.new(), UDim2.fromOffset(200, 50), Ui.GREY, quit)
-	local nextButton = Ui.button(buttons, "", UDim2.fromOffset(0, 60), UDim2.fromOffset(200, 50), Ui.BLUE, skip)
+	local nextButton = Ui.button(buttons, "", UDim2.new(), UDim2.fromOffset(200, 50), Ui.BLUE, skip)
 
 	-- La flèche au-dessus de l'objectif. S'il est hors de l'écran, elle reste au bord et montre de quel côté tourner.
 	local arrow = Instance.new("Frame")
@@ -198,15 +194,8 @@ function TutorialHud.start()
 				end
 				return Enum.ContextActionResult.Sink
 			end, false, NEXT_KEY, Enum.KeyCode.DPadRight)
-			ContextActionService:BindAction("TutorielPasser", function(_, state)
-				if state == Enum.UserInputState.Begin then
-					quit()
-				end
-				return Enum.ContextActionResult.Sink
-			end, false, QUIT_KEY, Enum.KeyCode.DPadDown)
 		else
 			ContextActionService:UnbindAction("TutorielSuite")
-			ContextActionService:UnbindAction("TutorielPasser")
 		end
 	end
 
@@ -272,7 +261,6 @@ function TutorialHud.start()
 			dot.BackgroundTransparency = if number > index then 0.6 else 0
 		end
 		local touch, keyboard = Ui.isTouch(), Ui.isKeyboard()
-		quitButton.Text = "PASSER LE TUTORIEL" .. (if keyboard then ` [{nameOf(QUIT_KEY)}]` else "")
 		nextButton.Text = "ÉTAPE SUIVANTE" .. (if keyboard then ` [{nameOf(NEXT_KEY)}]` else "")
 		nextButton.Visible = lesson ~= nil and os.clock() - shownAt > Config.Tutorial.HelpTime
 		if not lesson then
