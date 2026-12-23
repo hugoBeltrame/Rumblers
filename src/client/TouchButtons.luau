@@ -21,14 +21,17 @@ type Layout = {
 }
 
 local LAYOUT: { Layout } = {
-	{ Name = "Poing", Title = "POING", X = 190, Y = 136, Size = 100, Combat = true },
+	{ Name = "Poing", Title = "POING", X = 198, Y = 140, Size = 100, Combat = true },
 	{ Name = "Kick", Title = "KICK", X = 286, Y = 92, Size = 76, Combat = true },
 	{ Name = "Accroupi", Title = "GLISSE", X = 196, Y = 42, Size = 76, Combat = true },
-	{ Name = "Esquive", Title = "DASH", X = 268, Y = 186, Size = 76, Combat = false },
+	{ Name = "Esquive", Title = "DASH", X = 274, Y = 190, Size = 76, Combat = false },
 	{ Name = "Garde", Title = "GARDE", X = 164, Y = 230, Size = 76, Combat = true },
 	{ Name = "Inspecter", Title = "GANTS", X = 72, Y = 232, Size = 64, Combat = false },
 }
 local ICONS = { Poing = "Poing", Kick = "PiedAvant", Accroupi = "Glisse", Esquive = "Dash", Garde = "Garde", Inspecter = "Gant" }
+
+-- Centre du bouton de saut dans ce dessin, depuis le même coin. Sur tablette Roblox le met plus haut.
+local JUMP_CENTER = Vector2.new(100, 92)
 
 type Button = {
 	Layout: Layout,
@@ -149,10 +152,12 @@ local function update(button: Button)
 end
 
 -- Le bouton de saut de Roblox reste, on lui donne juste notre style.
+local jumpButton: GuiObject? = nil
 local function styleJumpButton(item: Instance)
 	if item.Name ~= "JumpButton" or not item:IsA("ImageButton") or item:FindFirstChild("Neon") then
 		return
 	end
+	jumpButton = item
 	item.ImageTransparency = 1
 	local skin = Instance.new("Frame")
 	skin.Name = "Neon"
@@ -184,6 +189,13 @@ function TouchButtons.start()
 	RunService.RenderStepped:Connect(function()
 		area.Visible = enabled and Ui.isTouch() and not EndScreen.visible
 		if area.Visible then
+			if jumpButton then
+				local corner = jumpButton.AbsolutePosition
+					+ jumpButton.AbsoluteSize / 2
+					+ JUMP_CENTER * (area.AbsoluteSize.X / area.Size.X.Offset)
+				local offset = (corner - gui.AbsolutePosition - gui.AbsoluteSize):Min(Vector2.zero)
+				area.Position = UDim2.new(1, offset.X, 1, offset.Y)
+			end
 			local lobby = Place.inLobby()
 			for _, button in buttons do
 				button.Item.Visible = not (lobby and button.Layout.Combat)

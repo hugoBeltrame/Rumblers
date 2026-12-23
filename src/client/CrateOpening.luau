@@ -263,7 +263,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local hidden: { ScreenGui } = {}
 	for _, other in playerGui:GetChildren() do
-		if other:IsA("ScreenGui") and other.Enabled and string.find(other.Name, "^Rumblers") then
+		if other:IsA("ScreenGui") and other.Enabled and (string.find(other.Name, "^Rumblers") or other.Name == "TouchGui") then
 			other.Enabled = false
 			table.insert(hidden, other)
 		end

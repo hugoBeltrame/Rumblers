@@ -113,7 +113,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	bar.Size = UDim2.fromOffset(824, 100)
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
-	Ui.autoScale(bar, Vector2.new(850, 1))
+	Ui.autoScale(bar, Vector2.new(1270, 1)) -- laisse la place des pouces sur tablette
 	local nav = {
 		navButton(bar, "Groupe", "GROUPE", "Groupe", 0, function()
 			PartyHud.toggle()

@@ -156,7 +156,7 @@ function TutorialHud.start()
 		local size = gui.AbsoluteSize
 		local x, y = seen.X - gui.AbsolutePosition.X, seen.Y - gui.AbsolutePosition.Y
 		if seen.Z > 0 and x > 50 and x < size.X - 50 then
-			arrow.Visible = seen.Z > 11 -- tout près, elle cacherait la vie de l'adversaire
+			arrow.Visible = seen.Z > 11 or goal.Name ~= "Head" -- tout près, elle cacherait la vie de l'adversaire
 			arrow.Rotation = 180
 			arrow.Position = UDim2.fromOffset(x, math.clamp(y, size.Y * 0.32, size.Y * 0.75))
 		else
