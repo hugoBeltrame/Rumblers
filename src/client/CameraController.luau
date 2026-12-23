@@ -31,11 +31,14 @@ local VISIBLE_LIMBS = {
 	"RightFoot",
 }
 
+local FOLDED = 0.35 -- 1 : bras tendu ; 0 : coude à angle droit
+
 local CameraController = {
 	-- Valeurs voulues, changées par MovementController
 	tilt = 0,
 	drop = 0,
 	fieldOfView = ClientSettings.values.FieldOfView,
+	paused = false, -- vrai pendant l'ouverture d'une caisse
 }
 
 local tilt = 0
@@ -73,7 +76,7 @@ end
 local function beforeCamera()
 	-- Enlève nos effets avant que Roblox calcule la nouvelle vue, sinon ils s'accumuleraient.
 	local camera = Workspace.CurrentCamera
-	if camera and cleanCFrame then
+	if camera and cleanCFrame and not CameraController.paused then
 		camera.CFrame = cleanCFrame
 	end
 end
@@ -81,7 +84,7 @@ end
 local function afterCamera(dt: number)
 	local camera = Workspace.CurrentCamera
 	local current = LocalFighter.current
-	if not camera then
+	if not camera or CameraController.paused then
 		return
 	end
 
@@ -114,6 +117,21 @@ local function afterCamera(dt: number)
 			local limb = current.Character:FindFirstChild(name)
 			if limb and limb:IsA("BasePart") then
 				limb.LocalTransparencyModifier = 0
+			end
+		end
+		-- Bras replié : le haut du bras passerait devant le gant, comme si la main le tenait.
+		for _, side in { "Left", "Right" } do
+			local upper = current.Character:FindFirstChild(side .. "UpperArm")
+			local lower = current.Character:FindFirstChild(side .. "LowerArm")
+			if upper and lower and upper:IsA("BasePart") and lower:IsA("BasePart") then
+				local folded = upper.CFrame.UpVector:Dot(lower.CFrame.UpVector) < FOLDED
+				upper.LocalTransparencyModifier = if folded then 1 else 0
+			end
+		end
+		local gloves = current.Character:FindFirstChild("GantsPortes") -- posés par Skins
+		for _, part in if gloves then gloves:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = 0
 			end
 		end
 	else

@@ -42,9 +42,9 @@ end
 
 local knockOutListeners: { (victim: Model, attacker: Model?) -> () } = {}
 
-local damageListeners: { (attacker: Model, amount: number) -> () } = {}
+local damageListeners: { (attacker: Model, amount: number, attackId: string) -> () } = {}
 
-function CombatService.onDamage(listener: (attacker: Model, amount: number) -> ())
+function CombatService.onDamage(listener: (attacker: Model, amount: number, attackId: string) -> ())
 	table.insert(damageListeners, listener)
 end
 
@@ -272,7 +272,7 @@ local function resolveHit(
 
 	if result.Damage > 0 then
 		for _, listener in damageListeners do
-			listener(attacker.Model, math.min(result.Damage, target.Humanoid.Health))
+			listener(attacker.Model, math.min(result.Damage, target.Humanoid.Health), attackId)
 		end
 	end
 	local health = target.Humanoid.Health - result.Damage

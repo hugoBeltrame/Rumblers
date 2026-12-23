@@ -31,6 +31,7 @@ export type State = {
 	Duration: number?,
 	EndsAt: number?,
 	Winner: number?,
+	Reward: { Coins: number, Xp: number, Levels: { number } }?,
 }
 
 local EndScreen = {
@@ -79,7 +80,7 @@ function EndScreen.start()
 	local content = Instance.new("Frame")
 	content.AnchorPoint = Vector2.new(0.5, 0.5)
 	content.Position = UDim2.fromScale(0.5, 0.5)
-	content.Size = UDim2.fromOffset(900, 460)
+	content.Size = UDim2.fromOffset(900, 480)
 	content.BackgroundTransparency = 1
 	content.ZIndex = 2
 	content.Parent = backdrop
@@ -100,6 +101,10 @@ function EndScreen.start()
 	local knockOuts = createStat(content, "K.O.", 226)
 	local damage = createStat(content, "Dégâts", 380)
 	local duration = createStat(content, "Durée", 534)
+
+	-- Ce que le match a rapporté
+	local reward = Ui.title(content, "", UDim2.fromOffset(0, 412), UDim2.fromOffset(900, 30), 24)
+	reward.TextColor3 = GOLD
 
 	local chosen: string? = nil
 	local replay: TextButton
@@ -135,7 +140,7 @@ function EndScreen.start()
 	)
 	lobby.FontFace = Ui.TITLE_FONT
 	lobby.TextSize = 22
-	local waiting = Ui.label(content, "", UDim2.fromOffset(0, 420), UDim2.fromOffset(900, 26), 18)
+	local waiting = Ui.label(content, "", UDim2.fromOffset(0, 446), UDim2.fromOffset(900, 26), 18)
 	waiting.TextXAlignment = Enum.TextXAlignment.Center
 
 	local endsAt = 0
@@ -181,6 +186,7 @@ function EndScreen.start()
 		results.KnockOuts, results.Damage = state.KnockOuts or 0, state.Damage or 0
 		results.Duration = state.Duration or 0
 		endsAt = state.EndsAt or 0
+		reward.Text = if state.Reward then `+{state.Reward.Coins} PIÈCES     +{state.Reward.Xp} XP` else ""
 		chosen = nil
 		replay.Visible = true
 		lobby.Visible = true

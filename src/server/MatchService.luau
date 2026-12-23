@@ -14,6 +14,7 @@ local MatchRules = require(Shared.MatchRules)
 local Bot = require(script.Parent.Bot)
 local CombatService = require(script.Parent.CombatService)
 local PartyService = require(script.Parent.PartyService)
+local ProgressService = require(script.Parent.ProgressService)
 local StatsService = require(script.Parent.StatsService)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -32,6 +33,7 @@ type Participant = {
 	KnockOuts: number,
 	Damage: number,
 	Choice: ("Replay" | "Lobby")?, -- sur l'écran de fin
+	Reward: ProgressService.Reward?, -- pièces et expérience gagnées
 }
 
 type Match = {
@@ -65,6 +67,8 @@ local usedPositions: { [number]: boolean } = {}
 local lastMap: string? = nil
 local random = Random.new()
 local booths: { Booth } = {}
+-- Les bots montrent les gants qu'on peut gagner.
+local BOT_GLOVES = { "laiton_acier", "tactique_tigre", "punk_toxique", "cyber_rose", "boxe_rouge" }
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -99,6 +103,7 @@ local function publish(match: Match, phase: string, extra: { [string]: any }?)
 				TheirName = sideName(match, 3 - team, false),
 				KnockOuts = participant.KnockOuts,
 				Damage = math.round(participant.Damage),
+				Reward = participant.Reward,
 			}
 			for key, value in extra or {} do
 				state[key] = value
@@ -186,6 +191,7 @@ local function spawnEveryone(match: Match)
 			participant.Character = character
 			fighterOf[character] = { Match = match, Participant = participant }
 			character:SetAttribute("Frozen", true)
+			character:SetAttribute("Gants", BOT_GLOVES[random:NextInteger(1, #BOT_GLOVES)])
 		end
 	end
 end
@@ -348,6 +354,13 @@ end
 
 local function finish(match: Match, winner: number)
 	match.Over = true
+	for _, participant in match.Participants do
+		if participant.Player and not participant.Left then
+			local won = participant.Team == winner
+			participant.Reward =
+				ProgressService.finishMatch(participant.Player, won, participant.KnockOuts, match.Ranked)
+		end
+	end
 	publish(match, "MatchEnd", {
 		Winner = winner,
 		Duration = now() - match.StartedAt,
@@ -385,6 +398,11 @@ local function runMatch(match: Match)
 		rounds += 1
 		if result > 0 then
 			match.Scores[result] += 1
+			for _, participant in match.Participants do
+				if participant.Player and participant.Team == result and not participant.Left then
+					ProgressService.count(participant.Player, "Manches", 1)
+				end
+			end
 		end
 		winner = forfeitWinner(match) or MatchRules.matchResult(match.Scores, rounds)
 		if not winner then
@@ -576,13 +594,17 @@ local function updateBooth(booth: Booth)
 		then #teams[1] > 0
 		else #teams[1] == booth.TeamSize and #teams[2] == booth.TeamSize
 	local full = ready and not freePosition()
+	for team, pad in booth.Pads do
+		pad:SetAttribute("Occupe", #teams[team] > 0) -- allume la pyramide de lasers
+		pad:SetAttribute("Depart", ready and not full)
+	end
 	for team, counter in booth.Counters do
 		if ready then
 			counter.Text = if full then "ARÈNES OCCUPÉES" else "DÉPART !"
 		elseif problems[team] then
 			counter.Text = problems[team]
 		else
-			counter.Text = if booth.Bots then "SOLO OU GROUPE" else `{#teams[team]}/{booth.TeamSize}`
+			counter.Text = if booth.Bots then "SOLO" else `{#teams[team]}/{booth.TeamSize}`
 		end
 	end
 
@@ -616,7 +638,7 @@ local function findBooths(): { Booth }
 			}
 		byKey[key] = booth
 		booth.Pads[team] = pad :: BasePart
-		local counter = map:WaitForChild(`Compteur_{key}_{team}`)
+		local counter = map:WaitForChild("Decor"):WaitForChild(`Compteur_{key}_{team}`)
 		booth.Counters[team] = counter:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
 	end
 	local list: { Booth } = {}
@@ -635,6 +657,9 @@ local function onKnockOut(victim: Model, attacker: Model?)
 	local killer = attacker and fighterOf[attacker]
 	if killer then
 		killer.Participant.KnockOuts += 1
+		if killer.Participant.Player then
+			ProgressService.count(killer.Participant.Player, "KO", 1)
+		end
 	end
 	if fighter.Match.Ranked and killer and killer.Participant.Player and fighter.Participant.Player then
 		StatsService.add(killer.Participant.Player, "KO")
@@ -667,10 +692,14 @@ local function participantOf(player: Player): (Match?, Participant?)
 	return nil, nil
 end
 
-local function onDamage(attacker: Model, amount: number)
+local function onDamage(attacker: Model, amount: number, attackId: string)
 	local fighter = fighterOf[attacker]
 	if fighter then
 		fighter.Participant.Damage += amount
+		if fighter.Participant.Player then
+			ProgressService.count(fighter.Participant.Player, "Degats", amount)
+			ProgressService.count(fighter.Participant.Player, attackId, 1) -- « FrontKick », « GroundSlam »...
+		end
 	end
 end
 

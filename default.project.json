@@ -12,7 +12,9 @@
         "MatchState": { "$className": "RemoteEvent" },
         "PartyRequest": { "$className": "RemoteEvent" },
         "PartyState": { "$className": "RemoteEvent" },
-        "PlayerSettings": { "$className": "RemoteEvent" }
+        "PlayerSettings": { "$className": "RemoteEvent" },
+        "ProgressEvent": { "$className": "RemoteEvent" },
+        "ProgressRequest": { "$className": "RemoteFunction" }
       }
     },
     "ServerScriptService": {

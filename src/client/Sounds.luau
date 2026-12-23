@@ -100,8 +100,10 @@ local function soundsFor(name: string): { Sound }
 	return list
 end
 
-function Sounds.play(name: string)
+-- `level` : entre 0 et 1, pour un son plus discret que d'habitude.
+function Sounds.play(name: string, level: number?)
 	for _, sound in soundsFor(name) do
+		sound.Volume *= level or 1
 		sound.Parent = SoundService
 		sound:Play()
 		Debris:AddItem(sound, MAX_DURATION)

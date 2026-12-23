@@ -36,6 +36,9 @@ PlayerSettings.Actions = {
 	{ Name = "Sprint", Key = "LeftShift" },
 	{ Name = "Groupe", Key = "G" },
 	{ Name = "Jouer", Key = "J" },
+	{ Name = "Inventaire", Key = "I" },
+	{ Name = "Boutique", Key = "B" },
+	{ Name = "Quetes", Key = "K" },
 	{ Name = "Training", Key = "T" },
 	{ Name = "Touches", Key = "H" },
 }
@@ -95,10 +98,23 @@ function PlayerSettings.sanitize(raw: unknown): Values
 	end
 	if type(input.Keys) == "table" then
 		local keys, used = {}, {}
+		local new = {}
 		for _, action in PlayerSettings.Actions do
 			local key = input.Keys[action.Name]
+			if key == nil then
+				table.insert(new, action) -- action ajoutée au jeu depuis la dernière sauvegarde
+				continue
+			end
 			if type(key) ~= "string" or not ALLOWED[key] or used[key] then
 				return values -- touches incohérentes : on garde celles par défaut
+			end
+			keys[action.Name] = key
+			used[key] = true
+		end
+		for _, action in new do
+			local key = action.Key
+			for free in ALLOWED do
+				key = if used[key] then free else key
 			end
 			keys[action.Name] = key
 			used[key] = true

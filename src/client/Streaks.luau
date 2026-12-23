@@ -10,7 +10,9 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local AnimationIds = require(ReplicatedStorage.Shared.AnimationIds)
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Shockwave = require(script.Parent.Shockwave)
+local Skins = require(script.Parent.Skins)
 
 local WHITE = Color3.fromRGB(250, 250, 255)
 local YELLOW = Color3.fromRGB(255, 205, 70)
@@ -94,8 +96,19 @@ function Streaks.leaf(
 	Debris:AddItem(part, life)
 end
 
--- L'étoile d'un coup qui touche : des feuilles blanches et jaunes, face à la caméra.
-function Streaks.star(position: Vector3, size: number)
+-- Les deux couleurs de l'effet de coup que porte ce combattant (attribut « Effet »), s'il en a un.
+function Streaks.colorsOf(model: Model?): { Color3 }?
+	local id = model and model:GetAttribute("Effet")
+	local item = if typeof(id) == "string" then Cosmetics.BY_ID[id] else nil
+	return if item then Skins.colors(item) else nil
+end
+
+-- L'étoile d'un coup qui touche : des feuilles face à la caméra, blanches et jaunes ou aux couleurs de l'effet.
+function Streaks.star(position: Vector3, size: number, colors: { Color3 }?)
+	local first, second = WHITE, YELLOW
+	if colors then
+		first, second = colors[2], colors[1]
+	end
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
@@ -105,7 +118,7 @@ function Streaks.star(position: Vector3, size: number)
 		local angle = (i + (math.random() - 0.5) * 0.5) / count * 2 * math.pi
 		local direction = camera.CFrame.RightVector * math.cos(angle) + camera.CFrame.UpVector * math.sin(angle)
 		local length = size * (0.25 + math.random() * 0.2)
-		local color = if i % 2 == 0 then YELLOW else WHITE
+		local color = if i % 2 == 0 then second else first
 		Streaks.leaf(position + direction * size * 0.25, direction, length, size * 0.07, size * 0.45, 0.16, color)
 	end
 end
@@ -172,6 +185,13 @@ function Streaks.follow(model: Model, name: string, time: () -> number?)
 		Shockwave.ring(root.Position - Vector3.new(0, 2.7, 0), ringWidth, 0.2, WHITE)
 	end
 	local rig = getRig(model)
+	local colors = Streaks.colorsOf(model)
+	local paint = if colors then ColorSequence.new(colors[1], colors[2]) else ColorSequence.new(WHITE)
+	for _, trails in rig do
+		for _, trail in trails do
+			trail.Color = paint
+		end
+	end
 	-- Sur son propre écran, les traits des mains cacheraient la vue pendant la course.
 	local hideHands = name == "Run" and model == Players.LocalPlayer.Character
 	local nextLine = 0

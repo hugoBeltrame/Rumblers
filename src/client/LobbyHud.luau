@@ -6,11 +6,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local ClientSettings = require(script.Parent.ClientSettings)
+local CrateOpening = require(script.Parent.CrateOpening)
 local EndScreen = require(script.Parent.EndScreen)
+local InventoryMenu = require(script.Parent.InventoryMenu)
 local NeonFx = require(script.Parent.NeonFx)
 local PartyHud = require(script.Parent.PartyHud)
 local Place = require(script.Parent.Place)
+local Progression = require(script.Parent.Progression)
+local QuestMenu = require(script.Parent.QuestMenu)
+local ShopMenu = require(script.Parent.ShopMenu)
+local SkinCards = require(script.Parent.SkinCards)
 local Ui = require(script.Parent.Ui)
 
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
@@ -34,8 +41,31 @@ local LobbyHud = {}
 function LobbyHud.togglePlay() end
 function LobbyHud.toggleHelp() end
 
+-- Les menus du lobby restent fermés en match et pendant l'ouverture d'une caisse.
+local function canOpen(): boolean
+	return not Place.inMatch and not CrateOpening.active
+end
+
+function LobbyHud.toggleInventory()
+	if canOpen() then
+		InventoryMenu.toggle()
+	end
+end
+
+function LobbyHud.toggleShop()
+	if canOpen() then
+		ShopMenu.toggle()
+	end
+end
+
+function LobbyHud.toggleQuests()
+	if canOpen() then
+		QuestMenu.toggle()
+	end
+end
+
 function LobbyHud.toggleTraining()
-	if not Place.inMatch then
+	if canOpen() then
 		LobbyRequest:FireServer(if Place.inZone() then "Lobby" else "Training")
 	end
 end
@@ -75,20 +105,22 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	bar.Name = "Barre"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -16)
-	bar.Size = UDim2.fromOffset(536, 100)
+	bar.Size = UDim2.fromOffset(824, 100)
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
-	Ui.autoScale(bar)
+	Ui.autoScale(bar, Vector2.new(850, 1))
 	local nav = {
 		navButton(bar, "Groupe", "GROUPE", "Groupe", 0, function()
 			PartyHud.toggle()
 		end),
-		navButton(bar, "Reglages", "RÉGLAGES", "P", 412, toggleSettings),
+		navButton(bar, "Inventaire", "INVENTAIRE", "Inventaire", 144, LobbyHud.toggleInventory),
+		navButton(bar, "Boutique", "BOUTIQUE", "Boutique", 556, LobbyHud.toggleShop),
+		navButton(bar, "Reglages", "RÉGLAGES", "P", 700, toggleSettings),
 	}
 	local _, playLabel = Ui.mainButton(
 		bar,
 		"JOUER",
-		UDim2.fromOffset(144, 0),
+		UDim2.fromOffset(288, 0),
 		UDim2.fromOffset(248, 92),
 		36,
 		function()
@@ -104,6 +136,30 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	local wins = Ui.label(stats, "", UDim2.fromOffset(46, 0), UDim2.new(0, 116, 1, 0), 18)
 	Ui.icon(stats, "KO", UDim2.fromOffset(166, 9), 24, Ui.ROSE)
 	local knockOuts = Ui.label(stats, "", UDim2.fromOffset(198, 0), UDim2.new(0, 70, 1, 0), 18)
+
+	-- Niveau, pièces et quêtes, juste en dessous
+	local wallet = Ui.button(gui, "", UDim2.new(1, -20, 0, 66), UDim2.fromOffset(270, 92), SkinCards.GOLD, LobbyHud.toggleQuests)
+	wallet.Name = "Progression"
+	wallet.AnchorPoint = Vector2.new(1, 0)
+	Ui.autoScale(wallet)
+	local level = Ui.title(wallet, "", UDim2.fromOffset(14, 6), UDim2.fromOffset(120, 28), 18)
+	level.TextXAlignment = Enum.TextXAlignment.Left
+	Ui.icon(wallet, "Piece", UDim2.fromOffset(150, 9), 22, SkinCards.GOLD)
+	local coins = Ui.label(wallet, "", UDim2.fromOffset(180, 6), UDim2.fromOffset(84, 28), 20)
+	coins.FontFace = Ui.NUMBER_FONT
+	coins.TextColor3 = SkinCards.GOLD
+	local xpFill = QuestMenu.bar(wallet, UDim2.fromOffset(14, 38), UDim2.fromOffset(242, 10), 0, Ui.PINK)
+	local questLabel = Ui.label(wallet, "", UDim2.fromOffset(14, 56), UDim2.fromOffset(242, 26), 16)
+	local function drawWallet()
+		local state = Progression.state
+		if state then
+			level.Text = `NIVEAU {state.Level}`
+			coins.Text = tostring(state.Coins)
+			xpFill.Size = UDim2.fromScale(math.min(1, state.Xp / Progress.xpNeeded(state.Level)), 1)
+		end
+	end
+	Progression.onChanged(drawWallet)
+	drawWallet()
 
 	-- Petits boutons hors du lobby
 	local small = Instance.new("Frame")
@@ -164,12 +220,12 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	end
 	play = Ui.menu(gui, { Height = 440, Pages = PAGES, Color = Ui.PINK }, drawPlay)
 	function LobbyHud.togglePlay()
-		if play.isOpen() or not Place.inMatch then
+		if play.isOpen() or canOpen() then
 			play.toggle()
 		end
 	end
 	function LobbyHud.toggleHelp()
-		if not Place.inMatch then
+		if canOpen() then
 			toggleKeys()
 		end
 	end
@@ -180,9 +236,14 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		local keyboard = Ui.isKeyboard()
 		if match then
 			play.setOpen(false)
+			InventoryMenu.close()
+			ShopMenu.close()
+			QuestMenu.close()
+			CrateOpening.stop()
 		end
 		bar.Visible = lobby
 		stats.Visible = lobby
+		wallet.Visible = lobby
 		small.Visible = zone or (match and Ui.isTouch() and not EndScreen.visible)
 
 		local function keyOf(action: string): string
@@ -196,6 +257,10 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 			local count = statValue("Victoires")
 			wins.Text = `{count} {if count > 1 then "victoires" else "victoire"}`
 			knockOuts.Text = `{statValue("KO")} K.O.`
+			local ready = QuestMenu.ready()
+			local questKey = if keyboard then ` [{keyOf("Quetes")}]` else ""
+			questLabel.Text = if ready > 0 then `Quête finie, à récupérer !{questKey}` else `Quêtes du jour{questKey}`
+			questLabel.TextColor3 = if ready > 0 then Ui.GREEN else Ui.SKY
 		elseif small.Visible then
 			backButton.Visible = zone
 			partyButton.Visible = zone
@@ -209,6 +274,9 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 			settingsLabel.Text = if keyboard then "P" else ""
 		end
 	end)
+	InventoryMenu.start(gui)
+	ShopMenu.start(gui)
+	QuestMenu.start(gui)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 

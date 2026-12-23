@@ -376,7 +376,7 @@ local function onEvent(kind: string, ...: any)
 	local current = LocalFighter.current
 	if kind == "Impact" then
 		local position: Vector3, impact: string, attacker: Model?, target: Model?, attackId: string? = ...
-		Effects.impact(position, impact, if impact == "Countered" then attacker else target)
+		Effects.impact(position, impact, if impact == "Countered" then attacker else target, attacker)
 		if target and (not current or target ~= current.Character) then
 			EnemyBars.hit(target, impact)
 		end
@@ -384,7 +384,7 @@ local function onEvent(kind: string, ...: any)
 			Crowd.react(impact)
 			if impact == "KO" then
 				SceneLights.knockOut(position, target)
-				KnockOutEffects.play(position, target)
+				KnockOutEffects.play(position, target, attacker)
 				Announcer.knockOut(target, attacker)
 				Music.duck()
 			elseif impact == "WallStun" or impact == "Countered" then

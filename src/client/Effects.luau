@@ -93,15 +93,15 @@ local function stunStars(target: Model, duration: number)
 	Debris:AddItem(gui, duration)
 end
 
--- `target` : celui qui voit les étoiles, si ce coup étourdit.
-function Effects.impact(position: Vector3, kind: string, target: Model?)
+-- `target` : celui qui voit les étoiles, si ce coup étourdit. `attacker` : son effet de coup donne les couleurs.
+function Effects.impact(position: Vector3, kind: string, target: Model?, attacker: Model?)
 	local style = STYLES[kind]
 	if not style then
 		return
 	end
 	burst(position, style)
 	if style.Size > 0 then
-		Streaks.star(position, style.Size)
+		Streaks.star(position, style.Size, Streaks.colorsOf(attacker))
 	end
 	Sounds.playAt(kind, position)
 	if target and kind == "WallStun" then

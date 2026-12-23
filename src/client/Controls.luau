@@ -99,6 +99,18 @@ local BINDINGS: { Binding } = {
 		end),
 	},
 	{
+		Name = "Inventaire",
+		Run = onPress(LobbyHud.toggleInventory),
+	},
+	{
+		Name = "Boutique",
+		Run = onPress(LobbyHud.toggleShop),
+	},
+	{
+		Name = "Quetes",
+		Run = onPress(LobbyHud.toggleQuests),
+	},
+	{
 		Name = "Training",
 		Run = onPress(function()
 			LobbyHud.toggleTraining()
@@ -127,14 +139,19 @@ function Controls.start()
 		if binding.Name == "Accroupi" and not isUsed("LeftControl") then
 			table.insert(inputs, Enum.KeyCode.LeftControl)
 		end
-		ContextActionService:BindAction(binding.Name, function(_, state, input)
+		-- Un cran au-dessus de la caméra de Roblox, qui utilise déjà I et O.
+		local priority = Enum.ContextActionPriority.Default.Value
+		if inputs[1].EnumType == Enum.KeyCode then
+			priority += 1
+		end
+		ContextActionService:BindActionAtPriority(binding.Name, function(_, state, input)
 			if state == Enum.UserInputState.Begin then
 				binding.Run(true, input)
 			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
 				binding.Run(false, input)
 			end
 			return Enum.ContextActionResult.Sink
-		end, false, table.unpack(inputs))
+		end, false, priority, table.unpack(inputs))
 	end
 end
 

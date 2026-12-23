@@ -1,0 +1,412 @@
+--!strict
+-- La progression de chaque joueur : pièces, niveau, quêtes, skins, boutique et achats en Robux.
+-- Les règles sont dans Shared/Progress. Le serveur décide de tout, le client ne fait que demander.
+--
+-- Sauvegarde : un seul serveur à la fois a le droit d'écrire la fiche d'un joueur (le « verrou »). Sinon, en changeant
+-- vite de serveur, l'ancien pourrait effacer ce que le joueur vient de gagner dans le nouveau.
+
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local Cosmetics = require(Shared.Cosmetics)
+local Products = require(Shared.Products)
+local Progress = require(Shared.Progress)
+
+local ProgressEvent = ReplicatedStorage.Remotes.ProgressEvent
+local ProgressRequest = ReplicatedStorage.Remotes.ProgressRequest
+
+local STORE_NAME = "RumblersProgression_v1"
+local AUTOSAVE_TIME = 120
+local LOCK_TIME = 300 -- un verrou plus vieux vient d'un serveur qui a planté
+local LOAD_TRIES = 8
+local LOAD_PAUSE = 4
+local MAX_RECEIPTS = 60
+local SERVER = HttpService:GenerateGUID(false)
+
+type Entry = {
+	Profile: Progress.Profile,
+	CanSave: boolean, -- faux si le chargement a raté : on n'écrase jamais une vraie sauvegarde
+	Restricted: boolean, -- pays où les caisses payantes sont interdites
+	Changed: boolean, -- à renvoyer au client
+	Saving: boolean,
+}
+export type Reward = { Coins: number, Xp: number, Levels: { number } }
+
+local ProgressService = {}
+local entries: { [Player]: Entry } = {}
+local store: DataStore? = nil
+local random = Random.new()
+
+local function keyOf(player: Player): string
+	return `User_{player.UserId}`
+end
+
+local function today(): number
+	return Progress.dayOf(os.time())
+end
+
+-- Vrai si la fiche est à nous et qu'elle a bien été écrite.
+local function save(player: Player, release: boolean?): boolean
+	local entry = entries[player]
+	if not store or not entry or not entry.CanSave then
+		return false
+	end
+	while entry.Saving do
+		task.wait(0.1)
+	end
+	entry.Saving = true
+	local owned = false
+	local ok, message = pcall(function()
+		(store :: DataStore):UpdateAsync(keyOf(player), function(old: any)
+			local lock = if typeof(old) == "table" then old.Lock else nil
+			owned = lock == nil or lock.Server == SERVER
+			if not owned then
+				return nil
+			end
+			local data: any = table.clone(entry.Profile)
+			data.Lock = if release then nil else { Server = SERVER, Time = os.time() }
+			return data, { player.UserId }
+		end)
+	end)
+	entry.Saving = false
+	if not ok then
+		warn(`Progression non sauvegardée pour {player.Name} : {message}`)
+	end
+	return ok and owned
+end
+
+local function load(player: Player): (Progress.Profile, boolean)
+	if not store then
+		return Progress.new(), false
+	end
+	for try = 1, LOAD_TRIES do
+		local ok, data = pcall(function()
+			return (store :: DataStore):UpdateAsync(keyOf(player), function(old: any)
+				local value = if typeof(old) == "table" then old else {}
+				local lock = value.Lock
+				if lock and lock.Server ~= SERVER and os.time() - lock.Time < LOCK_TIME and try < LOAD_TRIES then
+					return nil -- l'ancien serveur n'a pas fini d'écrire
+				end
+				value.Lock = { Server = SERVER, Time = os.time() }
+				return value, { player.UserId }
+			end)
+		end)
+		if ok and data then
+			return Progress.sanitize(data), true
+		elseif not player.Parent then
+			break
+		end
+		task.wait(LOAD_PAUSE)
+	end
+	warn(`Progression de {player.Name} introuvable : rien ne sera sauvegardé pendant cette partie.`)
+	return Progress.new(), false
+end
+
+local function isRestricted(player: Player): boolean
+	for _ = 1, 3 do
+		local ok, policy = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if ok then
+			return policy.ArePaidRandomItemsRestricted
+		end
+		task.wait(1)
+	end
+	return not RunService:IsStudio() -- dans le doute, on n'en vend pas
+end
+
+-- Les skins portés sont écrits sur le personnage : tous les joueurs les voient.
+local function dress(player: Player)
+	local entry = entries[player]
+	local character = player.Character
+	if entry and character then
+		for _, kind in Progress.KINDS do
+			character:SetAttribute(kind, entry.Profile.Equipped[kind])
+		end
+	end
+end
+
+local function push(player: Player)
+	local entry = entries[player]
+	if not entry then
+		return
+	end
+	entry.Changed = false
+	local profile = entry.Profile
+	local stats = player:FindFirstChild("leaderstats")
+	local level = stats and stats:FindFirstChild("Niveau")
+	if level and level:IsA("IntValue") then
+		level.Value = profile.Level
+	end
+	ProgressEvent:FireClient(player, "State", {
+		Coins = profile.Coins,
+		Level = profile.Level,
+		Xp = profile.Xp,
+		Owned = profile.Owned,
+		Equipped = profile.Equipped,
+		Quests = profile.Quests,
+		PremiumCrates = profile.PremiumCrates,
+		Shop = Progress.dailyShop(profile.Day),
+		DayEndsAt = (profile.Day + 1) * Progress.DAY,
+		Restricted = entry.Restricted,
+		CanSave = entry.CanSave,
+	})
+end
+
+local function addXp(player: Player, entry: Entry, amount: number): { number }
+	local levels = Progress.addXp(entry.Profile, amount)
+	entry.Changed = true
+	if #levels > 0 then
+		ProgressEvent:FireClient(player, "Level", levels)
+	end
+	return levels
+end
+
+-- Fait avancer les quêtes du jour. Appelé par MatchService pendant les matchs.
+function ProgressService.count(player: Player, event: string, amount: number)
+	local entry = entries[player]
+	if entry and Progress.count(entry.Profile, event, amount) then
+		entry.Changed = true
+	end
+end
+
+-- La récompense de fin de match. `ranked` : contre de vrais joueurs qui ne sont pas du même groupe.
+function ProgressService.finishMatch(player: Player, won: boolean, knockOuts: number, ranked: boolean): Reward?
+	local entry = entries[player]
+	if not entry then
+		return nil
+	end
+	local rules = Progress.MATCH
+	local base = if won then rules.Win else rules.Loss
+	local share = if ranked then 1 else rules.Bots
+	local coins = math.round((base.Coins + knockOuts * rules.KnockOut.Coins) * share)
+	local xp = math.round((base.Xp + knockOuts * rules.KnockOut.Xp) * share)
+	entry.Profile.Coins += coins
+	ProgressService.count(player, "Matchs", 1)
+	if won then
+		ProgressService.count(player, "Victoires", 1)
+	end
+	return { Coins = coins, Xp = xp, Levels = addXp(player, entry, xp) }
+end
+
+local productById: { [number]: Products.Product } = {}
+local productByKey: { [string]: Products.Product } = {}
+for _, product in Products do
+	productByKey[product.Key] = product
+	if product.Id ~= 0 then
+		productById[product.Id] = product
+	end
+end
+
+local function grant(profile: Progress.Profile, product: Products.Product)
+	profile.Coins += product.Coins or 0
+	profile.PremiumCrates += product.PremiumCrates or 0
+end
+
+-- Roblox rappelle cette fonction jusqu'à ce qu'on réponde « donné » : on ne le dit qu'une fois la sauvegarde écrite,
+-- et le numéro de l'achat est gardé pour ne jamais le donner deux fois.
+local function onReceipt(info: any): Enum.ProductPurchaseDecision
+	local waiting = Enum.ProductPurchaseDecision.NotProcessedYet
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	local product = productById[info.ProductId]
+	if not player or not product then
+		return waiting
+	end
+	local entry = entries[player]
+	if not entry or not (entry.CanSave or RunService:IsStudio()) then
+		return waiting
+	end
+	local receipts = entry.Profile.Receipts
+	if not table.find(receipts, info.PurchaseId) then
+		grant(entry.Profile, product)
+		table.insert(receipts, info.PurchaseId)
+		if #receipts > MAX_RECEIPTS then
+			table.remove(receipts, 1)
+		end
+		push(player)
+	end
+	if save(player) or not entry.CanSave then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return waiting
+end
+
+-- Les demandes du client. Chacune renvoie un résultat, ou rien si elle est refusée.
+local requests: { [string]: (player: Player, entry: Entry, value: string) -> any } = {}
+
+function requests.Open(_player, entry, crateId)
+	local crate = Cosmetics.CRATE_BY_ID[crateId]
+	local profile = entry.Profile
+	-- Les pièces s'achètent aussi en Robux : la règle des caisses payantes vaut donc pour toutes les caisses.
+	if not crate or entry.Restricted then
+		return nil
+	end
+	if crate.Price then
+		if profile.Coins < crate.Price then
+			return nil
+		end
+		profile.Coins -= crate.Price
+	else
+		if profile.PremiumCrates < 1 then
+			return nil
+		end
+		profile.PremiumCrates -= 1
+	end
+	local item = Progress.roll(crateId, random:NextNumber(), random:NextNumber())
+	local refund = Progress.receive(profile, item)
+	return { Item = item.Id, Refund = refund }
+end
+
+function requests.BuyItem(_player, entry, id)
+	local item = Cosmetics.BY_ID[id]
+	local profile = entry.Profile
+	if not item or profile.Owned[id] or not table.find(Progress.dailyShop(profile.Day), id) then
+		return nil
+	end
+	local price = Cosmetics.RARITIES[item.Rarity].Price
+	if profile.Coins < price then
+		return nil
+	end
+	profile.Coins -= price
+	Progress.give(profile, id)
+	return true
+end
+
+-- Équipe un objet, ou l'enlève s'il est déjà porté.
+function requests.Equip(player, entry, id)
+	local item = Cosmetics.BY_ID[id]
+	local profile = entry.Profile
+	if not item or not profile.Owned[id] then
+		return nil
+	end
+	profile.Equipped[item.Kind] = if profile.Equipped[item.Kind] == id then nil :: any else id
+	dress(player)
+	return true
+end
+
+function requests.Claim(player, entry, id)
+	for _, quest in entry.Profile.Quests do
+		local info = Progress.questInfo(quest.Id)
+		if quest.Id == id and info and not quest.Claimed and quest.Progress >= info.Goal then
+			quest.Claimed = true
+			entry.Profile.Coins += info.Coins
+			addXp(player, entry, info.Xp)
+			return true
+		end
+	end
+	return nil
+end
+
+function requests.Buy(player, entry, key)
+	local product = productByKey[key]
+	if not product or (product.PremiumCrates and entry.Restricted) then
+		return nil
+	end
+	if product.Id ~= 0 then
+		MarketplaceService:PromptProductPurchase(player, product.Id)
+	elseif RunService:IsStudio() then
+		grant(entry.Profile, product)
+	end
+	return true
+end
+
+local function onRequest(player: Player, action: unknown, value: unknown): any
+	local entry = entries[player]
+	local run = if typeof(action) == "string" then requests[action] else nil
+	if not entry or not run or typeof(value) ~= "string" then
+		return nil
+	end
+	local result = run(player, entry, value)
+	if result then
+		push(player)
+	end
+	return result
+end
+
+local function onPlayer(player: Player)
+	player.CharacterAdded:Connect(function()
+		dress(player)
+	end)
+	local profile, canSave = load(player)
+	local entry: Entry = { Profile = profile, CanSave = canSave, Restricted = true, Changed = true, Saving = false }
+	entries[player] = entry
+	if not player.Parent then
+		-- Parti pendant le chargement : on rend la fiche.
+		save(player, true)
+		entries[player] = nil
+		return
+	end
+	Progress.refreshQuests(profile, player.UserId, today())
+	task.spawn(function()
+		local stats = player:WaitForChild("leaderstats", 10)
+		if stats and not stats:FindFirstChild("Niveau") then
+			local level = Instance.new("IntValue")
+			level.Name = "Niveau"
+			level.Value = entry.Profile.Level
+			level.Parent = stats
+		end
+	end)
+	dress(player)
+	push(player)
+	entry.Restricted = isRestricted(player)
+	push(player)
+end
+
+local function leave(player: Player)
+	save(player, true)
+	entries[player] = nil
+end
+
+function ProgressService.start()
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	end
+	ProgressRequest.OnServerInvoke = onRequest
+	MarketplaceService.ProcessReceipt = onReceipt
+
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayer, player)
+	end
+	Players.PlayerRemoving:Connect(leave)
+	game:BindToClose(function()
+		local remaining = 0
+		for player in table.clone(entries) do
+			remaining += 1
+			task.spawn(function()
+				leave(player)
+				remaining -= 1
+			end)
+		end
+		while remaining > 0 do
+			task.wait(0.1)
+		end
+	end)
+	task.spawn(function()
+		local nextSave = os.clock() + AUTOSAVE_TIME
+		while true do
+			task.wait(0.5)
+			local day = today()
+			for player, entry in table.clone(entries) do
+				if Progress.refreshQuests(entry.Profile, player.UserId, day) or entry.Changed then
+					push(player)
+				end
+			end
+			if os.clock() >= nextSave then
+				nextSave = os.clock() + AUTOSAVE_TIME
+				for player in table.clone(entries) do
+					task.spawn(save, player)
+				end
+			end
+		end
+	end)
+end
+
+return ProgressService

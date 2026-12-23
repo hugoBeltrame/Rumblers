@@ -6,7 +6,8 @@ Jeu Roblox de combat à mains nues (R15, première personne, style cartoon).
 
 - Le plus simple : ouvrir `Rumblers.rbxl` dans Roblox Studio et appuyer sur Play.
 - Avec [Rojo](https://rojo.space) : `rojo serve`, puis connecter le plugin Rojo dans Studio.
-  Pour recréer le fichier : `rojo build -o Rumblers.rbxl`.
+  Pour recréer le fichier : `rojo build -o Rumblers.rbxl`, puis importer les modèles 3D (voir « Les modèles Blender »),
+  sans quoi le lobby et les gants manquent.
 
 Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 
@@ -26,28 +27,45 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | le style des interfaces (couleurs, polices, boutons) | `src/client/Ui.luau` |
 | les icônes | `tools/build_icons.js` |
 | les mannequins | leur place : `tools/build_maps.py` (`DepartMannequin`), leur comportement : `src/server/TrainingDummies.luau` |
-| les stands de duel du lobby | `tools/build_maps.py` (`booth`) |
+| le décor du lobby (stands, statues, caisses, vitrines...) | `src/server/LobbyDecor.luau` |
+| les skins, finishers, effets, caisses, prix et chances | `src/shared/Cosmetics.luau` |
+| les pièces, niveaux, quêtes et la boutique du jour | `src/shared/Progress.luau` |
+| les achats en Robux | `src/shared/Products.luau` |
 | les lumières, projecteurs, lasers et le spectacle après un K.O. | `src/shared/Config.luau` (`Scene`) |
 | les couleurs de néon de chaque map, les gradins, la pyramide | `tools/build_maps.py` (`NEONS`, `stadium`) |
 | la zone d'entraînement et ses portails | `src/server/ZoneService.luau` |
 
 ## Les duels
 
-Dans la salle des duels du lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
+Dans la salle des matchs du lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
 quand les deux équipes sont complètes. Le stand BOTS (plateforme verte) se joue seul ou en groupe, contre autant
 de bots. Le premier à 5 manches gagne.
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
 
-Le décor du lobby (poings géants, ring, bornes d'arcade, salon, sacs de frappe...) est dans `tools/build_maps.py` : une fonction
-par objet, placés dans `lobby()`.
-
-Le lobby a trois espaces : le hall de départ avec la porte de l'entraînement, la salle des duels à gauche et la salle
-des box à droite. Dans celle-ci, les 6 socles (`EmplacementBox_1` à `6`) et l'estrade (`EspaceLibre_1`) sont vides
-exprès : ils attendent les box, la boutique, etc.
+Le lobby a trois espaces : le hall de départ avec la porte de l'entraînement, la salle des matchs à gauche et la
+boutique à droite. Les murs et les néons viennent de `tools/build_maps.py`, les objets de `LobbyDecor.luau`.
 
 Le bouton JOUER du lobby emmène directement au bon stand, de préférence face à quelqu'un qui attend déjà. À la fin d'un
 duel, « Rejouer » remet chacun au stand du même mode.
+
+## Progression et skins
+
+On gagne des pièces et de l'XP à chaque match (moins contre les bots), avec les trois quêtes du jour et à chaque niveau.
+Les pièces ouvrent cinq caisses ou achètent un objet de la boutique du jour, la même pour tout le monde. La sixième
+caisse, premium, s'achète en Robux. Un doublon est remplacé par des pièces.
+
+- Le serveur décide de tout (`ProgressService.luau`) : tirage, prix, sauvegarde. Le joueur ne fait que demander.
+- Ne jamais changer l'`Id` d'un objet : il est écrit dans les sauvegardes.
+- Achats en Robux : créer les produits sur create.roblox.com, puis mettre leurs numéros dans `Products.luau`. À 0, le
+  bouton affiche « BIENTÔT » (dans Studio, l'achat est gratuit pour tester).
+- Les chances de chaque caisse sont affichées avant l'achat, comme Roblox le demande.
+
+## Les modèles Blender
+
+Les gants, caisses et décors sont dessinés par `tools/blender` (`gants.py`, `caisses.py`, `decor.py`, `ouvertures.py`).
+`exporter.py` fait un `.glb` ; après l'import dans Studio, `tools/studio/pose_modeles.luau` range tout dans
+`ReplicatedStorage.Modeles`. Les couleurs sont dans `Cosmetics.luau` : un nouveau skin ne demande pas de nouveau modèle.
 
 ## Les interfaces
 
@@ -100,6 +118,7 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Zone d'entraînement / retour au lobby | T | menu Jouer |
 | Liste des touches (réglages, page Touches) | H | |
 | Menu de groupe | G | flèche haut |
+| Inventaire / boutique / quêtes | I / B / K | |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |
@@ -115,4 +134,5 @@ Ils s'inspirent de Rivals : on court sans rien appuyer, et l'élan se garde.
 
 ## Tests
 
-`luau tests/run.luau` vérifie les règles de combat sans Roblox.
+`luau tests/run.luau` vérifie les règles de combat sans Roblox. `tests/progression.luau` vérifie les caisses, la boutique,
+les quêtes et les niveaux : à coller dans la barre de commandes de Studio.

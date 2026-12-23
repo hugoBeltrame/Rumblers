@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
+local Finishers = require(script.Parent.Finishers)
 local Shockwave = require(script.Parent.Shockwave)
 local Stadium = require(script.Parent.Stadium)
 
@@ -109,7 +110,7 @@ local function keepBody(model: Model, ground: BasePart)
 	end)
 end
 
-function KnockOutEffects.play(position: Vector3, victim: Model)
+function KnockOutEffects.play(position: Vector3, victim: Model, attacker: Model?)
 	local ground = Stadium.groundAt(position)
 	if not ground then
 		return
@@ -117,6 +118,9 @@ function KnockOutEffects.play(position: Vector3, victim: Model)
 	shockwave(position)
 	lightColumn(position)
 	confetti(position)
+	if attacker and attacker ~= victim then
+		Finishers.play(attacker:GetAttribute("Finisher"), position)
+	end
 	task.spawn(keepBody, victim, ground)
 end
 

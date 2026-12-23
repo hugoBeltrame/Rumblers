@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local Announcer = require(script.Parent.Announcer)
+local CameraController = require(script.Parent.CameraController)
 local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local Effects = require(script.Parent.Effects)
@@ -155,7 +156,7 @@ function Hud.start()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	RunService.RenderStepped:Connect(function()
-		gui.Enabled = not EndScreen.visible
+		gui.Enabled = not EndScreen.visible and not CameraController.paused
 		local fighting = not Place.inLobby()
 		life.Visible = fighting
 		local current = LocalFighter.current

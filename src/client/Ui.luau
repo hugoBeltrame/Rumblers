@@ -30,6 +30,13 @@ local Ui = {
 -- Icônes dessinées à la main, en plus de celles de IconShapes
 local MORE_ICONS = {
 	Joueur = "15 4 10 17,13 5 14 15,12 7 16 11,13 23 14 13,10 24 20 12,7 26 26 10,5 29 30 7,4 32 32 4",
+	Piece = "13 3 14 3,9 6 22 4,6 10 7 20,27 10 7 20,9 30 22 4,13 34 14 3,17 11 6 18",
+	Inventaire = "14 3 12 4,11 5 4 8,25 5 4 8,7 11 26 9,5 22 30 14,16 20 8 7",
+	Boutique = "5 5 30 5,3 10 34 8,6 18 4 18,30 18 4 18,10 32 20 4,14 21 12 8",
+	Quetes = "8 4 24 4,8 8 4 28,28 8 4 28,12 32 16 4,15 13 10 3,15 19 10 3,15 25 7 3",
+	Caisse = "4 9 32 8,6 19 28 16,17 15 6 9",
+	Gant = "9 5 5 12,15 3 5 13,21 4 5 12,27 7 5 10,9 16 23 10,4 17 6 8,12 26 17 4,11 31 19 6",
+	Effet = "18 2 4 11,18 27 4 11,2 18 11 4,27 18 11 4,8 8 5 5,27 8 5 5,8 27 5 5,27 27 5 5,16 16 8 8",
 	Volume = "4 14 7 12,11 12 3 16,14 9 3 22,17 6 3 28,24 15 2 10,28 11 2 18,32 7 2 26",
 }
 
@@ -46,6 +53,7 @@ export type MenuOptions = {
 	Footer: number?, -- place gardée en bas pour un bouton
 	Pages: { Page }?, -- les sous-menus, dans la colonne de gauche
 	Color: Color3?,
+	Width: number?, -- sans la colonne de gauche
 	OnToggle: ((open: boolean) -> ())?,
 }
 
@@ -59,6 +67,7 @@ export type Menu = {
 	openPage: (id: string) -> (), -- change de sous-menu, et ouvre le menu s'il est fermé
 	refresh: () -> (), -- redessine la page si le menu est ouvert
 	row: (order: number, text: string, plain: boolean?) -> Frame,
+	slot: (order: number, height: number) -> Frame, -- une ligne vide, pour ce qu'on veut
 	cards: (order: number, height: number) -> Frame, -- une grille de deux colonnes pour Ui.card
 }
 
@@ -123,6 +132,12 @@ local function border(instance: GuiObject, color: Color3, thickness: number, tra
 end
 
 -- Fond bleu nuit et bord de couleur. `glow` ajoute la lumière du néon tout autour.
+-- En majuscules, accents compris (string.upper les oublie).
+local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["ç"] = "Ç", ["ï"] = "Ï", ["ô"] = "Ô", ["œ"] = "Œ" }
+function Ui.upper(text: string): string
+	return (string.gsub(string.upper(text), utf8.charpattern, ACCENTS))
+end
+
 function Ui.neon(instance: GuiObject, color: Color3, radius: number | UDim, glow: boolean?): UIStroke
 	instance.BackgroundColor3 = Ui.INK
 	instance.BackgroundTransparency = PANEL_TRANSPARENCY
@@ -455,7 +470,7 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 	local pages = options.Pages or {}
 	local footer = options.Footer or 0
 	local left = if #pages > 0 then SIDEBAR else 0
-	local width, height = 580 + left, options.Height
+	local width, height = (options.Width or 580) + left, options.Height
 
 	-- Fond : libère la souris (Modal) et ferme le menu quand on clique à côté
 	local backdrop = Instance.new("TextButton")
@@ -647,6 +662,7 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 		return frame
 	end
 
+	menu.slot = slot
 	local function close()
 		menu.setOpen(false)
 	end

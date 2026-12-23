@@ -1,0 +1,85 @@
+--!strict
+-- L'inventaire : on clique sur un objet pour le porter, on reclique pour l'enlever.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Progression = require(script.Parent.Progression)
+local SkinCards = require(script.Parent.SkinCards)
+local Ui = require(script.Parent.Ui)
+
+local PAGES: { Ui.Page } = {
+	{ Id = "Gants", Title = "GANTS", Icon = "Gant" },
+	{ Id = "Finisher", Title = "FINISHERS", Icon = "KO" },
+	{ Id = "Effet", Title = "EFFETS", Icon = "Effet" },
+}
+local NOTES = {
+	Gants = "Clique sur des gants pour les mettre. Tout le monde les voit.",
+	Finisher = "L'effet joué sur ton adversaire quand tu le mets K.O.",
+	Effet = "Les couleurs de tes coups et de tes traînées.",
+}
+
+local InventoryMenu = {}
+
+function InventoryMenu.toggle() end
+function InventoryMenu.close() end
+
+local function source(item: Cosmetics.Item): string
+	if item.Level then
+		return `Niveau {item.Level}`
+	end
+	return string.gsub((Cosmetics.CRATE_BY_ID[item.Crate :: string]).Name, "CAISSE", "Caisse")
+end
+
+function InventoryMenu.start(gui: ScreenGui)
+	local menu: Ui.Menu
+	local function draw()
+		local state = Progression.state
+		local kind = menu.page
+		menu.title.Text = "INVENTAIRE"
+		if not state then
+			menu.row(1, "Chargement...", true)
+			return
+		end
+		local owned: { Cosmetics.Item } = {}
+		local missing: { Cosmetics.Item } = {}
+		-- Du plus rare au plus courant
+		for index = #Cosmetics.RARITY_ORDER, 1, -1 do
+			for _, item in Cosmetics.LIST do
+				if item.Kind == kind and item.Rarity == Cosmetics.RARITY_ORDER[index] then
+					table.insert(if state.Owned[item.Id] then owned else missing, item)
+				end
+			end
+		end
+		menu.title.Text = `INVENTAIRE  /  {#owned} SUR {#owned + #missing}`
+		menu.row(0, (NOTES :: any)[kind], true)
+		if #owned > 0 then
+			local grid = SkinCards.grid(menu, 1, #owned, 4)
+			for order, item in owned do
+				local worn = state.Equipped[kind] == item.Id
+				SkinCards.item(grid, order, item, {
+					Caption = if worn then "Enlever" else Cosmetics.RARITIES[item.Rarity].Name,
+					Lit = worn,
+					OnClick = function()
+						Progression.request("Equip", item.Id)
+					end,
+				})
+			end
+		end
+		if #missing > 0 then
+			menu.row(2, "À gagner", true)
+			local grid = SkinCards.grid(menu, 3, #missing, 4)
+			for order, item in missing do
+				SkinCards.item(grid, order, item, { Caption = source(item), CaptionColor = Ui.GREY, Dark = true })
+			end
+		end
+	end
+	menu = Ui.menu(gui, { Height = 500, Width = 740, Pages = PAGES, Color = Ui.BLUE }, draw)
+	InventoryMenu.toggle = menu.toggle
+	function InventoryMenu.close()
+		menu.setOpen(false)
+	end
+	Progression.onChanged(menu.refresh)
+end
+
+return InventoryMenu
