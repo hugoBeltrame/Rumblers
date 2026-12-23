@@ -17,6 +17,7 @@ local CombatService = require(script.Parent.CombatService)
 local PartyService = require(script.Parent.PartyService)
 local ProgressService = require(script.Parent.ProgressService)
 local Servers = require(script.Parent.Servers)
+local SpectatorService = require(script.Parent.SpectatorService)
 local StatsService = require(script.Parent.StatsService)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -42,7 +43,7 @@ type Participant = {
 -- Un duel à lancer. Avec `Bots`, des bots prennent les places vides des deux équipes.
 export type Plan = {
 	Teams: { { Player } },
-	Mode: string, -- « 1V1 », « 2V2 »... ou « BOTS »
+	Mode: string, -- « 1V1 », « 2V2 »..., « BOTS » (le stand) ou « BOTS_2V2 » (le menu)
 	Size: number, -- joueurs par équipe, bots compris
 	Bots: boolean,
 	Counted: boolean, -- faux contre un bot ou entre amis : ni victoire ni K.O. comptés
@@ -391,11 +392,52 @@ local function everyoneChose(match: Match): boolean
 	return true
 end
 
+-- « BOTS_2V2 » : un match contre des bots lancé depuis le menu, ici à 2 contre 2.
+local function botsSize(mode: string): number?
+	local size = tonumber(string.match(mode, "^BOTS_([1-4])V%1$"))
+	return size
+end
+
+-- Lance tout de suite un match contre des bots, avec tout le groupe du joueur. Renvoie pourquoi c'est impossible.
+local function launchBots(player: Player, size: number): string?
+	local members = PartyService.membersOf(player)
+	if members[1] ~= player then
+		return "C'est au chef du groupe de lancer la partie"
+	elseif #members > size then
+		return `Ton groupe est trop grand pour un {size}V{size}`
+	end
+	for _, member in members do
+		if not isAvailable(member) then
+			return if member == player then "Attends un instant" else `{member.DisplayName} est occupé`
+		end
+	end
+	if not Servers.available() and not MatchService.hasRoom() then
+		return "Toutes les arènes sont occupées"
+	end
+	MatchService.launch({
+		Teams = { table.clone(members), {} },
+		Mode = `BOTS_{size}V{size}`,
+		Size = size,
+		Bots = true,
+		Counted = false,
+		Ranked = false,
+	})
+	return nil
+end
+
 -- Dès que le joueur est prêt au lobby, le remet au stand du même mode ou dans la file ranked.
 local function replay(player: Player, mode: string, ranked: boolean)
 	local deadline = now() + 10
+	local bots = botsSize(mode)
+	if bots and PartyService.membersOf(player)[1] ~= player then
+		return -- le chef relance pour tout le groupe
+	end
 	while player.Parent and now() < deadline do
-		if isAvailable(player) then
+		if bots then
+			if not launchBots(player, bots) then
+				return
+			end
+		elseif isAvailable(player) then
 			if ranked then
 				MatchService.queueRanked(player, mode)
 			else
@@ -519,6 +561,10 @@ local function freePosition(): number?
 		end
 	end
 	return nil
+end
+
+function MatchService.hasRoom(): boolean
+	return freePosition() ~= nil
 end
 
 -- Les maps à la bonne taille pour ce nombre de joueurs.
@@ -817,15 +863,6 @@ local function updateBooth(booth: Booth, queue: Queue): { MatchRules.Group<Playe
 	return waiting
 end
 
--- Vrai si quelqu'un d'autre au lobby pourrait encore venir jouer.
-local function othersAround(count: number): boolean
-	local free = 0
-	for _, player in Players:GetPlayers() do
-		free += if isAvailable(player) then 1 else 0
-	end
-	return free > count
-end
-
 local function updateQueue(queue: Queue)
 	local waiting: { MatchRules.Group<Player> } = {}
 	for _, booth in queue.Booths do
@@ -843,9 +880,8 @@ local function updateQueue(queue: Queue)
 	end
 
 	local time = now()
-	local leavesAt = queue.LeavesAt
-		or time + (if othersAround(count) then settings.BotDelay else settings.BotDelayAlone)
-	if queue.LeavesAt and count ~= queue.Count then
+	local leavesAt = queue.LeavesAt or time + settings.BotDelay
+	if queue.LeavesAt and count > queue.Count then
 		leavesAt = math.max(leavesAt, time + settings.BotDelayMore)
 	end
 	local complete = count == first.TeamSize * 2
@@ -853,7 +889,8 @@ local function updateQueue(queue: Queue)
 		leavesAt = math.min(leavesAt, time + settings.QueueDelay)
 	end
 	queue.Count, queue.LeavesAt, queue.Complete = count, leavesAt, complete
-	queue.Label = if complete then "DÉPART !" else `BOTS DANS {math.max(1, math.ceil(leavesAt - time))}`
+	local left = math.max(1, math.ceil(leavesAt - time))
+	queue.Label = if complete then "DÉPART !" else string.format("BOTS DANS %d:%02d", left // 60, left % 60)
 	if time < leavesAt then
 		return
 	end
@@ -968,7 +1005,13 @@ local function onLobbyRequest(player: Player, action: unknown, mode: unknown)
 			participant.Choice = action :: any
 		end
 	elseif action == "Duel" and typeof(mode) == "string" then
-		goToBooth(player, mode)
+		local bots = botsSize(mode)
+		local problem = if bots then launchBots(player, bots) else nil
+		if problem then
+			ReplicatedStorage.Remotes.RankedState:FireClient(player, { Kind = "None", Message = problem })
+		elseif not bots then
+			goToBooth(player, mode)
+		end
 	elseif action == "Training" then
 		ZoneService.goToZone(player)
 	elseif action == "Lobby" then
@@ -995,6 +1038,7 @@ local function connect()
 	CombatService.onKnockOut(onKnockOut)
 	CombatService.onDamage(onDamage)
 	LobbyRequest.OnServerEvent:Connect(onLobbyRequest)
+	SpectatorService.start()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		settleLeaver(player)

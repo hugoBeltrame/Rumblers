@@ -14,6 +14,7 @@ local EndScreen = require(script.Parent.EndScreen)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MatchHud = require(script.Parent.MatchHud)
 local Place = require(script.Parent.Place)
+local Spectator = require(script.Parent.Spectator)
 local Ui = require(script.Parent.Ui)
 
 local COMBO_TIME = 1.6 -- temps maximum entre deux coups réussis pour continuer la série
@@ -135,6 +136,7 @@ function Hud.start()
 
 	MatchHud.start(gui)
 	Announcer.start(gui)
+	Spectator.start(gui)
 
 	local crosshair = Instance.new("Frame")
 	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -163,6 +165,12 @@ function Hud.start()
 		local alive = current ~= nil and not LocalFighter.isKnockedOut()
 		local points = if current and alive then current.Humanoid.Health else 0
 		local share = if current then points / current.Humanoid.MaxHealth else 0
+		-- En spectateur, c'est la vie de l'allié qu'on regarde.
+		local watched = Spectator.humanoid()
+		if watched then
+			points = if Spectator.watching() then watched.Health else 0
+			share = points / watched.MaxHealth
+		end
 		health.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
 		health.BackgroundColor3 = if share < 0.3 then Ui.PINK else Ui.BLUE
 		healthText.Text = tostring(math.ceil(points))
@@ -174,7 +182,9 @@ function Hud.start()
 		charge.Size = UDim2.fromScale(alpha, 1)
 		combo.Visible = hits > 1 and os.clock() < comboUntil
 
-		abilities.Visible = fighting and not Ui.isTouch()
+		crosshair.Visible = not watched
+		guard.Visible = not watched
+		abilities.Visible = fighting and not Ui.isTouch() and not watched
 		if abilities.Visible then
 			local keyboard = Ui.isKeyboard()
 			for _, ability in boxes do

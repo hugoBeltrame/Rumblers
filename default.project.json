@@ -16,6 +16,7 @@
         "ProgressEvent": { "$className": "RemoteEvent" },
         "ProgressRequest": { "$className": "RemoteFunction" },
         "RankedState": { "$className": "RemoteEvent" },
+        "Regard": { "$className": "UnreliableRemoteEvent" },
         "Tutorial": { "$className": "RemoteEvent" }
       }
     },

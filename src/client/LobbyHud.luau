@@ -27,6 +27,7 @@ local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 local PAGES: { Ui.Page } = {
 	{ Id = "Ranked", Title = "RANKED", Icon = "Chef" },
 	{ Id = "Duel", Title = "UNRANKED", Icon = "Poing" },
+	{ Id = "Bots", Title = "BOTS", Icon = "Bot" },
 	{ Id = "Solo", Title = "TRAINING", Icon = "Training" },
 }
 
@@ -38,7 +39,7 @@ local DUELS = {
 	{ Title = "4V4", Text = "La grosse bagarre", Mode = "4V4", Players = 4, Color = Ui.BLUE },
 }
 
-local PAGE_TITLES = { Ranked = "RANKED", Duel = "UNRANKED", Solo = "TRAINING" }
+local PAGE_TITLES = { Ranked = "RANKED", Duel = "UNRANKED", Bots = "BOTS", Solo = "TRAINING" }
 
 local LobbyHud = {}
 
@@ -199,35 +200,38 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 				then "Tout ton groupe part avec toi"
 				else "Le match part quand le chef de ton groupe est là aussi"
 			play.row(0, note, true)
+		elseif play.page == "Bots" then
+			play.row(0, "Le match part tout de suite, sans attendre personne", true)
+		elseif play.page == "Duel" then
+			play.row(0, "S'il manque du monde, des bots arrivent après 2 minutes", true)
 		end
 		if play.page == "Ranked" then
 			RankedHud.drawPage(play, function()
 				play.setOpen(false)
 			end)
 			return
-		elseif play.page == "Duel" then
+		elseif play.page == "Duel" or play.page == "Bots" then
+			local bots = play.page == "Bots"
 			local cards = play.cards(1, 272)
 			for index, duel in DUELS do
-				Ui.card(cards, index, duel.Title, duel.Text, "Joueur", duel.Color, function()
-					go("Duel", duel.Mode)
+				local text = if not bots then duel.Text elseif index == 1 then "Seul contre un bot" else "Des bots complètent les équipes"
+				Ui.card(cards, index, duel.Title, text, "Joueur", duel.Color, function()
+					go("Duel", if bots then `BOTS_{duel.Mode}` else duel.Mode)
 				end, duel.Players)
 			end
 			return
 		end
 		local cards = play.cards(1, 272)
-		Ui.card(cards, 1, "BOTS", "Un match contre des bots", "Bot", Ui.PINK, function()
-			go("Duel", "BOTS")
-		end)
 		if Place.inZone() then
-			Ui.card(cards, 2, "LOBBY", "Retourner au lobby", "Lobby", Ui.BLUE, function()
+			Ui.card(cards, 1, "LOBBY", "Retourner au lobby", "Lobby", Ui.BLUE, function()
 				go("Lobby")
 			end)
 		else
-			Ui.card(cards, 2, "TRAINING", "La zone d'entraînement", "Training", Ui.BLUE, function()
+			Ui.card(cards, 1, "TRAINING", "La zone d'entraînement", "Training", Ui.BLUE, function()
 				go("Training")
 			end)
 		end
-		Ui.card(cards, 3, "TUTORIEL", "Tous les coups en une minute", "Quetes", Ui.BLUE, function()
+		Ui.card(cards, 2, "TUTORIEL", "Tous les coups en une minute", "Quetes", Ui.BLUE, function()
 			play.setOpen(false)
 			ReplicatedStorage.Remotes.Tutorial:FireServer("Start")
 		end)

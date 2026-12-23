@@ -41,6 +41,7 @@ local CameraController = {
 	fieldOfView = ClientSettings.values.FieldOfView,
 	dizzy = 0, -- de 0 à 1 : la vue tangue doucement, quand on est étourdi (changé par ScreenEffects)
 	paused = false, -- vrai pendant l'ouverture d'une caisse
+	spectating = false, -- vrai quand Spectator place la caméra
 }
 
 local tilt = 0
@@ -95,7 +96,7 @@ end
 local function afterCamera(dt: number)
 	local camera = Workspace.CurrentCamera
 	local current = LocalFighter.current
-	if not camera or CameraController.paused then
+	if not camera or CameraController.paused or CameraController.spectating then
 		return
 	end
 

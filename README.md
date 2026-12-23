@@ -53,9 +53,12 @@ Dans Studio, rien n'est sauvegardé : il se lance donc à chaque test. Pour l'en
 Dans la salle des matchs du lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
 quand les deux équipes sont complètes. Le stand BOTS (plateforme verte) se joue seul ou en groupe, contre autant
 de bots. Le premier à 5 manches gagne.
-S'il manque du monde sur un stand UNRANKED, des bots complètent au bout de 12 secondes (6 si le joueur est seul). Tous ceux qui
+Pour jouer contre des bots tout de suite, il y a la page BOTS du menu JOUER (1v1 à 4v4, avec tout son groupe).
+S'il manque toujours du monde sur un stand UNRANKED, des bots complètent au bout de 2 minutes. Tous ceux qui
 attendent ce mode sont d'abord réunis, quel que soit leur stand : s'ils tiennent dans une équipe, ils jouent ensemble contre
 les bots, sinon ils se partagent les deux équipes. Un groupe n'est jamais séparé.
+Après un K.O., on voit par les yeux d'un allié encore en vie (`src/client/Spectator.luau`) : coup de poing et garde changent
+d'allié. Les alliés sont en surbrillance bleue, même derrière un mur (`src/client/EnemyBars.luau`).
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
 

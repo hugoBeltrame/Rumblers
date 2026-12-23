@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CameraController = require(script.Parent.CameraController)
 local CombatController = require(script.Parent.CombatController)
 local EndScreen = require(script.Parent.EndScreen)
 local MovementController = require(script.Parent.MovementController)
@@ -187,7 +188,7 @@ function TouchButtons.start()
 	playerGui.DescendantAdded:Connect(styleJumpButton)
 
 	RunService.RenderStepped:Connect(function()
-		area.Visible = enabled and Ui.isTouch() and not EndScreen.visible
+		area.Visible = enabled and Ui.isTouch() and not EndScreen.visible and not CameraController.spectating
 		if area.Visible then
 			if jumpButton then
 				local corner = jumpButton.AbsolutePosition

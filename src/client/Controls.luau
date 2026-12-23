@@ -4,11 +4,13 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 
+local CameraController = require(script.Parent.CameraController)
 local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
 local MovementController = require(script.Parent.MovementController)
 local LobbyHud = require(script.Parent.LobbyHud)
 local PartyHud = require(script.Parent.PartyHud)
+local Spectator = require(script.Parent.Spectator)
 local TouchButtons = require(script.Parent.TouchButtons)
 
 type Binding = {
@@ -39,7 +41,11 @@ local BINDINGS: { Binding } = {
 		Name = "Poing",
 		Gamepad = Enum.KeyCode.ButtonR2,
 		Run = function(pressed)
-			if pressed then
+			if CameraController.spectating then
+				if pressed then
+					Spectator.change(1)
+				end
+			elseif pressed then
 				CombatController.pressPunch()
 			else
 				CombatController.releasePunch()
@@ -50,6 +56,10 @@ local BINDINGS: { Binding } = {
 		Name = "Garde",
 		Gamepad = Enum.KeyCode.ButtonL2,
 		Run = function(pressed)
+			if CameraController.spectating and pressed then
+				Spectator.change(-1)
+				return
+			end
 			CombatController.setBlock(pressed)
 		end,
 	},

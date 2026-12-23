@@ -1,5 +1,6 @@
 --!strict
--- La fine barre de vie au-dessus des autres combattants, et un flash quand ils sont touchés.
+-- La fine barre de vie au-dessus des autres combattants, un flash quand ils sont touchés,
+-- et la surbrillance bleue des alliés, visible même à travers les murs.
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -13,6 +14,8 @@ local SEARCH_STEP = 0.5
 local MAX_DISTANCE = 90
 local BAR_SIZE = Vector2.new(50, 4) -- en pixels, de près
 local FAR_SIZE = 0.6 -- de loin, la barre rétrécit jusque-là
+local FLASH_TIME = 0.22
+local ALLY_FILL = 0.72 -- transparence du bleu posé sur les alliés
 local WHITE = Color3.new(1, 1, 1)
 local FLASH_COLORS: { [string]: Color3 } = {
 	Blocked = Color3.fromRGB(90, 180, 255),
@@ -26,12 +29,17 @@ type Bar = {
 	Fill: Frame,
 	Trail: Frame, -- la vie perdue, qui descend avec un peu de retard
 	Head: BasePart,
-	Flash: Highlight,
+	Light: Highlight, -- une seule par combattant : Roblox n'en dessine pas deux sur le même
+	Ally: boolean,
+	FlashUntil: number,
+	FlashColor: Color3,
 	Shown: number,
 	Health: number, -- à l'image précédente
 }
 
-local EnemyBars = {}
+local EnemyBars = {
+	watched = nil :: Model?, -- l'allié dont on regarde la vue (changé par Spectator) : rien sur lui
+}
 local bars: { [Model]: Bar } = {}
 
 local function strip(parent: Instance, color: Color3, zIndex: number): Frame
@@ -59,20 +67,22 @@ local function create(model: Model, humanoid: Humanoid, head: BasePart): Bar
 	local back = strip(gui, Ui.INK, 1)
 	back.BackgroundTransparency = 0.45
 
-	local flash = Instance.new("Highlight")
-	flash.Adornee = model
-	flash.DepthMode = Enum.HighlightDepthMode.Occluded
-	flash.FillTransparency = 1
-	flash.OutlineTransparency = 1
-	flash.Enabled = false
-	flash.Parent = model
+	local light = Instance.new("Highlight")
+	light.Name = "Surbrillance"
+	light.Adornee = model
+	light.OutlineColor = Ui.SKY
+	light.Enabled = false
+	light.Parent = model
 	return {
 		Humanoid = humanoid,
 		Gui = gui,
 		Trail = strip(back, WHITE, 2),
 		Fill = strip(back, Ui.PINK, 3),
 		Head = head,
-		Flash = flash,
+		Light = light,
+		Ally = false,
+		FlashUntil = 0,
+		FlashColor = WHITE,
 		Shown = 1,
 		Health = humanoid.Health,
 	}
@@ -123,8 +133,8 @@ local function search()
 			bar.Gui:Destroy()
 			continue
 		end
-		local color = if team and model:GetAttribute("Equipe") == team then Ui.BLUE else Ui.PINK
-		bar.Fill.BackgroundColor3 = color
+		bar.Ally = team ~= nil and model:GetAttribute("Equipe") == team
+		bar.Fill.BackgroundColor3 = if bar.Ally then Ui.BLUE else Ui.PINK
 	end
 end
 
@@ -134,17 +144,20 @@ function EnemyBars.hit(target: Model, impact: string)
 	if not bar then
 		return
 	end
-	local flash = bar.Flash
-	flash.FillColor = FLASH_COLORS[impact] or Color3.fromRGB(255, 70, 70)
-	flash.FillTransparency = 0.25
-	flash.Enabled = true
-	local tween = TweenService:Create(flash, TweenInfo.new(0.22), { FillTransparency = 1 })
-	tween.Completed:Once(function(state)
-		if state == Enum.PlaybackState.Completed then
-			flash.Enabled = false
-		end
-	end)
-	tween:Play()
+	bar.FlashColor = FLASH_COLORS[impact] or Color3.fromRGB(255, 70, 70)
+	bar.FlashUntil = os.clock() + FLASH_TIME
+end
+
+local function updateLight(bar: Bar, ally: boolean)
+	local light = bar.Light
+	local left = math.max(0, bar.FlashUntil - os.clock()) / FLASH_TIME
+	light.Enabled = ally or left > 0
+	if light.Enabled then
+		light.DepthMode = if ally then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+		light.OutlineTransparency = if ally then 0 else 1
+		light.FillColor = if left > 0 then bar.FlashColor else Ui.BLUE
+		light.FillTransparency = if left > 0 then 1 - 0.75 * left else ALLY_FILL
+	end
 end
 
 function EnemyBars.start()
@@ -164,7 +177,9 @@ function EnemyBars.start()
 			local share = math.clamp(health / math.max(1, bar.Humanoid.MaxHealth), 0, 1)
 			bar.Shown = if share >= bar.Shown then share else math.max(share, bar.Shown - dt * 0.6)
 			-- Hors combat (lobby, entraînement), on ne la voit que sur quelqu'un de blessé.
-			bar.Gui.Enabled = not knockedOut and (share < 1 or model:GetAttribute("Equipe") ~= nil)
+			local watched = model == EnemyBars.watched
+			updateLight(bar, bar.Ally and not knockedOut and not watched)
+			bar.Gui.Enabled = not knockedOut and not watched and (share < 1 or model:GetAttribute("Equipe") ~= nil)
 			local camera = Workspace.CurrentCamera
 			local distance = if camera then (camera.CFrame.Position - bar.Head.Position).Magnitude else 0
 			local size = math.clamp(1.15 - distance / 70, FAR_SIZE, 1)

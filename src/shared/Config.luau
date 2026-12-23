@@ -197,9 +197,8 @@ Config.Match = {
 	MatchEndTime = 8, -- écran de fin ; il se ferme plus tôt quand tout le monde a choisi « Rejouer » ou « Lobby »
 	QueueRadius = 5.5, -- distance au centre d'une plateforme de duel
 	QueueDelay = 2, -- temps à attendre une fois les deux équipes complètes
-	BotDelay = 12, -- s'il manque du monde, des bots prennent les places libres après ce temps
-	BotDelayAlone = 6, -- pareil, mais quand personne d'autre n'est au lobby
-	BotDelayMore = 5, -- temps laissé en plus quand quelqu'un arrive ou s'en va
+	BotDelay = 120, -- s'il manque toujours du monde sur un stand après ce temps, des bots prennent les places libres
+	BotDelayMore = 30, -- temps laissé au minimum quand quelqu'un vient d'arriver : d'autres suivent peut-être
 	ArrivalTime = 45, -- sur un serveur privé : temps laissé aux joueurs pour arriver
 }
 
