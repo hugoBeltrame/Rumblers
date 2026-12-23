@@ -13,7 +13,6 @@ local NEON_STEP = 1 / 15 -- inutile de changer les couleurs à chaque image
 local SEARCH_STEP = 1 -- les arènes apparaissent et disparaissent avec les duels
 
 type Neon = { Part: BasePart, Color: Color3, Dark: Color3, Phase: number }
-type Fan = { Part: BasePart, Base: CFrame, Phase: number }
 type Beam = { Part: BasePart, Base: CFrame, Offset: CFrame, Phase: number }
 
 local SceneEffects = {}
@@ -22,11 +21,8 @@ local neons: { [BasePart]: Neon } = {}
 local beams: { [BasePart]: Beam } = {}
 local nearNeons: { Neon } = {}
 local nearBeams: { Beam } = {}
-local nearFans: { Fan } = {}
-local fans: { [BasePart]: Fan } = {}
 local celebrationEnd = 0
 local pulseAt = -math.huge
-local fansSeated = true
 
 local function phaseOf(part: BasePart): number
 	return part:GetAttribute("Phase") :: number? or 0
@@ -34,9 +30,9 @@ end
 
 -- Garde la couleur et la position d'origine de chaque pièce, et ne retient que celles qui sont proches.
 local function search(from: Vector3)
-	local knownNeons, knownBeams, knownFans = neons, beams, fans
-	neons, beams, fans = {}, {}, {}
-	nearNeons, nearBeams, nearFans = {}, {}, {}
+	local knownNeons, knownBeams = neons, beams
+	neons, beams = {}, {}
+	nearNeons, nearBeams = {}, {}
 	for _, instance in CollectionService:GetTagged("NeonAnime") do
 		local part = instance :: BasePart
 		if not part:IsDescendantOf(Workspace) then
@@ -52,17 +48,6 @@ local function search(from: Vector3)
 		neons[part] = neon
 		if (part.Position - from).Magnitude < settings.ViewDistance then
 			table.insert(nearNeons, neon)
-		end
-	end
-	for _, instance in CollectionService:GetTagged("Public") do
-		local part = instance :: BasePart
-		if not part:IsDescendantOf(Workspace) then
-			continue
-		end
-		local fan: Fan = knownFans[part] or { Part = part, Base = part.CFrame, Phase = phaseOf(part) }
-		fans[part] = fan
-		if (fan.Base.Position - from).Magnitude < settings.ViewDistance then
-			table.insert(nearFans, fan)
 		end
 	end
 	for _, instance in CollectionService:GetTagged("Faisceau") do
@@ -107,23 +92,6 @@ local function updateBeams(now: number)
 	end
 end
 
--- Le public saute au K.O., chacun à son rythme, et se rassoit à la fin.
-local function updateFans(now: number)
-	local energy = math.clamp(celebrationEnd - now, 0, 1)
-	if energy == 0 and fansSeated then
-		return
-	end
-	fansSeated = energy == 0
-	local parts: { BasePart } = {}
-	local places: { CFrame } = {}
-	for _, fan in nearFans do
-		local jump = math.abs(math.sin((now * 1.3 + fan.Phase) * math.pi * 2)) * settings.JumpHeight * energy
-		table.insert(parts, fan.Part)
-		table.insert(places, fan.Base + Vector3.new(0, jump, 0))
-	end
-	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
-end
-
 -- Jamais plus d'une fois par seconde, pour ne pas faire clignoter le stade.
 function SceneEffects.pulse()
 	local now = Workspace:GetServerTimeNow()
@@ -152,7 +120,6 @@ function SceneEffects.start()
 		if now >= nextNeon then
 			nextNeon = now + NEON_STEP
 			updateNeons(now)
-			updateFans(now)
 		end
 		updateBeams(now)
 	end)

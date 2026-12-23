@@ -46,11 +46,11 @@ local AnimationIds = {
 	-- Défense et réactions
 	BlockHold = 71972532465592, -- en boucle
 	BlockHit = 114121856487229,
-	Countered = 132676419760622, -- étourdi parce que son gros coup a été bloqué
+	Countered = 127635994118777, -- étourdi parce que son gros coup a été bloqué
 	HitLight = 78850876953852,
 	HitHeavy = 83707857954196,
 	Knockback = 107259317027655,
-	WallStun = 83534179063857,
+	WallStun = 102059171171599,
 	KO = 74190845615075,
 }
 

@@ -322,8 +322,10 @@ class Map:
                     [0.5, 0.5, length], [x - depth / 2, top, 0], mix(self.first, self.second, row / (rows - 1)),
                     phase=row / rows, name="BordGradin",
                 )
-                for _ in range(crowd // (2 * rows)):
-                    z = chance.uniform(-0.48, 0.48) * length
+                seats = crowd // (2 * rows)
+                for seat in range(seats):
+                    # Une place chacun, avec un petit décalage au hasard : personne n'est dans son voisin.
+                    z = ((seat + 0.5 + chance.uniform(-0.3, 0.3)) / seats - 0.5) * 0.96 * length
                     height = chance.uniform(3.4, 4.8)
                     shade = chance.uniform(0.6, 1.4)
                     self.part(

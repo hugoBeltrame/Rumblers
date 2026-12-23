@@ -32,6 +32,8 @@ local REACTIONS: { [string]: { Excitement: number, Sound: string? } } = {
 local Crowd = {}
 local excitement = 0
 local quietUntil = 0
+local mood = "Calme" -- ou « Ooh » et « KO », pendant un moment
+local moodUntil = 0
 
 function Crowd.react(event: string)
 	local reaction = REACTIONS[event]
@@ -40,6 +42,11 @@ function Crowd.react(event: string)
 	end
 	excitement = math.min(1, excitement + reaction.Excitement)
 	local now = Workspace:GetServerTimeNow()
+	if event == "KO" or event == "MatchEnd" then
+		mood, moodUntil = "KO", now + Config.Scene.CelebrationTime
+	elseif (event == "WallStun" or event == "Countered") and (mood ~= "KO" or now >= moodUntil) then
+		mood, moodUntil = "Ooh", now + 1.6
+	end
 	-- Un « ooh » ne coupe jamais un autre cri, mais un K.O. passe toujours.
 	if reaction.Sound and (now >= quietUntil or reaction.Excitement >= 1) then
 		quietUntil = now + settings.ReactionPause
@@ -47,7 +54,15 @@ function Crowd.react(event: string)
 	end
 end
 
+-- Pour les supporters : l'humeur du moment et l'excitation (0 à 1)
+function Crowd.mood(): (string, number)
+	return if Workspace:GetServerTimeNow() < moodUntil then mood else "Calme", excitement
+end
+
 function Crowd.start()
+	RunService.Heartbeat:Connect(function(dt: number)
+		excitement = math.max(0, excitement - dt / settings.CalmTime)
+	end)
 	if SoundIds.CrowdLoop == 0 then
 		return
 	end
@@ -60,7 +75,6 @@ function Crowd.start()
 	ambience:Play()
 
 	RunService.Heartbeat:Connect(function(dt: number)
-		excitement = math.max(0, excitement - dt / settings.CalmTime)
 		local target = 0
 		if Stadium.duel() then
 			target = settings.QuietVolume + (settings.LoudVolume - settings.QuietVolume) * excitement

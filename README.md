@@ -101,6 +101,10 @@ Les gants, caisses et décors sont dessinés par `tools/blender` (`gants.py`, `c
 `exporter.py` fait un `.glb` ; après l'import dans Studio, `tools/studio/pose_modeles.luau` range tout dans
 `ReplicatedStorage.Modeles`. Les couleurs sont dans `Cosmetics.luau` : un nouveau skin ne demande pas de nouveau modèle.
 
+Les supporters des gradins, les oiseaux de l'étourdissement et leurs animations viennent de `supporters.py` : il fait son
+propre `.glb` (à ranger aussi avec `pose_modeles.luau`) et écrit `src/shared/ScenePoses.luau`. Les maps ne contiennent que
+des blocs « Public », remplacés sur l'écran de chaque joueur par `Supporters.luau` (réglages : `Config.Supporters`).
+
 ## Les interfaces
 
 Tout est en style néon : fond bleu nuit, bleu pour soi, rose pour l'adversaire et le bouton principal. Les pièces

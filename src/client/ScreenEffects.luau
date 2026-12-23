@@ -1,5 +1,6 @@
 --!strict
--- Ce que le joueur ressent sur son écran : d'où vient un coup, la garde levée, et la vue trouble quand la vie est basse.
+-- Ce que le joueur ressent sur son écran : d'où vient un coup, la garde levée, la vue trouble quand la vie est basse,
+-- et l'étourdissement : on doit comprendre tout de suite pourquoi on ne peut plus bouger.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -7,11 +8,16 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local CameraController = require(script.Parent.CameraController)
 local LocalFighter = require(script.Parent.LocalFighter)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
 local RED = Color3.fromRGB(255, 40, 50)
 local BLOCK_BLUE = Color3.fromRGB(70, 170, 255)
+local STUN_YELLOW = Color3.fromRGB(255, 214, 60)
+local STUN_VIOLET = Color3.fromRGB(150, 70, 255)
+local STUN_REASONS = { WallStun = "TU AS PERCUTÉ LE MUR", Countered = "TON COUP A ÉTÉ BLOQUÉ" }
 local ARC_TIME = 1.2
 local ARC_SIZE = 300
 
@@ -28,6 +34,8 @@ gui.ScreenInsets = Enum.ScreenInsets.None -- jusqu'aux bords du téléphone, mê
 local arcs: { Arc } = {}
 local flash = 0
 local flashColor = RED
+local stunTotal = 1
+local stunReason = ""
 
 -- Les quatre bords de l'écran. Renvoie une fonction qui règle leur couleur et leur force (0 à 1).
 local function createEdges(depth: number): (color: Color3, strength: number) -> ()
@@ -108,6 +116,50 @@ function ScreenEffects.hurt(attacker: Model?, impact: string)
 	end
 end
 
+-- Le joueur vient d'être étourdi. `kind` : « WallStun » ou « Countered ».
+function ScreenEffects.stunned(kind: string)
+	stunReason = STUN_REASONS[kind] or ""
+	stunTotal = if kind == "WallStun" then Config.Combat.WallStunDuration else Config.Combat.CounterStun
+	Sounds.play("Stunned")
+end
+
+-- « ÉTOURDI ! », la raison, et une barre qui se vide jusqu'au moment où l'on peut rebouger.
+local function createStunPanel(): (strength: number, left: number) -> ()
+	local panel = Instance.new("CanvasGroup")
+	panel.Name = "Etourdi"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.33)
+	panel.Size = UDim2.fromOffset(460, 130)
+	panel.BackgroundTransparency = 1
+	Ui.autoScale(panel)
+	local title = Ui.title(panel, "ÉTOURDI !", UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 62), 58)
+	title.TextColor3 = STUN_YELLOW
+	Ui.glowText(title, Color3.fromRGB(60, 15, 110), 5).Transparency = 0
+	local reason = Ui.title(panel, "", UDim2.fromOffset(0, 72), UDim2.new(1, 0, 0, 22), 18)
+	Ui.glowText(reason, Color3.fromRGB(30, 10, 60), 3).Transparency = 0
+	local back = Instance.new("Frame")
+	back.AnchorPoint = Vector2.new(0.5, 0)
+	back.Position = UDim2.new(0.5, 0, 0, 102)
+	back.Size = UDim2.fromOffset(280, 12)
+	back.BackgroundColor3 = Color3.fromRGB(30, 14, 56)
+	back.BorderSizePixel = 0
+	Ui.round(back, UDim.new(1, 0))
+	back.Parent = panel
+	local fill = Instance.new("Frame")
+	fill.BackgroundColor3 = STUN_YELLOW
+	fill.BorderSizePixel = 0
+	Ui.round(fill, UDim.new(1, 0))
+	fill.Parent = back
+	panel.Parent = gui
+	return function(strength, left)
+		panel.Visible = strength > 0.02
+		panel.GroupTransparency = 1 - strength
+		panel.Rotation = math.sin(os.clock() * 5) * 3
+		reason.Text = stunReason
+		fill.Size = UDim2.fromScale(math.clamp(left / stunTotal, 0, 1), 1)
+	end
+end
+
 local function updateArcs(camera: Camera)
 	for i = #arcs, 1, -1 do
 		local arc = arcs[i]
@@ -132,7 +184,18 @@ function ScreenEffects.start()
 	local danger = createEdges(0.4)
 	local hit = createEdges(0.28)
 	local guard = createEdges(0.16)
+	local dizzyEdges = createEdges(0.42)
+	local stunPanel = createStunPanel()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local dizzyBlur = Instance.new("BlurEffect")
+	dizzyBlur.Name = "Etourdi"
+	dizzyBlur.Enabled = false
+	dizzyBlur.Parent = Lighting
+	local dizzyColors = Instance.new("ColorCorrectionEffect")
+	dizzyColors.Name = "Etourdi"
+	dizzyColors.Enabled = false
+	dizzyColors.Parent = Lighting
 
 	local blur = Instance.new("BlurEffect")
 	blur.Name = "VieBasse"
@@ -142,7 +205,7 @@ function ScreenEffects.start()
 	colors.Name = "VieBasse"
 	colors.Parent = Lighting
 
-	local low, block = 0, 0
+	local low, block, stun = 0, 0, 0
 	RunService.RenderStepped:Connect(function(dt: number)
 		local current = LocalFighter.current
 		local health = if current and not LocalFighter.isKnockedOut() then current.Humanoid.Health else math.huge
@@ -161,6 +224,18 @@ function ScreenEffects.start()
 		local raised = if ScreenEffects.blocking and current then 0.7 else 0
 		block += (raised - block) * (1 - math.exp(-20 * dt))
 		guard(BLOCK_BLUE, block)
+
+		local stunned = LocalFighter.isHeavilyStunned() and not LocalFighter.isKnockedOut()
+		stun += ((if stunned then 1 else 0) - stun) * (1 - math.exp(-(if stunned then 16 else 9) * dt))
+		-- Va et vient lentement entre le violet et le jaune.
+		local sway = 0.5 + 0.5 * math.sin(os.clock() * 4)
+		dizzyEdges(STUN_VIOLET:Lerp(STUN_YELLOW, sway * 0.6), 0.5 * stun)
+		stunPanel(stun, LocalFighter.stunLeft())
+		dizzyBlur.Enabled = stun > 0.02
+		dizzyBlur.Size = (3 + 3 * sway) * stun
+		dizzyColors.Enabled = stun > 0.02
+		dizzyColors.Saturation = -0.45 * stun
+		CameraController.dizzy = stun
 
 		local camera = Workspace.CurrentCamera
 		if camera then

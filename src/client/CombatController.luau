@@ -439,6 +439,9 @@ local function onEvent(kind: string, ...: any)
 	elseif kind == "Reaction" then
 		local animation: string = ...
 		current.Animations:play(animation)
+		if animation == "WallStun" or animation == "Countered" then
+			ScreenEffects.stunned(animation)
+		end
 		if animation == "KO" and not current.Animations:has("KO") then
 			current.Humanoid.PlatformStand = true
 		end

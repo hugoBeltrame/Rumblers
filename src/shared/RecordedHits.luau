@@ -30,6 +30,9 @@ local BELLS = { Id = 9113584435, Region = NumberRange.new(0, 2.4) }
 local STEP_1 = { Id = 9113513536, Region = NumberRange.new(0, 0.12) }
 local STEP_2 = { Id = 9113513576, Region = NumberRange.new(0, 0.12) }
 
+-- Les oiseaux de l'étourdissement
+local CHIRPS = { Id = 9113239097, Region = NumberRange.new(0.4, 2.9) }
+
 local AIR_VOLUME = 1 / 6 -- les coups dans le vide restent discrets
 
 local function take(source: { Id: number, Region: NumberRange }, volume: number, speed: number): Take
@@ -51,6 +54,7 @@ local RecordedHits: { [string]: { Take } } = {
 	Blocked = { take(GLOVE_3, 0.7, 0.75) },
 	Countered = { take(THUMP, 0.9, 1.2) },
 	WallStun = { take(FALL, 0.9, 1) },
+	Stunned = { take(CHIRPS, 0.6, 1.7) },
 	Slam = { take(BOOM, 1, 1.15) },
 	KO = { take(BOOM_2, 1, 1.1) },
 	Dodged = { take(SWISH, 0.9, 1.2) },

@@ -1,5 +1,5 @@
 --!strict
--- Effets des coups : éclat, onomatopée et étoiles au-dessus d'un ennemi étourdi.
+-- Effets des coups : éclat, onomatopée et oiseaux autour de la tête d'un combattant étourdi.
 
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Sounds = require(script.Parent.Sounds)
 local Streaks = require(script.Parent.Streaks)
+local StunBirds = require(script.Parent.StunBirds)
 local Ui = require(script.Parent.Ui)
 
 type Style = { Words: { string }, Color: Color3, Size: number }
@@ -75,25 +76,7 @@ local function burst(position: Vector3, style: Style)
 	Debris:AddItem(ball, 0.6)
 end
 
-local function stunStars(target: Model, duration: number)
-	local head = target:FindFirstChild("Head")
-	if not head then
-		return
-	end
-	local gui = billboard(head, "★ ★ ★", Color3.fromRGB(255, 225, 70), 2)
-	gui.Size = UDim2.fromScale(4, 1.2)
-	gui.Parent = head
-	local label = gui:FindFirstChildOfClass("TextLabel") :: TextLabel
-	label.Rotation = -12
-	TweenService:Create(
-		label,
-		TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ Rotation = 12 }
-	):Play()
-	Debris:AddItem(gui, duration)
-end
-
--- `target` : celui qui voit les étoiles, si ce coup étourdit. `attacker` : son effet de coup donne les couleurs.
+-- `target` : celui qui voit les oiseaux, si ce coup étourdit. `attacker` : son effet de coup donne les couleurs.
 function Effects.impact(position: Vector3, kind: string, target: Model?, attacker: Model?)
 	local style = STYLES[kind]
 	if not style then
@@ -105,9 +88,9 @@ function Effects.impact(position: Vector3, kind: string, target: Model?, attacke
 	end
 	Sounds.playAt(kind, position)
 	if target and kind == "WallStun" then
-		stunStars(target, Config.Combat.WallStunDuration)
+		StunBirds.play(target, Config.Combat.WallStunDuration)
 	elseif target and kind == "Countered" then
-		stunStars(target, Config.Combat.CounterStun)
+		StunBirds.play(target, Config.Combat.CounterStun)
 	end
 end
 

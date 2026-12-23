@@ -56,6 +56,11 @@ function LocalFighter.isStunned(): boolean
 	return Workspace:GetServerTimeNow() < (LocalFighter.get("StunnedUntil") or 0)
 end
 
+-- Secondes d'étourdissement restantes
+function LocalFighter.stunLeft(): number
+	return math.max(0, (LocalFighter.get("StunnedUntil") or 0) - Workspace:GetServerTimeNow())
+end
+
 function LocalFighter.isHeavilyStunned(): boolean
 	return LocalFighter.isStunned() and LocalFighter.get("HeavyStun") == true
 end

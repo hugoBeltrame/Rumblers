@@ -34,6 +34,7 @@ Config.Camera = {
 	ThirdPersonDistance = 9,
 	ThirdPersonShoulder = 1.75,
 	RunArmsDrop = 1, -- en courant, les bras descendent de ça sur l'écran du joueur, pour ne pas cacher la vue
+	StunArmsDrop = 0.9, -- pareil quand on est étourdi
 	CrouchDrop = 1.4, -- de combien la caméra descend accroupi ou en glissade
 	WallRunTilt = 10, -- inclinaison en degrés
 }
@@ -269,7 +270,20 @@ Config.Scene = {
 	BodyLightTime = 4, -- temps pendant lequel les projecteurs restent sur le corps
 	BodyLightBrightness = 0.4, -- partagée entre les projecteurs braqués sur lui
 	ConfettiCount = 120,
-	JumpHeight = 2.2, -- le public saute au K.O.
+}
+
+-- Les supporters des gradins (dessinés seulement sur l'écran du joueur)
+Config.Supporters = {
+	Kinds = 6, -- modèles Supporter1 à Supporter6
+	Size = 0.95,
+	ViewDistance = 260, -- au-delà, les places restent vides
+	NearDistance = 90, -- plus loin, moins d'images par seconde
+	LightEvery = 30, -- un supporter sur 30 éclaire ses voisins
+	LightBrightness = 0.9,
+	LightRange = 34,
+	TouchShare = 0.55, -- part des places occupées sur téléphone et tablette
+	SearchTime = 0.2,
+	PerSearch = 30, -- nouveaux supporters à chaque recherche
 }
 
 Config.Crowd = {
@@ -284,7 +298,7 @@ Config.Crowd = {
 Config.HitVolume = 0.35 -- volume de tous les sons de combat ensemble (0 à 1)
 
 Config.Music = {
-	Volume = 0.03,
+	Volume = 0.042,
 	DuckTime = 2.5, -- secondes de musique plus basse après un K.O.
 	DuckedShare = 0.6, -- ce qu'il reste du volume pendant ce temps
 	FadeSpeed = 3, -- plus grand = le volume change plus vite

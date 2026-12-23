@@ -39,6 +39,7 @@ local CameraController = {
 	tilt = 0,
 	drop = 0,
 	fieldOfView = ClientSettings.values.FieldOfView,
+	dizzy = 0, -- de 0 à 1 : la vue tangue doucement, quand on est étourdi (changé par ScreenEffects)
 	paused = false, -- vrai pendant l'ouverture d'une caisse
 }
 
@@ -107,7 +108,11 @@ local function afterCamera(dt: number)
 	local strength = tremorStrength()
 	local time = os.clock() * 24
 	local wobble = Vector3.new(math.noise(time, 0.5), math.noise(time, 10.5), math.noise(time, 20.5)) * 2 * strength
-	local turn = punch + wobble
+	-- Lent exprès : on se sent sonné, sans avoir le mal de mer.
+	local sway = CameraController.dizzy * ClientSettings.values.Shake / 100
+	local turn = punch
+		+ wobble
+		+ Vector3.new(math.sin(os.clock() * 4.2) * 1.2, math.sin(os.clock() * 2.6) * 2, math.sin(os.clock() * 3.3) * 5) * sway
 
 	cleanCFrame = camera.CFrame
 	camera.CFrame *= EYE
@@ -151,14 +156,16 @@ local function afterCamera(dt: number)
 	end
 end
 
--- Baisse le buste et les bras pendant la course. Seul ce joueur le voit : les autres voient l'animation entière.
+-- Baisse le buste et les bras pendant la course, et quand on se tient la tête : sinon ils cachent tout l'écran. Seul ce joueur le voit : les autres voient l'animation entière.
 local function lowerArms(dt: number)
 	local current = LocalFighter.current
 	local waist = current and current.Character:FindFirstChild("Waist", true)
 	if not current or not waist then
 		return
 	end
-	local wanted = if current.Animations:isOnlyLoop("Run") then settings.RunArmsDrop else 0
+	local wanted = if current.Animations:isOnlyLoop("Run") then settings.RunArmsDrop
+		elseif CameraController.dizzy > 0.1 then settings.StunArmsDrop
+		else 0
 	armsDrop += (wanted - armsDrop) * (1 - math.exp(-18 * dt))
 	if armsDrop > 0.01 and (waist:IsA("AnimationConstraint") or waist:IsA("Motor6D")) then
 		local joint = waist :: AnimationConstraint
