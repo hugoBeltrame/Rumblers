@@ -15,3 +15,10 @@ vrai match de bots, puis on le rejoue image par image avec une caméra libre.
 7. `scen.js` et `mk.js` écrivent les scénarios `v_nom.json`, puis `bash lot.sh nom` monte et exporte (coupes à 110 BPM).
    Il faut `mus.npy` (la musique du jeu, 44100 Hz, stéréo) à côté des scripts.
 8. À la fin : supprimer `TikKitTemp`, remettre `Servers`, retirer l'appareil, remettre la qualité sur Automatic.
+
+## Vidéo 9 : « ce jeu en 15 secondes »
+
+- `Scenes15s.luau` : les scènes et le tournage, bloc par bloc, à lancer en Play.
+- `prends2.js dossier numéro` : récupère toutes les captures à partir d'un numéro, dans l'ordre.
+- `scen.js` contient le montage (`tiktok_9_en_15_secondes`). On peut monter les premières parties pendant que la fin se filme (`film2.py -- images v_NOM.json début fin`).
+- La lumière n'est calculée qu'autour du personnage du joueur : il suit la caméra, avec 3,4 s d'attente après chaque changement de lieu.
