@@ -25,7 +25,6 @@ local QuestMenu = {}
 
 function QuestMenu.toggle() end
 function QuestMenu.close() end
-function QuestMenu.openPass() end
 
 -- Combien de quêtes sont finies mais pas encore récupérées.
 function QuestMenu.ready(): number
@@ -140,9 +139,6 @@ function QuestMenu.start(gui: ScreenGui)
 		else
 			menu.setOpen(true)
 		end
-	end
-	function QuestMenu.openPass()
-		menu.openPage("Passe")
 	end
 	function QuestMenu.close()
 		menu.setOpen(false)

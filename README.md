@@ -135,11 +135,12 @@ Les fichiers sont dans `sons/` (sources : `sons/CREDITS.md`). Pour les entendre 
 dans Roblox avec le compte qui publie le jeu, puis coller leurs numéros dans `src/shared/SoundIds.luau` (`Crowd...`).
 L'annonceur n'a besoin d'aucun fichier : c'est la voix de synthèse de Roblox.
 
-## La musique de combat
+## La musique
 
 C'est « Brute Force » (`sons/musique_combat.mp3`). Elle baisse quelques secondes après un K.O. pour laisser parler
 l'annonceur. L'importer dans Roblox, puis coller son numéro dans `SoundIds.luau` (`Music1`). Avec plusieurs morceaux
 (`Music2`, `Music3`...), le jeu en tire un au hasard à chaque duel.
+Au lobby, elle joue un peu moins fort (`Config.Music.LobbyShare`).
 Chaque joueur règle son volume avec P, « Musique (%) ».
 
 ## Les groupes
@@ -169,7 +170,7 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Inspecter ses gants (animation spéciale pour les gants premium) | F | L1 |
 | Menu de groupe | G | flèche haut |
 | Inventaire / boutique / quêtes et passe | T / B / K | |
-| Échanger avec un joueur (lobby) | V | |
+| Échanger avec un joueur (page ÉCHANGER du menu de groupe) | V | |
 | Tableau des scores : dégâts, kills, morts, K/D (en match) | Tab maintenu | flèche droite |
 | Wall run | sauter le long d'un mur en avançant | |
 | Jump pad (orange) | marcher dessus | marcher dessus |

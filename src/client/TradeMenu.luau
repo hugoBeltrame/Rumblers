@@ -1,5 +1,6 @@
 --!strict
--- Les échanges entre joueurs : à qui demander, les demandes reçues, et la table où chacun pose ses objets.
+-- Les échanges entre joueurs : à qui demander (page ÉCHANGER du menu de groupe), les demandes reçues, et la table où
+-- chacun pose ses objets, qui s'ouvre toute seule.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -34,26 +35,61 @@ type State = { Invites: { Invite }, Session: Session?, Message: string?, Receive
 
 local TradeMenu = {}
 
-function TradeMenu.toggle() end
 function TradeMenu.close() end
 
 local state: State = { Invites = {} }
+local message = ""
+local received: { string } = {}
+local listeners: { () -> () } = {}
+
+function TradeMenu.onChanged(listener: () -> ())
+	table.insert(listeners, listener)
+end
+
+function TradeMenu.trading(): boolean
+	return state.Session ~= nil
+end
+
+function TradeMenu.forget()
+	message, received = "", {}
+end
+
+-- La page ÉCHANGER du menu de groupe.
+function TradeMenu.drawPage(page: Ui.Menu)
+	local mine = Progression.state
+	page.row(0, if message ~= "" then message else "Choisis avec qui échanger tes objets de caisse", true)
+	if mine and not mine.Trading then
+		page.row(1, "Les échanges ne sont pas disponibles pour ton compte.", true)
+		return
+	end
+	local count = 0
+	for order, player in Players:GetPlayers() do
+		if player ~= Players.LocalPlayer then
+			count += 1
+			local frame = page.row(10 + order, player.DisplayName)
+			Ui.button(frame, "Demander", UDim2.new(1, -138, 0, 6), UDim2.fromOffset(130, 34), Ui.GREEN, function()
+				TradeRequest:FireServer("Invite", player.UserId)
+			end)
+		end
+	end
+	if count == 0 then
+		page.row(10, "Personne d'autre sur ce serveur", true)
+	end
+	page.row(100, "Les pièces et les objets des niveaux ou du passe ne s'échangent pas.", true)
+end
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
 function TradeMenu.start(gui: ScreenGui)
-	local localPlayer = Players.LocalPlayer
 	local menu: Ui.Menu
-	local message = ""
-	local received: { string } = {}
 	local acceptLabel: TextLabel? = nil -- change tout seul avec le compte à rebours
 
-	local function drawPlayers()
-		menu.title.Text = "ÉCHANGER"
-		local mine = Progression.state
-		menu.row(0, if message ~= "" then message else "Choisis avec qui échanger tes objets de caisse", true)
+	-- L'échange est fini, ou annulé.
+	local function drawResult()
+		menu.title.Text = "ÉCHANGE"
+		menu.row(0, message, true)
 		if #received > 0 then
 			menu.row(1, "Tu as reçu :", true)
 			local grid = SkinCards.grid(menu, 2, #received, 4)
@@ -62,24 +98,6 @@ function TradeMenu.start(gui: ScreenGui)
 				SkinCards.item(grid, order, item, { Caption = Cosmetics.RARITIES[item.Rarity].Name, Still = true })
 			end
 		end
-		if mine and not mine.Trading then
-			menu.row(3, "Les échanges ne sont pas disponibles pour ton compte.", true)
-			return
-		end
-		local count = 0
-		for order, player in Players:GetPlayers() do
-			if player ~= localPlayer then
-				count += 1
-				local frame = menu.row(10 + order, player.DisplayName)
-				Ui.button(frame, "Demander", UDim2.new(1, -138, 0, 6), UDim2.fromOffset(130, 34), Ui.GREEN, function()
-					TradeRequest:FireServer("Invite", player.UserId)
-				end)
-			end
-		end
-		if count == 0 then
-			menu.row(10, "Personne d'autre sur ce serveur", true)
-		end
-		menu.row(100, "Les pièces et les objets des niveaux ou du passe ne s'échangent pas.", true)
 	end
 
 	-- Une moitié de la table : quatre places.
@@ -174,7 +192,7 @@ function TradeMenu.start(gui: ScreenGui)
 		Color = Ui.BLUE,
 		OnToggle = function(open)
 			if not open then
-				message, received = "", {}
+				TradeMenu.forget()
 				if state.Session then
 					TradeRequest:FireServer("Cancel")
 				end
@@ -185,18 +203,13 @@ function TradeMenu.start(gui: ScreenGui)
 		if state.Session and Progression.state then
 			drawSession(state.Session, Progression.state)
 		else
-			drawPlayers()
+			drawResult()
 		end
 	end)
-	TradeMenu.toggle = menu.toggle
 	function TradeMenu.close()
 		menu.setOpen(false)
 	end
 	Progression.onChanged(menu.refresh)
-	Players.PlayerAdded:Connect(menu.refresh)
-	Players.PlayerRemoving:Connect(function()
-		task.defer(menu.refresh)
-	end)
 
 	-- Demande reçue, à droite. Mêmes touches que pour les groupes.
 	local toast = Ui.panel(gui, UDim2.new(1, -20, 0, 210), UDim2.fromOffset(320, 114), Ui.GREEN)
@@ -253,6 +266,9 @@ function TradeMenu.start(gui: ScreenGui)
 			menu.setOpen(true)
 		else
 			menu.refresh()
+		end
+		for _, listener in listeners do
+			listener()
 		end
 	end)
 

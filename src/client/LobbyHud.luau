@@ -72,15 +72,9 @@ function LobbyHud.toggleQuests()
 	end
 end
 
-function LobbyHud.togglePass()
-	if canOpen() then
-		QuestMenu.openPass()
-	end
-end
-
 function LobbyHud.toggleTrade()
 	if canOpen() then
-		TradeMenu.toggle()
+		PartyHud.toggleTrade()
 	end
 end
 
@@ -100,7 +94,7 @@ local function navButton(
 	x: number,
 	run: () -> ()
 ): NavButton
-	local item = Ui.button(parent, "", UDim2.fromOffset(x, 8), UDim2.fromOffset(118, 84), Ui.BLUE, run)
+	local item = Ui.button(parent, "", UDim2.fromOffset(x, 8), UDim2.fromOffset(124, 84), Ui.BLUE, run)
 	local stroke = item:FindFirstChildOfClass("UIStroke")
 	if stroke then
 		NeonFx.runBorder(stroke, Ui.BLUE, Ui.SKY, 70)
@@ -125,24 +119,22 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	bar.Name = "Barre"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -16)
-	bar.Size = UDim2.fromOffset(1020, 100)
+	bar.Size = UDim2.fromOffset(824, 100)
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
-	Ui.autoScale(bar, Vector2.new(1460, 1)) -- laisse la place des pouces sur tablette
+	Ui.autoScale(bar, Vector2.new(1270, 1)) -- laisse la place des pouces sur tablette
 	local nav = {
 		navButton(bar, "Groupe", "GROUPE", "Groupe", 0, function()
 			PartyHud.toggle()
 		end),
-		navButton(bar, "Echange", "ÉCHANGE", "Echanger", 128, LobbyHud.toggleTrade),
-		navButton(bar, "Inventaire", "INVENTAIRE", "Inventaire", 256, LobbyHud.toggleInventory),
-		navButton(bar, "Boutique", "BOUTIQUE", "Boutique", 646, LobbyHud.toggleShop),
-		navButton(bar, "Chef", "PASSE", "", 774, LobbyHud.togglePass),
-		navButton(bar, "Reglages", "RÉGLAGES", "P", 902, toggleSettings),
+		navButton(bar, "Inventaire", "INVENTAIRE", "Inventaire", 144, LobbyHud.toggleInventory),
+		navButton(bar, "Boutique", "BOUTIQUE", "Boutique", 556, LobbyHud.toggleShop),
+		navButton(bar, "Reglages", "RÉGLAGES", "P", 700, toggleSettings),
 	}
 	local _, playLabel = Ui.mainButton(
 		bar,
 		"JOUER",
-		UDim2.fromOffset(386, 0),
+		UDim2.fromOffset(288, 0),
 		UDim2.fromOffset(248, 92),
 		36,
 		function()
@@ -293,7 +285,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		end
 		if lobby then
 			for _, button in nav do
-				button.Label.Text = if keyboard and button.Key ~= "" then `{button.Title} [{keyOf(button.Key)}]` else button.Title
+				button.Label.Text = if keyboard then `{button.Title} [{keyOf(button.Key)}]` else button.Title
 			end
 			playLabel.Text = if keyboard then `JOUER [{keyOf("Jouer")}]` else "JOUER"
 			local count = statValue("Victoires")

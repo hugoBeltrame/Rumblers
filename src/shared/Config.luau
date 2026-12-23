@@ -298,6 +298,7 @@ Config.HitVolume = 0.35 -- volume de tous les sons de combat ensemble (0 à 1)
 
 Config.Music = {
 	Volume = 0.042,
+	LobbyShare = 0.7, -- au lobby : 0.7 = 70 % du volume des combats
 	DuckTime = 2.5, -- secondes de musique plus basse après un K.O.
 	DuckedShare = 0.6, -- ce qu'il reste du volume pendant ce temps
 	FadeSpeed = 3, -- plus grand = le volume change plus vite

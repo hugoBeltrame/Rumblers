@@ -54,7 +54,7 @@ local KEY_GROUPS: { KeyGroup } = {
 		{ Title = "Inventaire", Action = "Inventaire", Pad = "En bas", Touch = "En bas" },
 		{ Title = "Boutique", Action = "Boutique", Pad = "En bas", Touch = "En bas" },
 		{ Title = "Quêtes, passe et niveau", Action = "Quetes", Pad = "En haut", Touch = "En haut" },
-		{ Title = "Échanger", Action = "Echanger", Pad = "En bas", Touch = "En bas" },
+		{ Title = "Échanger", Action = "Echanger", Pad = "Menu Groupe", Touch = "Menu Groupe" },
 		{ Title = "Tableau des scores (en match)", Action = "Tableau", Pad = "Flèche droite", Touch = "En haut" },
 		{ Title = "Groupe", Action = "Groupe", Pad = "Flèche haut", Touch = "En bas" },
 		{ Title = "Entraînement ou lobby", Action = "Training", Pad = "Menu Jouer", Touch = "Menu Jouer" },

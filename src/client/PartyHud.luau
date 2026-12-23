@@ -1,5 +1,5 @@
 --!strict
--- Menu de groupe, invitations reçues et liste des membres.
+-- Menu de groupe (avec la page des échanges), invitations reçues et liste des membres.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -11,11 +11,13 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local NeonFx = require(script.Parent.NeonFx)
 local Place = require(script.Parent.Place)
+local TradeMenu = require(script.Parent.TradeMenu)
 local Ui = require(script.Parent.Ui)
 
 local PAGES: { Ui.Page } = {
 	{ Id = "Membres", Title = "MEMBRES", Icon = "Groupe" },
 	{ Id = "Inviter", Title = "INVITER", Icon = "Chef" },
+	{ Id = "Echanger", Title = "ÉCHANGER", Icon = "Echange" },
 }
 local TOAST_PLACE = UDim2.new(1, -20, 0, 86)
 
@@ -30,6 +32,7 @@ local PartyHud = {}
 
 -- Remplacé dans start
 function PartyHud.toggle() end
+function PartyHud.toggleTrade() end
 
 local state: State = { Members = {}, Invites = {} }
 local invitedUntil: { [number]: number } = {} -- invitations que j'ai envoyées
@@ -174,6 +177,10 @@ function PartyHud.start()
 				menu.row(100, "Tu es seul. Va dans INVITER pour jouer avec tes amis.", true)
 			end
 			return
+		elseif menu.page == "Echanger" then
+			menu.title.Text = "GROUPE  /  ÉCHANGER"
+			TradeMenu.drawPage(menu)
+			return
 		end
 
 		menu.title.Text = "GROUPE  /  INVITER"
@@ -203,7 +210,23 @@ function PartyHud.start()
 		end
 	end
 
-	menu = Ui.menu(gui, { Height = 440, Footer = 56, Pages = PAGES }, draw)
+	menu = Ui.menu(gui, {
+		Height = 440,
+		Footer = 56,
+		Pages = PAGES,
+		OnToggle = function(open)
+			if not open and not TradeMenu.trading() then
+				TradeMenu.forget()
+			end
+		end,
+	}, draw)
+	TradeMenu.onChanged(function()
+		if TradeMenu.trading() then
+			menu.setOpen(false) -- la table d'échange prend la place
+		else
+			menu.refresh()
+		end
+	end)
 	local function redraw()
 		redrawRoster()
 		menu.refresh()
@@ -224,6 +247,14 @@ function PartyHud.start()
 			menu.setOpen(false)
 		elseif not Place.inMatch then
 			menu.openPage(if #state.Members > 1 then "Membres" else "Inviter")
+		end
+	end
+
+	function PartyHud.toggleTrade()
+		if menu.isOpen() and menu.page == "Echanger" then
+			menu.setOpen(false)
+		elseif not Place.inMatch and not TradeMenu.trading() then
+			menu.openPage("Echanger")
 		end
 	end
 
