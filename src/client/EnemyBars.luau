@@ -1,5 +1,5 @@
 --!strict
--- La barre de vie au-dessus des autres combattants, et un flash quand ils sont touchés.
+-- La fine barre de vie au-dessus des autres combattants, et un flash quand ils sont touchés.
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -11,6 +11,8 @@ local Ui = require(script.Parent.Ui)
 
 local SEARCH_STEP = 0.5
 local MAX_DISTANCE = 90
+local BAR_SIZE = Vector2.new(50, 4) -- en pixels, de près
+local FAR_SIZE = 0.6 -- de loin, la barre rétrécit jusque-là
 local WHITE = Color3.new(1, 1, 1)
 local FLASH_COLORS: { [string]: Color3 } = {
 	Blocked = Color3.fromRGB(90, 180, 255),
@@ -23,8 +25,7 @@ type Bar = {
 	Gui: BillboardGui,
 	Fill: Frame,
 	Trail: Frame, -- la vie perdue, qui descend avec un peu de retard
-	Points: TextLabel,
-	Border: UIStroke,
+	Head: BasePart,
 	Flash: Highlight,
 	Shown: number,
 	Health: number, -- à l'image précédente
@@ -48,27 +49,15 @@ local function create(model: Model, humanoid: Humanoid, head: BasePart): Bar
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BarreDeVie"
 	gui.Adornee = head
-	gui.Size = UDim2.fromOffset(120, 16)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 2, 0)
+	gui.Size = UDim2.fromOffset(BAR_SIZE.X, BAR_SIZE.Y)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = MAX_DISTANCE
 	gui.ResetOnSpawn = false
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local back = strip(gui, Ui.INK, 1)
-	local border = Instance.new("UIStroke")
-	border.Color = Ui.PINK
-	border.Thickness = 2
-	border.Parent = back
-	local points = Instance.new("TextLabel")
-	points.Size = UDim2.fromScale(1, 1)
-	points.BackgroundTransparency = 1
-	points.FontFace = Ui.NUMBER_FONT
-	points.TextSize = 13
-	points.TextColor3 = WHITE
-	points.TextStrokeTransparency = 0.3
-	points.ZIndex = 4
-	points.Parent = back
+	back.BackgroundTransparency = 0.45
 
 	local flash = Instance.new("Highlight")
 	flash.Adornee = model
@@ -82,8 +71,7 @@ local function create(model: Model, humanoid: Humanoid, head: BasePart): Bar
 		Gui = gui,
 		Trail = strip(back, WHITE, 2),
 		Fill = strip(back, Ui.PINK, 3),
-		Points = points,
-		Border = border,
+		Head = head,
 		Flash = flash,
 		Shown = 1,
 		Health = humanoid.Health,
@@ -136,7 +124,6 @@ local function search()
 			continue
 		end
 		local color = if team and model:GetAttribute("Equipe") == team then Ui.BLUE else Ui.PINK
-		bar.Border.Color = color
 		bar.Fill.BackgroundColor3 = color
 	end
 end
@@ -176,10 +163,14 @@ function EnemyBars.start()
 			bar.Health = health
 			local share = math.clamp(health / math.max(1, bar.Humanoid.MaxHealth), 0, 1)
 			bar.Shown = if share >= bar.Shown then share else math.max(share, bar.Shown - dt * 0.6)
-			bar.Gui.Enabled = not knockedOut
+			-- Hors combat (lobby, entraînement), on ne la voit que sur quelqu'un de blessé.
+			bar.Gui.Enabled = not knockedOut and (share < 1 or model:GetAttribute("Equipe") ~= nil)
+			local camera = Workspace.CurrentCamera
+			local distance = if camera then (camera.CFrame.Position - bar.Head.Position).Magnitude else 0
+			local size = math.clamp(1.15 - distance / 70, FAR_SIZE, 1)
+			bar.Gui.Size = UDim2.fromOffset(BAR_SIZE.X * size, math.max(3, BAR_SIZE.Y * size))
 			bar.Fill.Size = UDim2.fromScale(share, 1)
 			bar.Trail.Size = UDim2.fromScale(bar.Shown, 1)
-			bar.Points.Text = tostring(math.ceil(health))
 		end
 	end)
 end
