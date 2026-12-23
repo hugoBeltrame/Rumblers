@@ -14,7 +14,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local CrateAnimations = require(ReplicatedStorage.Shared.CrateAnimations)
 local Models = require(ReplicatedStorage.Shared.Models)
 local CameraController = require(script.Parent.CameraController)
-local Finishers = require(script.Parent.Finishers)
+local Preview = require(script.Parent.Preview)
 local Shockwave = require(script.Parent.Shockwave)
 local Skins = require(script.Parent.Skins)
 local Sounds = require(script.Parent.Sounds)
@@ -23,6 +23,7 @@ local Ui = require(script.Parent.Ui)
 local CENTER = CFrame.new(0, 3000, 0) -- le devant de la scène est vers -z
 local WHITE = Color3.new(1, 1, 1)
 local VOLUME = 0.5
+local DEMO_DELAY = 1.1 -- pour un finisher ou un effet, le mannequin arrive peu après la révélation
 -- Le point autour duquel le couvercle tourne. Sans charnière, il se soulève et tourne sur lui-même.
 local HINGES: { [string]: Vector3 } = {
 	CaisseLaiton = Vector3.new(0, 2, 1.4),
@@ -199,7 +200,6 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 	front.Parent = stage
 	local key = Instance.new("PointLight")
 	key.Range = 34
-	key.Brightness = 2.4
 	key.Parent = front
 	local charge = emitter(anchor, rarity.Color, {
 		Speed = NumberRange.new(-9, -6),
@@ -279,6 +279,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 	local shake = 0
 	local lastTurn = 0
 	local answer: string? = nil
+	local demoAt: number? = nil -- finisher ou effet : l'instant où le mannequin remplace la caisse
 
 	local function reveal()
 		revealed = true
@@ -307,9 +308,6 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 		end
 		lamp.Color = rarity.Color
 		Sounds.play(show.Sound, VOLUME)
-		if item.Kind == "Finisher" then
-			task.delay(1, Finishers.play, item.Id, CENTER.Position + Vector3.new(0, 2.7, 6))
-		end
 		card.Visible = true
 		card.Position = UDim2.new(0.5, 0, 1, 160)
 		TweenService:Create(card, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.25), {
@@ -321,6 +319,9 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 		local height = sample(tracks.Hauteur, time, 0)
 		local turn = sample(tracks.Tour, time, 0)
 		local size = sample(tracks.Taille, time, 1)
+		if demoAt then
+			size *= math.max(1 - (time - demoAt) / 0.25, 0.01)
+		end
 		local squash = sample(tracks.Ecrase, time, 1)
 		local open = sample(tracks.Ouvert, time, 0)
 		local fly = sample(tracks.Vol, time, 0)
@@ -341,7 +342,8 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 			piece.Part.Size = piece.Size * scale
 			piece.Part.CFrame = base * (if piece.Lid then lid * offset else offset)
 		end
-		lamp.Brightness = 0.6 + sample(tracks.Lumiere, time, 0) * 2
+		lamp.Brightness = 0.6 + (if demoAt then 0 else sample(tracks.Lumiere, time, 0) * 2)
+		key.Brightness = if demoAt then 1.4 else 2.4 -- le mannequin est clair : moins de lumière
 		charge.Enabled = not revealed and time > 0.6 and show.Beams > 0
 		if math.abs(turn - lastTurn) > 90 then
 			lastTurn = turn
@@ -351,7 +353,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 		local prizeHeight = sample(tracks.Skin, time, 0)
 		local prizeSize = sample(tracks.SkinTaille, time, 0)
 		for index, prize in prizes do
-			if prizeSize <= 0.02 then
+			if prizeSize <= 0.02 or demoAt then
 				prize:PivotTo(CENTER * CFrame.new(0, -30, 0))
 				continue
 			end
@@ -384,6 +386,12 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 		if not revealed and time >= animation.Eclat then
 			reveal()
 		end
+		if revealed and not demoAt and item.Kind ~= "Gants" and time >= animation.Eclat + DEMO_DELAY then
+			demoAt = time
+			Shockwave.ring(CENTER.Position + Vector3.new(0, 0.1, 0), 12, 0.5, rarity.Color, stage)
+			local base = CENTER * CFrame.new(0, Preview.HEIGHT, 0) * CFrame.Angles(0, math.rad(50), 0)
+			Preview.run(stage, base, item, camera.CFrame)
+		end
 		if item.Arc and revealed then
 			glow.Color = Color3.fromHSV(time / 3 % 1, 0.8, 1)
 		end
@@ -395,7 +403,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 			then Vector3.zero
 			else Vector3.new(math.noise(time * 18, 1), math.noise(time * 18, 9), 0) * shake
 		local eye = CENTER * CFrame.Angles(0, math.sin(time * 0.35) * 0.18, 0) * CFrame.new(0, 5.2, -distance)
-		local target = CENTER.Position + Vector3.new(0, if revealed then 1.5 else 2, 0)
+		local target = CENTER.Position + Vector3.new(0, if demoAt then 2 elseif revealed then 1.5 else 2, 0)
 		local wanted = CFrame.lookAt(eye.Position + wobble, target + wobble)
 		camera.CFrame = if time < 0.1 then wanted else camera.CFrame:Lerp(wanted, 1 - math.exp(-8 * dt))
 		camera.FieldOfView = 50

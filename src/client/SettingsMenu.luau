@@ -39,6 +39,7 @@ local KEY_GROUPS: { KeyGroup } = {
 		{ Title = "Blocage (2 s maximum)", Action = "Garde", Pad = "L2", Touch = "Garde" },
 		{ Title = "Frontkick, impact au sol en l'air", Action = "Kick", Pad = "X", Touch = "Kick" },
 		{ Title = "Dash", Action = "Esquive", Pad = "R1", Touch = "Dash" },
+		{ Title = "Inspecter ses gants", Action = "Inspecter", Pad = "L1", Touch = "Gants" },
 	} },
 	{ Title = "BOUGER", Lines = {
 		{ Title = "S'accroupir et glisser", Action = "Accroupi", Pad = "B", Touch = "Glisse" },

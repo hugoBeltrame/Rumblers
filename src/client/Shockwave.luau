@@ -38,11 +38,11 @@ function Shockwave.newCylinder(height: number, width: number, position: Vector3,
 	return part
 end
 
--- Un disque plat qui grandit jusqu'à `width` studs en s'effaçant.
-function Shockwave.ring(position: Vector3, width: number, duration: number, color: Color3)
+-- Un disque plat qui grandit jusqu'à `width` studs en s'effaçant. `parent` : une vitrine, au lieu de la map.
+function Shockwave.ring(position: Vector3, width: number, duration: number, color: Color3, parent: Instance?)
 	local ring = Shockwave.newCylinder(0.2, 3, position, color)
 	ring.Transparency = 0.45
-	ring.Parent = Workspace
+	ring.Parent = parent or Workspace
 	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(ring, info, { Size = Vector3.new(0.2, width, width), Transparency = 1 }):Play()
 	Debris:AddItem(ring, duration + 0.1)

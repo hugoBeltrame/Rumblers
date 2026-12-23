@@ -38,6 +38,12 @@ local AnimationIds = {
 	GroundSlam = 96638307663301, -- coup de pied vers le sol : pose tenue pendant la chute, en boucle
 	GroundSlamLand = 139926496947253, -- l'impact au sol
 
+	-- Inspection des gants (touche F), haut du corps seul. Les gants premium ont chacun la leur (voir Inspections.luau).
+	Inspect = 104992167709478,
+	InspectDragon = 115972367437456,
+	InspectAnge = 133479256832813,
+	InspectCristal = 115164943837968,
+
 	-- Défense et réactions
 	BlockHold = 71972532465592, -- en boucle
 	BlockHit = 114121856487229,

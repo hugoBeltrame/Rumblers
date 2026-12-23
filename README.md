@@ -115,10 +115,11 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Double saut | Espace en l'air | A |
 | Réglages | P | flèche bas |
 | Choisir un mode de jeu | J | Y |
-| Zone d'entraînement / retour au lobby | T | menu Jouer |
+| Zone d'entraînement / retour au lobby | L | menu Jouer |
 | Liste des touches (réglages, page Touches) | H | |
+| Inspecter ses gants (animation spéciale pour les gants premium) | F | L1 |
 | Menu de groupe | G | flèche haut |
-| Inventaire / boutique / quêtes | I ou V / B / K | |
+| Inventaire / boutique / quêtes | T / B / K | |
 | Wall run | sauter le long d'un mur en avançant | |
 | Barre (orange) | sauter dessous, puis encore Espace près d'elle | A |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |

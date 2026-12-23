@@ -34,12 +34,13 @@ PlayerSettings.Actions = {
 	{ Name = "Esquive", Key = "Q" },
 	{ Name = "Accroupi", Key = "C" },
 	{ Name = "Sprint", Key = "LeftShift" },
+	{ Name = "Inspecter", Key = "F" },
 	{ Name = "Groupe", Key = "G" },
 	{ Name = "Jouer", Key = "J" },
-	{ Name = "Inventaire", Key = "I" },
+	{ Name = "Inventaire", Key = "T" },
 	{ Name = "Boutique", Key = "B" },
 	{ Name = "Quetes", Key = "K" },
-	{ Name = "Training", Key = "T" },
+	{ Name = "Training", Key = "L" },
 	{ Name = "Touches", Key = "H" },
 }
 

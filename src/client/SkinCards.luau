@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Models = require(ReplicatedStorage.Shared.Models)
+local Preview = require(script.Parent.Preview)
 local Skins = require(script.Parent.Skins)
 local Ui = require(script.Parent.Ui)
 
@@ -22,6 +23,7 @@ export type Options = {
 local SkinCards = {}
 SkinCards.GOLD = GOLD
 SkinCards.HEIGHT = 178
+SkinCards.DEMO_HEIGHT = 236 -- finishers et effets : il faut de la place pour voir l'animation, 3 par ligne
 
 -- Une grille de `columns` colonnes, assez haute pour `count` cartes.
 function SkinCards.grid(menu: Ui.Menu, order: number, count: number, columns: number, height: number?): Frame
@@ -52,29 +54,7 @@ local function picture(parent: Instance, item: Cosmetics.Item, dark: boolean?)
 		Skins.viewport(parent, Skins.glove(item, "D"), UDim2.new(0, 6, 0, 8), UDim2.new(1, -12, 1, -66), Skins.GLOVE_TURN, dark)
 		return
 	end
-	local colors = Skins.colors(item)
-	local halo = Instance.new("Frame")
-	halo.AnchorPoint = Vector2.new(0.5, 0.5)
-	halo.Position = UDim2.new(0.5, 0, 0.5, -26)
-	halo.Size = UDim2.fromOffset(84, 84)
-	halo.BackgroundColor3 = if dark then Ui.ROW else Color3.new(1, 1, 1)
-	halo.BorderSizePixel = 0
-	Ui.round(halo, UDim.new(0.5, 0))
-	if not dark then
-		local shade = Instance.new("UIGradient")
-		shade.Color = if item.Arc
-			then ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0.7, 1)),
-				ColorSequenceKeypoint.new(0.33, Color3.fromHSV(0.33, 0.7, 1)),
-				ColorSequenceKeypoint.new(0.66, Color3.fromHSV(0.6, 0.7, 1)),
-				ColorSequenceKeypoint.new(1, Color3.fromHSV(0.85, 0.7, 1)),
-			})
-			else ColorSequence.new(colors[1], colors[2])
-		shade.Rotation = 60
-		shade.Parent = halo
-	end
-	Ui.icon(halo, if item.Kind == "Finisher" then "KO" else "Effet", UDim2.fromOffset(18, 18), 48, Ui.INK)
-	halo.Parent = parent
+	Preview.viewport(parent, item, UDim2.new(0, 6, 0, 6), UDim2.new(1, -12, 1, -62), dark)
 end
 
 function SkinCards.item(parent: Instance, order: number, item: Cosmetics.Item, options: Options): TextButton

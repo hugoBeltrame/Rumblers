@@ -3,7 +3,6 @@
 -- ici, il y a la manette. Les boutons du téléphone sont dans TouchButtons.luau.
 
 local ContextActionService = game:GetService("ContextActionService")
-local UserInputService = game:GetService("UserInputService")
 
 local ClientSettings = require(script.Parent.ClientSettings)
 local CombatController = require(script.Parent.CombatController)
@@ -86,6 +85,11 @@ local BINDINGS: { Binding } = {
 		end,
 	},
 	{
+		Name = "Inspecter",
+		Gamepad = Enum.KeyCode.ButtonL1,
+		Run = onPress(CombatController.inspect),
+	},
+	{
 		Name = "Groupe",
 		Gamepad = Enum.KeyCode.DPadUp,
 		Run = onPress(function()
@@ -98,6 +102,10 @@ local BINDINGS: { Binding } = {
 		Run = onPress(function()
 			LobbyHud.togglePlay()
 		end),
+	},
+	{
+		Name = "Inventaire",
+		Run = onPress(LobbyHud.toggleInventory),
 	},
 	{
 		Name = "Boutique",
@@ -173,15 +181,6 @@ function Controls.setup()
 			end
 		end)
 	end
-	-- L'inventaire est lu directement au clavier : la caméra de Roblox utilise aussi la touche I.
-	UserInputService.InputBegan:Connect(function(input)
-		-- V marche aussi, sauf si le joueur l'a donné à une autre action.
-		local wanted = input.KeyCode == ClientSettings.inputOf("Inventaire")
-			or input.KeyCode == Enum.KeyCode.V and not isUsed("V")
-		if active and wanted and not UserInputService:GetFocusedTextBox() then
-			LobbyHud.toggleInventory()
-		end
-	end)
 	Controls.start()
 end
 

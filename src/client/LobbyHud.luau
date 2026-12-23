@@ -11,6 +11,7 @@ local ClientSettings = require(script.Parent.ClientSettings)
 local CrateOpening = require(script.Parent.CrateOpening)
 local EndScreen = require(script.Parent.EndScreen)
 local InventoryMenu = require(script.Parent.InventoryMenu)
+local Inspections = require(script.Parent.Inspections)
 local NeonFx = require(script.Parent.NeonFx)
 local PartyHud = require(script.Parent.PartyHud)
 local Place = require(script.Parent.Place)
@@ -241,7 +242,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 			QuestMenu.close()
 			CrateOpening.stop()
 		end
-		bar.Visible = lobby
+		bar.Visible = lobby and not Inspections.active -- le bouton JOUER cacherait les gants
 		stats.Visible = lobby
 		wallet.Visible = lobby
 		small.Visible = zone or (match and Ui.isTouch() and not EndScreen.visible)

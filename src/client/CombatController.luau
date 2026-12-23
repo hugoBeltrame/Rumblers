@@ -15,6 +15,7 @@ local CameraController = require(script.Parent.CameraController)
 local Crowd = require(script.Parent.Crowd)
 local Effects = require(script.Parent.Effects)
 local EnemyBars = require(script.Parent.EnemyBars)
+local Inspections = require(script.Parent.Inspections)
 local KnockOutEffects = require(script.Parent.KnockOutEffects)
 local LocalFighter = require(script.Parent.LocalFighter)
 local MovementController = require(script.Parent.MovementController)
@@ -58,6 +59,7 @@ local blockSent = false
 local blockSentAt = 0
 local blockUntil = 0
 local blockReadyAt = 0
+local inspecting: string? = nil
 local buffered: { Run: () -> (), Expires: number }? = nil
 
 local function canAct(): boolean
@@ -257,6 +259,16 @@ function CombatController.dodge()
 	end)
 end
 
+-- Regarder ses gants, ou ses mains nues. N'importe quelle action la coupe ; permis aussi pendant le décompte.
+function CombatController.inspect()
+	local current = LocalFighter.current
+	local busy = attack ~= nil or charging or blockSent or MovementController.mode == "Dodge"
+	if current and not busy and not LocalFighter.isStunned() and not LocalFighter.isKnockedOut() then
+		inspecting = Inspections.nameFor(current.Character)
+		current.Animations:play(inspecting :: string)
+	end
+end
+
 -- Pour l'interface : 0 = pas de charge, 1 = maximum
 function CombatController.chargeAlpha(): number
 	return if charging and pressedAt then CombatRules.chargeAlpha(os.clock() - pressedAt) else 0
@@ -332,6 +344,10 @@ local function updateBlock(current: LocalFighter.Current, now: number)
 		sendBlock(true) -- le serveur avait refusé, on redemande
 	end
 	ScreenEffects.blocking = blockSent
+	if inspecting and (blockSent or charging) then
+		current.Animations:stopAction(inspecting)
+		inspecting = nil
+	end
 	current.Animations:setHold("BlockHold", blockSent)
 	current.Animations:setHold("ChargeHold", charging)
 end

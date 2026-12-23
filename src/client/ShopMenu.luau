@@ -181,7 +181,8 @@ function ShopMenu.start(gui: ScreenGui)
 		end
 		local content = Cosmetics.contentOf(crate.Id)
 		menu.row(2, "Dedans, un de ces objets au hasard. Un double te rend des pièces.", true)
-		local grid = SkinCards.grid(menu, 3, #content, 4)
+		local demo = content[1].Kind ~= "Gants"
+		local grid = SkinCards.grid(menu, 3, #content, if demo then 3 else 4, if demo then SkinCards.DEMO_HEIGHT else nil)
 		for order, item in content do
 			local owned = state.Owned[item.Id] ~= nil
 			SkinCards.item(grid, order, item, {

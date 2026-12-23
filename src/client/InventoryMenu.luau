@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local ClientSettings = require(script.Parent.ClientSettings)
 local Progression = require(script.Parent.Progression)
 local SkinCards = require(script.Parent.SkinCards)
 local Ui = require(script.Parent.Ui)
@@ -13,8 +14,7 @@ local PAGES: { Ui.Page } = {
 	{ Id = "Finisher", Title = "FINISHERS", Icon = "KO" },
 	{ Id = "Effet", Title = "EFFETS", Icon = "Effet" },
 }
-local NOTES = {
-	Gants = "Clique sur des gants pour les mettre. Tout le monde les voit.",
+local NOTES: { [string]: string } = {
 	Finisher = "L'effet joué sur ton adversaire quand tu le mets K.O.",
 	Effet = "Les couleurs de tes coups et de tes traînées.",
 }
@@ -52,9 +52,13 @@ function InventoryMenu.start(gui: ScreenGui)
 			end
 		end
 		menu.title.Text = `INVENTAIRE  /  {#owned} SUR {#owned + #missing}`
-		menu.row(0, (NOTES :: any)[kind], true)
+		-- Les finishers et les effets se jouent dans leur carte : il leur faut plus de place.
+		local gloves = kind == "Gants"
+		local columns, height = if gloves then 4 else 3, if gloves then SkinCards.HEIGHT else SkinCards.DEMO_HEIGHT
+		local note = NOTES[kind] or `Clique pour les mettre. Hors des menus, {ClientSettings.keyName("Inspecter")} pour les inspecter.`
+		menu.row(0, note, true)
 		if #owned > 0 then
-			local grid = SkinCards.grid(menu, 1, #owned, 4)
+			local grid = SkinCards.grid(menu, 1, #owned, columns, height)
 			for order, item in owned do
 				local worn = state.Equipped[kind] == item.Id
 				SkinCards.item(grid, order, item, {
@@ -68,7 +72,7 @@ function InventoryMenu.start(gui: ScreenGui)
 		end
 		if #missing > 0 then
 			menu.row(2, "À gagner", true)
-			local grid = SkinCards.grid(menu, 3, #missing, 4)
+			local grid = SkinCards.grid(menu, 3, #missing, columns, height)
 			for order, item in missing do
 				SkinCards.item(grid, order, item, { Caption = source(item), CaptionColor = Ui.GREY, Dark = true })
 			end

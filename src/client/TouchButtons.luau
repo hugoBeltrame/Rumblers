@@ -26,8 +26,9 @@ local LAYOUT: { Layout } = {
 	{ Name = "Accroupi", Title = "GLISSE", X = 196, Y = 42, Size = 76, Combat = true },
 	{ Name = "Esquive", Title = "DASH", X = 268, Y = 186, Size = 76, Combat = false },
 	{ Name = "Garde", Title = "GARDE", X = 164, Y = 230, Size = 76, Combat = true },
+	{ Name = "Inspecter", Title = "GANTS", X = 72, Y = 232, Size = 64, Combat = false },
 }
-local ICONS = { Poing = "Poing", Kick = "PiedAvant", Accroupi = "Glisse", Esquive = "Dash", Garde = "Garde" }
+local ICONS = { Poing = "Poing", Kick = "PiedAvant", Accroupi = "Glisse", Esquive = "Dash", Garde = "Garde", Inspecter = "Gant" }
 
 type Button = {
 	Layout: Layout,

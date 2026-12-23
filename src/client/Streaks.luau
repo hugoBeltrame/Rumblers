@@ -71,7 +71,10 @@ local rigs: { [Model]: Rig } = setmetatable({}, { __mode = "k" }) :: any
 
 local Streaks = {}
 
--- Un trait en forme de feuille, qui glisse vers l'avant puis s'efface.
+-- Ce que d'autres modules ajoutent à une animation : nom de l'animation -> fonction (voir Inspections).
+Streaks.extras = {} :: { [string]: (model: Model, time: () -> number?) -> () }
+
+-- Un trait en forme de feuille, qui glisse vers l'avant puis s'efface. `parent` : une vitrine, au lieu de la map.
 function Streaks.leaf(
 	from: Vector3,
 	direction: Vector3,
@@ -79,14 +82,15 @@ function Streaks.leaf(
 	width: number,
 	travel: number,
 	life: number,
-	color: Color3
+	color: Color3,
+	parent: Instance?
 )
 	local part = Shockwave.newPart(Vector3.new(width, width, length), from, color)
 	part.CFrame = CFrame.lookAlong(from, direction)
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = part
-	part.Parent = Workspace
+	part.Parent = parent or Workspace
 	local info = TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(part, info, {
 		CFrame = part.CFrame + direction.Unit * travel,
@@ -238,9 +242,14 @@ local function watch(model: Instance)
 		local animation = track.Animation
 		local name = animation and names[string.match(animation.AnimationId, "%d+") or ""]
 		if name then
-			Streaks.follow(model, name, function()
+			local function time(): number?
 				return if track.IsPlaying then track.TimePosition else nil
-			end)
+			end
+			Streaks.follow(model, name, time)
+			local extra = Streaks.extras[name]
+			if extra then
+				task.spawn(extra, model, time)
+			end
 		end
 	end)
 end
