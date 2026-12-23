@@ -55,7 +55,7 @@ function InventoryMenu.start(gui: ScreenGui)
 		-- Les finishers et les effets se jouent dans leur carte : il leur faut plus de place.
 		local gloves = kind == "Gants"
 		local columns, height = if gloves then 4 else 3, if gloves then SkinCards.HEIGHT else SkinCards.DEMO_HEIGHT
-		local note = NOTES[kind] or `Clique pour les mettre. Hors des menus, {ClientSettings.keyName("Inspecter")} pour les inspecter.`
+		local note = NOTES[kind] or `Clique pour les mettre. Hors des menus, {if Ui.isTouch() then "le bouton GANTS" else ClientSettings.keyName("Inspecter")} pour les inspecter.`
 		menu.row(0, note, true)
 		if #owned > 0 then
 			local grid = SkinCards.grid(menu, 1, #owned, columns, height)

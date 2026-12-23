@@ -24,6 +24,7 @@ type Bar = {
 	Fill: Frame,
 	Trail: Frame, -- la vie perdue, qui descend avec un peu de retard
 	Points: TextLabel,
+	Border: UIStroke,
 	Flash: Highlight,
 	Shown: number,
 	Health: number, -- à l'image précédente
@@ -82,6 +83,7 @@ local function create(model: Model, humanoid: Humanoid, head: BasePart): Bar
 		Trail = strip(back, WHITE, 2),
 		Fill = strip(back, Ui.PINK, 3),
 		Points = points,
+		Border = border,
 		Flash = flash,
 		Shown = 1,
 		Health = humanoid.Health,
@@ -124,11 +126,18 @@ local function search()
 			end
 		end
 	end
+	-- Bleu pour les alliés, rose pour les autres
+	local character = Players.LocalPlayer.Character
+	local team = character and character:GetAttribute("Equipe")
 	for model, bar in table.clone(bars) do
 		if not model:IsDescendantOf(Workspace) then
 			bars[model] = nil
 			bar.Gui:Destroy()
+			continue
 		end
+		local color = if team and model:GetAttribute("Equipe") == team then Ui.BLUE else Ui.PINK
+		bar.Border.Color = color
+		bar.Fill.BackgroundColor3 = color
 	end
 end
 

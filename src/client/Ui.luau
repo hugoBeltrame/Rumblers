@@ -2,6 +2,7 @@
 -- Le style néon de toutes les interfaces : couleurs, polices, panneaux, boutons, icônes et menus.
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -102,9 +103,17 @@ function Ui.screen(name: string, order: number): ScreenGui
 	gui.Name = name
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.ClipToDeviceSafeArea = false -- voir Ui.cover
 	gui.DisplayOrder = order
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	return gui
+end
+
+-- Un fond sur tout l'écran, même sous l'encoche d'un téléphone (le reste de l'interface l'évite).
+function Ui.cover(item: GuiObject)
+	item.AnchorPoint = Vector2.new(0.5, 0.5)
+	item.Position = UDim2.fromScale(0.5, 0.5)
+	item.Size = UDim2.new(1, 200, 1, 80)
 end
 
 function Ui.isTouch(): boolean
@@ -166,6 +175,35 @@ function Ui.panel(parent: Instance, position: UDim2, size: UDim2, color: Color3)
 	return frame
 end
 
+-- Sur un téléphone tout rétrécit : les petits textes y grossissent, sans jamais dépasser leur case.
+local SMALL_SCREEN = 450
+local READABLE = 20
+local small = false
+local function readable(item: TextLabel | TextButton)
+	if not small or item.TextSize >= READABLE or item.TextScaled or item.AutomaticSize ~= Enum.AutomaticSize.None then
+		return
+	end
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = math.min(READABLE, item.TextSize + 6)
+	limit.Parent = item
+	item.TextScaled = true
+end
+
+-- L'écran n'a sa vraie taille qu'un peu après le lancement : ce qui est déjà créé grossit à ce moment-là.
+RunService.RenderStepped:Connect(function()
+	local camera = Workspace.CurrentCamera
+	local height = if camera then camera.ViewportSize.Y else 0
+	if small or height < 100 or height > SMALL_SCREEN then
+		return
+	end
+	small = true
+	for _, item in Players.LocalPlayer:WaitForChild("PlayerGui"):GetDescendants() do
+		if (item:IsA("TextLabel") or item:IsA("TextButton")) and item:FindFirstAncestorOfClass("ScreenGui") then
+			readable(item)
+		end
+	end
+end)
+
 function Ui.label(parent: Instance, text: string, position: UDim2, size: UDim2, textSize: number): TextLabel
 	local item = Instance.new("TextLabel")
 	item.BackgroundTransparency = 1
@@ -177,6 +215,7 @@ function Ui.label(parent: Instance, text: string, position: UDim2, size: UDim2, 
 	item.TextXAlignment = Enum.TextXAlignment.Left
 	item.TextTruncate = Enum.TextTruncate.AtEnd
 	item.Text = text
+	readable(item)
 	item.Parent = parent
 	return item
 end
@@ -280,6 +319,7 @@ function Ui.button(
 	item.TextSize = 17
 	item.TextColor3 = Ui.TEXT
 	item.Text = text
+	readable(item)
 	item.AutoButtonColor = false
 	item.Selectable = onClick ~= nil
 	local stroke = Ui.neon(item, color, 5)
@@ -474,7 +514,7 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 
 	-- Fond : libère la souris (Modal) et ferme le menu quand on clique à côté
 	local backdrop = Instance.new("TextButton")
-	backdrop.Size = UDim2.fromScale(1, 1)
+	Ui.cover(backdrop)
 	backdrop.BackgroundColor3 = Color3.fromRGB(4, 5, 18)
 	backdrop.BackgroundTransparency = 0.3
 	backdrop.Text = ""
@@ -493,7 +533,7 @@ function Ui.menu(gui: ScreenGui, options: MenuOptions, draw: () -> ()): Menu
 	NeonFx.runBorder(Ui.neon(panel, color, 6, true), color, if color == Ui.PINK then Ui.BLUE else Ui.PINK)
 	panel.BackgroundTransparency = 0.06
 	panel.Parent = backdrop
-	Ui.autoScale(panel, Vector2.new(width + 40, height + 40))
+	Ui.autoScale(panel, Vector2.new(width + 40, height + 16))
 	local window = Instance.new("TextButton") -- un bouton, pour que cliquer dessus ne ferme pas le menu
 	window.Size = UDim2.fromScale(1, 1)
 	window.BackgroundTransparency = 1

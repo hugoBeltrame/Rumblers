@@ -11,6 +11,7 @@ local SettingsService = require(script.Parent.SettingsService)
 local StatsService = require(script.Parent.StatsService)
 local TopService = require(script.Parent.TopService)
 local TrainingDummies = require(script.Parent.TrainingDummies)
+local TutorialService = require(script.Parent.TutorialService)
 local ZoneService = require(script.Parent.ZoneService)
 
 local isMatch = Servers.detect()
@@ -35,5 +36,6 @@ else
 	RankedService.start()
 	ZoneService.start()
 	TrainingDummies.start()
+	TutorialService.start()
 	LobbyBoard.start()
 end

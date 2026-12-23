@@ -75,7 +75,7 @@ end
 function EndScreen.start()
 	local gui = Ui.screen("RumblersEnd", 7)
 	local backdrop = Instance.new("TextButton")
-	backdrop.Size = UDim2.fromScale(1, 1)
+	Ui.cover(backdrop)
 	backdrop.BackgroundColor3 = Color3.fromRGB(6, 7, 24)
 	backdrop.BackgroundTransparency = 0.25
 	backdrop.Text = ""

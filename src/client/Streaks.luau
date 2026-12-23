@@ -46,6 +46,12 @@ local STYLES: { [string]: Style } = {
 		Windows = { { From = 0, To = 0.07, Limbs = FEET } },
 		Lines = { Direction = Vector3.new(0, -0.6, 1), From = 0, To = 0.12, Low = -3.5, High = 0 },
 	},
+	ChargedPunch = { Windows = { { From = 0.03, To = 0.12, Limbs = { "RightHand" } } }, Ring = 5 },
+	DodgeForward = { Lines = { Direction = Vector3.zAxis, From = 0, To = 0.15, Low = -2.4, High = 1.4 } },
+	DodgeBack = { Lines = { Direction = -Vector3.zAxis, From = 0, To = 0.15, Low = -2.4, High = 1.4 } },
+	DodgeLeft = { Lines = { Direction = Vector3.xAxis, From = 0, To = 0.15, Low = -2.4, High = 1.4 } },
+	DodgeRight = { Lines = { Direction = -Vector3.xAxis, From = 0, To = 0.15, Low = -2.4, High = 1.4 } },
+	Zipline = { Lines = { Direction = Vector3.zAxis, From = 0, To = math.huge, Low = -2.5, High = 1.5 } },
 	Slide = { Lines = { Direction = Vector3.zAxis, From = 0, To = math.huge, Low = -2.8, High = -0.6 } },
 	WallRunLeft = {
 		Windows = { { From = 0.16, To = 0.21, Limbs = FEET }, { From = 0.36, To = 0.4, Limbs = FEET } },

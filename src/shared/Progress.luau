@@ -18,6 +18,8 @@ export type Profile = {
 	Points: number, -- le rang en ranked (voir Ranks)
 	RankedWins: number,
 	RankedLosses: number,
+	TutorialDone: boolean, -- fini ou passé : il ne se relance plus tout seul
+	TutorialPaid: boolean,
 }
 type QuestKind = { Id: string, Event: string, Text: string, Goal: number, Coins: number, Xp: number }
 
@@ -97,6 +99,8 @@ function Progress.new(): Profile
 		Points = 0,
 		RankedWins = 0,
 		RankedLosses = 0,
+		TutorialDone = false,
+		TutorialPaid = false,
 	}
 end
 
@@ -118,6 +122,8 @@ function Progress.sanitize(raw: any): Profile
 	profile.Points = number(raw.Points, 0)
 	profile.RankedWins = number(raw.RankedWins, 0)
 	profile.RankedLosses = number(raw.RankedLosses, 0)
+	profile.TutorialDone = raw.TutorialDone == true
+	profile.TutorialPaid = raw.TutorialPaid == true
 	for id, count in if typeof(raw.Owned) == "table" then raw.Owned else {} do
 		-- Un objet inconnu est gardé : il reviendra peut-être dans une prochaine version.
 		if typeof(id) == "string" and number(count, 0) > 0 then

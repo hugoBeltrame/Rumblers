@@ -42,10 +42,16 @@ end
 
 local knockOutListeners: { (victim: Model, attacker: Model?) -> () } = {}
 
+local blockListeners: { (blocker: Model) -> () } = {}
+
 local damageListeners: { (attacker: Model, amount: number, attackId: string) -> () } = {}
 
 function CombatService.onDamage(listener: (attacker: Model, amount: number, attackId: string) -> ())
 	table.insert(damageListeners, listener)
+end
+
+function CombatService.onBlock(listener: (blocker: Model) -> ())
+	table.insert(blockListeners, listener)
 end
 
 function CombatService.onKnockOut(listener: (victim: Model, attacker: Model?) -> ())
@@ -275,7 +281,14 @@ local function resolveHit(
 			listener(attacker.Model, math.min(result.Damage, target.Humanoid.Health), attackId)
 		end
 	end
-	local health = target.Humanoid.Health - result.Damage
+	if result.Outcome == "Blocked" or result.Outcome == "Countered" then
+		for _, listener in blockListeners do
+			listener(target.Model)
+		end
+	end
+	-- « VieMin » : dans le tutoriel, on ne peut pas être mis K.O.
+	local lowest: number = target.Model:GetAttribute("VieMin") :: any or 0
+	local health = math.max(target.Humanoid.Health - result.Damage, lowest)
 	if health <= 0 then
 		knockOut(target, attacker)
 	else

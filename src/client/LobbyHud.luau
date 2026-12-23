@@ -214,7 +214,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 			end
 			return
 		end
-		local cards = play.cards(1, 130)
+		local cards = play.cards(1, 272)
 		Ui.card(cards, 1, "BOTS", "Un match contre des bots", "Bot", Ui.PINK, function()
 			go("Duel", "BOTS")
 		end)
@@ -227,6 +227,10 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 				go("Training")
 			end)
 		end
+		Ui.card(cards, 3, "TUTORIEL", "Tous les coups en une minute", "Quetes", Ui.BLUE, function()
+			play.setOpen(false)
+			ReplicatedStorage.Remotes.Tutorial:FireServer("Start")
+		end)
 	end
 	play = Ui.menu(gui, { Height = 520, Pages = PAGES, Color = Ui.PINK, Width = 640 }, drawPlay)
 	RankedHud.onChanged(play.refresh)

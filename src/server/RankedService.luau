@@ -246,6 +246,7 @@ local function runVote(teams: { { Entry } }, mode: string, bots: boolean)
 	MatchService.launch({
 		Teams = vote.Teams,
 		Mode = mode,
+		Size = #vote.Teams[1],
 		Bots = bots,
 		Counted = not bots,
 		Ranked = true,

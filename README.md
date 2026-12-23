@@ -37,12 +37,25 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les lumières, projecteurs, lasers et le spectacle après un K.O. | `src/shared/Config.luau` (`Scene`) |
 | les couleurs de néon de chaque map, les gradins, la pyramide | `tools/build_maps.py` (`NEONS`, `stadium`) |
 | la zone d'entraînement et ses portails | `src/server/ZoneService.luau` |
+| le tutoriel : l'enlever dans Studio, la récompense, les durées | `src/shared/Config.luau` (`Tutorial`) |
+| les étapes du tutoriel | leur ordre et ce qu'il faut réussir : `src/shared/Lessons.luau`, les phrases : `src/client/TutorialHud.luau`, la map : `tools/build_maps.py` (`tutoriel`) |
+| le temps avant que les bots arrivent en UNRANKED | `src/shared/Config.luau` (`Match.BotDelay...`) |
+
+## Le tutoriel
+
+Un nouveau joueur y arrive tout seul : une petite map rien que pour lui, onze étapes d'environ cinq secondes, puis le retour au
+lobby avec 100 pièces. On ne peut pas y perdre : la vie ne descend jamais à zéro. On peut toujours le passer (O), et un bouton
+permet de sauter une étape au bout de 12 secondes (N). Il se rejoue depuis le menu JOUER, page TRAINING.
+Dans Studio, rien n'est sauvegardé : il se lance donc à chaque test. Pour l'enlever, mettre `Config.Tutorial.InStudio` à `false`.
 
 ## Les duels
 
 Dans la salle des matchs du lobby, chaque stand (1v1, 2v2, 3v3, 4v4) a une plateforme par équipe : bleue et orange. Le duel part
 quand les deux équipes sont complètes. Le stand BOTS (plateforme verte) se joue seul ou en groupe, contre autant
 de bots. Le premier à 5 manches gagne.
+S'il manque du monde sur un stand UNRANKED, des bots complètent au bout de 12 secondes (6 si le joueur est seul). Tous ceux qui
+attendent ce mode sont d'abord réunis, quel que soit leur stand : s'ils tiennent dans une équipe, ils jouent ensemble contre
+les bots, sinon ils se partagent les deux équipes. Un groupe n'est jamais séparé.
 Les victoires et K.O. contre de vrais joueurs sont sauvegardés une fois le jeu publié
 (contre le bot, rien n'est compté).
 

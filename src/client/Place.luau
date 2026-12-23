@@ -1,5 +1,5 @@
 --!strict
--- Où est le joueur : au lobby, dans la zone d'entraînement ou en duel.
+-- Où est le joueur : au lobby, dans la zone d'entraînement, en duel ou dans le tutoriel (qui compte comme un duel).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -8,10 +8,21 @@ local LocalFighter = require(script.Parent.LocalFighter)
 
 local Place = {
 	inMatch = Workspace:GetAttribute("ServeurMatch") == true, -- un serveur privé n'a pas de lobby
+	inTutorial = false,
 }
+local dueling = false
+
+local function refresh()
+	Place.inMatch = dueling or Place.inTutorial or Workspace:GetAttribute("ServeurMatch") == true
+end
 
 ReplicatedStorage.Remotes.MatchState.OnClientEvent:Connect(function(state: { Phase: string })
-	Place.inMatch = state.Phase ~= "None" or Workspace:GetAttribute("ServeurMatch") == true
+	dueling = state.Phase ~= "None"
+	refresh()
+end)
+ReplicatedStorage.Remotes.Tutorial.OnClientEvent:Connect(function(state: { Kind: string })
+	Place.inTutorial = state.Kind ~= "None"
+	refresh()
 end)
 
 function Place.inZone(): boolean

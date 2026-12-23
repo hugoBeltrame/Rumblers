@@ -15,13 +15,15 @@
         "PlayerSettings": { "$className": "RemoteEvent" },
         "ProgressEvent": { "$className": "RemoteEvent" },
         "ProgressRequest": { "$className": "RemoteFunction" },
-        "RankedState": { "$className": "RemoteEvent" }
+        "RankedState": { "$className": "RemoteEvent" },
+        "Tutorial": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },
     "ServerStorage": {
+      "Tutoriel": { "$path": "maps/Tutoriel.model.json" },
       "Arenes": {
         "$className": "Folder",
         "Cube": { "$path": "maps/Cube.model.json" },

@@ -233,7 +233,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 	cover.Selectable = false
 	cover.Parent = gui
 	local flash = Instance.new("Frame")
-	flash.Size = UDim2.fromScale(1, 1)
+	Ui.cover(flash)
 	flash.BackgroundColor3 = WHITE
 	flash.BackgroundTransparency = 1
 	flash.Parent = cover

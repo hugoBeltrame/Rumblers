@@ -20,7 +20,7 @@ function TravelScreen.hide() end
 function TravelScreen.start()
 	local gui = Ui.screen("RumblersTravel", 9)
 	local backdrop = Instance.new("Frame")
-	backdrop.Size = UDim2.fromScale(1, 1)
+	Ui.cover(backdrop)
 	backdrop.BackgroundColor3 = Color3.fromRGB(6, 7, 24)
 	backdrop.BorderSizePixel = 0
 	backdrop.Active = true

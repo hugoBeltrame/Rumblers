@@ -196,6 +196,9 @@ Config.Match = {
 	MatchEndTime = 8, -- écran de fin ; il se ferme plus tôt quand tout le monde a choisi « Rejouer » ou « Lobby »
 	QueueRadius = 5.5, -- distance au centre d'une plateforme de duel
 	QueueDelay = 2, -- temps à attendre une fois les deux équipes complètes
+	BotDelay = 12, -- s'il manque du monde, des bots prennent les places libres après ce temps
+	BotDelayAlone = 6, -- pareil, mais quand personne d'autre n'est au lobby
+	BotDelayMore = 5, -- temps laissé en plus quand quelqu'un arrive ou s'en va
 	ArrivalTime = 45, -- sur un serveur privé : temps laissé aux joueurs pour arriver
 }
 
@@ -204,6 +207,18 @@ Config.Ranked = {
 	VoteTime = 12,
 	ChosenTime = 2.5, -- la map choisie reste affichée
 	StudioBotDelay = 6, -- dans Studio seulement : sans adversaire, un bot prend sa place pour pouvoir tester
+}
+
+Config.Tutorial = {
+	Enabled = true,
+	InStudio = true, -- dans Studio rien n'est sauvegardé : il se lance à chaque test. Mets false pour l'enlever.
+	Coins = 100, -- la récompense, la première fois
+	PlayerMinHealth = 50, -- la vie du joueur ne descend jamais plus bas
+	DummyMinHealth = 30,
+	BotHealth = 60, -- le bot de la fin
+	PraiseTime = 0.9, -- « BIEN JOUÉ ! » entre deux étapes
+	HelpTime = 12, -- après ce temps, un bouton permet de passer l'étape
+	EndTime = 2.6,
 }
 
 Config.Zone = {

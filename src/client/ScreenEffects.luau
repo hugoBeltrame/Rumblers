@@ -24,6 +24,7 @@ local ScreenEffects = {
 }
 
 local gui = Ui.screen("RumblersScreenEffects", -1) -- derrière le reste de l'interface
+gui.ScreenInsets = Enum.ScreenInsets.None -- jusqu'aux bords du téléphone, même sous l'encoche
 local arcs: { Arc } = {}
 local flash = 0
 local flashColor = RED

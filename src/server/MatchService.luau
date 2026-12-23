@@ -39,10 +39,11 @@ type Participant = {
 	Rank: ProgressService.RankChange?, -- points ranked gagnés ou perdus, une fois comptés
 }
 
--- Un duel à lancer. Contre des bots, la deuxième équipe est vide.
+-- Un duel à lancer. Avec `Bots`, des bots prennent les places vides des deux équipes.
 export type Plan = {
 	Teams: { { Player } },
 	Mode: string, -- « 1V1 », « 2V2 »... ou « BOTS »
+	Size: number, -- joueurs par équipe, bots compris
 	Bots: boolean,
 	Counted: boolean, -- faux contre un bot ou entre amis : ni victoire ni K.O. comptés
 	Ranked: boolean, -- les points ranked bougent
@@ -71,6 +72,15 @@ type Booth = {
 	ReadySince: number?,
 }
 
+-- Tous les stands d'un même mode. Ceux qui y attendent finissent par jouer ensemble, avec des bots s'il manque du monde.
+type Queue = {
+	Booths: { Booth },
+	Count: number, -- joueurs qui attendent
+	LeavesAt: number?, -- heure du départ
+	Label: string?, -- affiché au-dessus des plateformes occupées
+	Complete: boolean, -- pas besoin de bots
+}
+
 local MatchService = {}
 local matchOf: { [Player]: Match } = {}
 local held: { [Player]: boolean } = {} -- vote de map ou téléportation : on ne peut rien faire d'autre
@@ -79,6 +89,10 @@ local hostStarted = false
 
 -- Remplacé par RankedService : remet un joueur dans la file ranked.
 MatchService.queueRanked = function(_player: Player, _mode: string) end
+-- Remplacé par TutorialService : qui peut toucher qui dans un tutoriel (nil : aucun des deux n'y est).
+MatchService.lessonCanHit = function(_attacker: Model, _target: Model): boolean?
+	return nil
+end
 local fighterOf: { [Model]: { Match: Match, Participant: Participant } } = {}
 
 -- Chaque duel joue sur sa propre copie de map, loin du lobby et des autres duels.
@@ -162,6 +176,7 @@ local function placeCharacter(match: Match, participant: Participant, character:
 	participant.Character = character
 	fighterOf[character] = { Match = match, Participant = participant }
 	character:SetAttribute("Frozen", not match.Fighting)
+	character:SetAttribute("Equipe", participant.Team) -- lu par EnemyBars : les alliés sont en bleu
 	character:PivotTo(spawnPoint(match, participant))
 end
 
@@ -213,6 +228,7 @@ local function spawnEveryone(match: Match)
 			participant.Character = character
 			fighterOf[character] = { Match = match, Participant = participant }
 			character:SetAttribute("Frozen", true)
+			character:SetAttribute("Equipe", participant.Team)
 			character:SetAttribute("Gants", BOT_GLOVES[random:NextInteger(1, #BOT_GLOVES)])
 		end
 	end
@@ -253,15 +269,17 @@ local function sides(match: Match): (MatchRules.Side, MatchRules.Side)
 	return result[1], result[2]
 end
 
--- L'équipe restante si toute l'autre équipe a quitté le jeu.
+-- L'équipe restante si toute l'autre équipe a quitté le jeu. Sans plus aucun vrai joueur, on arrête aussi.
 local function forfeitWinner(match: Match): number?
 	local present = { 0, 0 }
+	local humans = 0
 	for _, participant in match.Participants do
 		if not participant.Left then
 			present[participant.Team] += 1
+			humans += if participant.Player then 1 else 0
 		end
 	end
-	if present[1] == 0 then
+	if present[1] == 0 or humans == 0 then
 		return 2
 	end
 	return if present[2] == 0 then 1 else nil
@@ -548,8 +566,7 @@ local function startMatch(plan: Plan)
 		end
 		return
 	end
-	local teamSize = #teams[1]
-	local arena = createArena(math.max(teamSize, #teams[2]) * 2, position, plan.Map)
+	local arena = createArena(plan.Size * 2, position, plan.Map)
 	usedPositions[position] = true
 	local match: Match = {
 		Arena = arena,
@@ -584,15 +601,20 @@ local function startMatch(plan: Plan)
 			ZoneService.leave(player)
 		end
 	end
-	if plan.Bots then
-		match.Points[2] = match.Points[1]
-		for slot = 1, teamSize do
+	local missing = plan.Size * 2 - #everyone
+	local botNumber = 0
+	for team, players in if plan.Bots then teams else {} do
+		if #players == 0 then
+			match.Points[team] = match.Points[3 - team]
+		end
+		for slot = #players + 1, plan.Size do
+			botNumber += 1
 			table.insert(
 				match.Participants,
 				{
-					Name = if teamSize > 1 then `Bot {slot}` else "Bot",
+					Name = if missing > 1 then `Bot {botNumber}` else "Bot",
 					Player = nil,
-					Team = 2,
+					Team = team,
 					Slot = slot,
 					Character = nil,
 					Alive = false,
@@ -673,6 +695,7 @@ function MatchService.launch(plan: Plan)
 			Kind = "Match",
 			Teams = ids,
 			Mode = plan.Mode,
+			Size = plan.Size,
 			Bots = plan.Bots,
 			Counted = plan.Counted,
 			Ranked = plan.Ranked,
@@ -740,7 +763,8 @@ local function groupsAt(booth: Booth): ({ MatchRules.Group<Player> }, { [number]
 	return groups, problems
 end
 
-local function updateBooth(booth: Booth)
+-- Fait partir un stand complet. Sinon, renvoie les groupes qui y attendent encore.
+local function updateBooth(booth: Booth, queue: Queue): { MatchRules.Group<Player> }
 	local groups, problems = groupsAt(booth)
 	if booth.Bots then
 		-- Un seul groupe à la fois, contre autant de bots.
@@ -755,15 +779,18 @@ local function updateBooth(booth: Booth)
 		then #teams[1] > 0
 		else #teams[1] == booth.TeamSize and #teams[2] == booth.TeamSize
 	local full = ready and not Servers.available() and not freePosition()
+	local waiting = if ready or booth.Bots then {} else groups
 	for team, pad in booth.Pads do
 		pad:SetAttribute("Occupe", #teams[team] > 0) -- allume la pyramide de lasers
-		pad:SetAttribute("Depart", ready and not full)
+		pad:SetAttribute("Depart", (ready and not full) or (queue.Complete and #teams[team] > 0))
 	end
 	for team, counter in booth.Counters do
 		if ready then
 			counter.Text = if full then "ARÈNES OCCUPÉES" else "DÉPART !"
 		elseif problems[team] then
 			counter.Text = problems[team]
+		elseif queue.Label and #teams[team] > 0 then
+			counter.Text = queue.Label
 		else
 			counter.Text = if booth.Bots then "SOLO" else `{#teams[team]}/{booth.TeamSize}`
 		end
@@ -771,7 +798,7 @@ local function updateBooth(booth: Booth)
 
 	if not ready or full then
 		booth.ReadySince = nil
-		return
+		return waiting
 	end
 	local since = booth.ReadySince or now()
 	booth.ReadySince = since
@@ -781,11 +808,64 @@ local function updateBooth(booth: Booth)
 		MatchService.launch({
 			Teams = teams :: { { Player } },
 			Mode = booth.Mode,
+			Size = #teams[1],
 			Bots = booth.Bots,
 			Counted = groupCount > 1,
 			Ranked = false,
 		})
 	end
+	return waiting
+end
+
+-- Vrai si quelqu'un d'autre au lobby pourrait encore venir jouer.
+local function othersAround(count: number): boolean
+	local free = 0
+	for _, player in Players:GetPlayers() do
+		free += if isAvailable(player) then 1 else 0
+	end
+	return free > count
+end
+
+local function updateQueue(queue: Queue)
+	local waiting: { MatchRules.Group<Player> } = {}
+	for _, booth in queue.Booths do
+		local groups = updateBooth(booth, queue)
+		table.move(groups, 1, #groups, #waiting + 1, waiting)
+	end
+	local first = queue.Booths[1]
+	local teams, groupCount = MatchRules.gather(waiting, first.TeamSize)
+	local count = #teams[1] + #teams[2]
+	local busy = not Servers.available() and not freePosition()
+	if count == 0 or busy then
+		queue.Count, queue.LeavesAt, queue.Complete = 0, nil, false
+		queue.Label = if busy then "ARÈNES OCCUPÉES" else nil
+		return
+	end
+
+	local time = now()
+	local leavesAt = queue.LeavesAt
+		or time + (if othersAround(count) then settings.BotDelay else settings.BotDelayAlone)
+	if queue.LeavesAt and count ~= queue.Count then
+		leavesAt = math.max(leavesAt, time + settings.BotDelayMore)
+	end
+	local complete = count == first.TeamSize * 2
+	if complete then
+		leavesAt = math.min(leavesAt, time + settings.QueueDelay)
+	end
+	queue.Count, queue.LeavesAt, queue.Complete = count, leavesAt, complete
+	queue.Label = if complete then "DÉPART !" else `BOTS DANS {math.max(1, math.ceil(leavesAt - time))}`
+	if time < leavesAt then
+		return
+	end
+	queue.Count, queue.LeavesAt, queue.Label, queue.Complete = 0, nil, nil, false
+	MatchService.launch({
+		Teams = teams :: { { Player } },
+		Mode = first.Mode,
+		Size = first.TeamSize,
+		Bots = not complete,
+		Counted = complete and groupCount > 1,
+		Ranked = false,
+	})
 end
 
 local function findBooths(): { Booth }
@@ -834,6 +914,10 @@ local function onKnockOut(victim: Model, attacker: Model?)
 end
 
 local function canHit(attacker: Model, target: Model): boolean
+	local lesson = MatchService.lessonCanHit(attacker, target)
+	if lesson ~= nil then
+		return lesson
+	end
 	local first, second = fighterOf[attacker], fighterOf[target]
 	if not first and not second then
 		-- Hors d'un duel, on ne se bat que dans la zone d'entraînement, et jamais contre quelqu'un qui vote.
@@ -1003,7 +1087,7 @@ function MatchService.startHost()
 		local teams = gather(data)
 		hostStarted = true
 		local complete = #teams[1] == #data.Teams[1] and #teams[2] == #data.Teams[2]
-		local playable = #teams[1] > 0 and (data.Bots or #teams[2] > 0)
+		local playable = #teams[1] + #teams[2] > 0
 		if not playable or (data.Ranked and not complete) then
 			sendHome(Players:GetPlayers(), {}, "Un joueur n'est pas arrivé : le match est annulé, aucun point perdu")
 			return
@@ -1011,8 +1095,9 @@ function MatchService.startHost()
 		startMatch({
 			Teams = teams,
 			Mode = data.Mode,
-			Bots = data.Bots,
-			Counted = data.Counted,
+			Size = data.Size,
+			Bots = data.Bots or not complete, -- un bot remplace celui qui n'est pas arrivé
+			Counted = data.Counted and complete,
 			Ranked = data.Ranked,
 			Map = data.Map,
 		})
@@ -1027,11 +1112,18 @@ function MatchService.start()
 	end
 
 	booths = findBooths()
+	local queues: { [string]: Queue } = {}
 	for _, booth in booths do
+		local queue: Queue = queues[booth.Mode]
+			or { Booths = {}, Count = 0, LeavesAt = nil, Label = nil, Complete = false }
+		queues[booth.Mode] = queue
+		table.insert(queue.Booths, booth)
+	end
+	for _, queue in queues do
 		task.spawn(function()
 			while true do
 				task.wait(0.25)
-				updateBooth(booth)
+				updateQueue(queue)
 			end
 		end)
 	end

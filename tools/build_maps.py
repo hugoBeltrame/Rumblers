@@ -14,7 +14,7 @@ OUT = Path(__file__).resolve().parent.parent / "maps"
 
 WHITE = [0.93, 0.94, 0.96]
 ARENA_WHITE = [0.69, 0.714, 0.8]  # plus sombre : dans les arènes, le blanc pur éblouit
-ARENAS = ("Cube", "Diagonale", "Canyon", "Tours", "Colisee", "Pont", "Pyramide", "Labyrinthe")
+ARENAS = ("Cube", "Diagonale", "Canyon", "Tours", "Colisee", "Pont", "Pyramide", "Labyrinthe", "Tutoriel")
 FLOOR = [0.82, 0.84, 0.88]
 BLUE = [0.45, 0.72, 1.0]  # murs conseillés pour le wall run
 ORANGE = [1.0, 0.55, 0.15]  # jump pads
@@ -37,6 +37,7 @@ NEONS = {
     "Pont": ([0.2, 0.55, 1.0], [0.85, 0.3, 1.0]),
     "Pyramide": ([0.7, 0.25, 1.0], [0.1, 0.9, 1.0]),
     "Labyrinthe": ([0.1, 1.0, 0.75], [1.0, 0.25, 0.7]),
+    "Tutoriel": ([0.15, 0.8, 1.0], [1.0, 0.25, 0.7]),
 }
 # Le décor ne gêne ni les joueurs ni les coups
 DECOR = dict(grid=False, CanCollide=False, CanQuery=False, CanTouch=False, CastShadow=False)
@@ -1056,9 +1057,62 @@ def entrainement():
     return m
 
 
+def tutoriel():
+    """La map du tutoriel : un couloir où chaque mouvement a son obstacle, puis une petite arène fermée.
+    On avance vers +z. Aucun trou, aucun cul-de-sac. Les points invisibles sont lus par TutorialService."""
+    m = Map("Tutoriel")
+    m.shell(48, 250, wall=24, low=16, ceiling=46)
+
+    def point(name, z, y=3.2):
+        m.part(name, [4, 1, 4], [0, y, z], grid=False, Transparency=1, CanCollide=False, CanQuery=False, CanTouch=False, CastShadow=False)
+
+    def chevrons(start, end):
+        """Des flèches de lumière au sol, qui montrent le chemin."""
+        for i, z in enumerate(range(start, end, 6)):
+            for side in (-1, 1):
+                m.neon_line([side * 2.6, 0.12, z], [0, 0.12, z + 2.2], 0.45, mix(m.first, m.second, (z + 125) / 250), phase=-i / 5, name="Chevron")
+
+    def gate(z):
+        """Un portique de lumière entre deux parties."""
+        for side in (-1, 1):
+            m.neon([0.7, 18, 0.7], [side * 23.4, 9, z], m.second, name="Portique")
+        m.neon([47.4, 0.7, 0.7], [0, 18, z], m.second, name="Portique")
+
+    point("Depart", -114)
+    chevrons(-108, -92)
+    point("Marche", -90)
+    # Une barrière trop haute pour un seul saut
+    m.block(0, -74, 48, 8, 4, name="Barriere")
+    point("Saut", -64)
+    chevrons(-60, -36)
+    point("Glissade", -44)
+    gate(-30)
+    # Un couloir entre deux murs bleus
+    for side in (-1, 1):
+        m.wallrun(side * 9, -8, 3, 17, 40)
+    point("Couloir", -8)
+    # Le jump pad monte sur une plateforme trop haute pour un saut, qui descend dans l'arène
+    gate(18)
+    m.jumppad(0, 26, 20, size=9)
+    m.block(0, 42, 48, 15, 14, name="Plateforme")
+    point("Pad", 42, 18.2)
+    gate(52)
+    point("Centre", 84)
+    point("Fond", 117.5)
+    for x in (-15, 15):
+        for z in (64, 104):
+            m.block(x, z, 5, 5, 5)
+    for z in (-95, -45, 5, 65, 105):
+        m.light([0, 20, z], m.first if z % 20 else m.second, 60)
+    # Le spectacle derrière le mur du fond
+    m.pyramid(0, 172, 74, 62, ground=6)
+    m.beams(0, 6, 150, 6, 30)
+    return m
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for build in (lobby, entrainement, cube, diagonale, canyon, tours, colisee, pont, pyramide, labyrinthe):
+    for build in (lobby, entrainement, cube, diagonale, canyon, tours, colisee, pont, pyramide, labyrinthe, tutoriel):
         result = build()
         result.save()
         print(f"{result.name} : {len(result.parts)} pièces")

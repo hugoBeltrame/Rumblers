@@ -60,7 +60,10 @@ for _, folder in game.ServerStorage.Livraison:GetChildren() do
 		end
 		local node = HttpService:JSONDecode(table.concat(pieces))
 		node.name = folder.Name
-		local parent = if folder.Name == "Entrainement" then workspace else game.ServerStorage.Arenes
+		local parent = if folder.Name == "Entrainement"
+			then workspace
+			elseif folder.Name == "Tutoriel" then game.ServerStorage
+			else game.ServerStorage.Arenes
 		local old = parent:FindFirstChild(folder.Name)
 		build(node, parent)
 		if old then

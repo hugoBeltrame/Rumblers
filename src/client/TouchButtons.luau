@@ -69,7 +69,7 @@ local function circle(
 		iconSize,
 		if color == Ui.PINK then Color3.fromRGB(255, 211, 238) else Ui.TEXT
 	)
-	local label = Ui.title(item, title, UDim2.new(0, 0, 0.5, iconSize // 2 - 6), UDim2.new(1, 0, 0, 16), 12)
+	local label = Ui.title(item, title, UDim2.new(0, 0, 0.5, iconSize // 2 - 7), UDim2.new(1, 0, 0, 20), 12)
 	return stroke, icon, label
 end
 

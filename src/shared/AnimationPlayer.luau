@@ -29,6 +29,9 @@ local LOOPS = {
 	Zipline = true,
 }
 
+-- Une fois finies, elles restent sur leur dernière image : un combattant K.O. ne se relève pas tout seul.
+local FROZEN_END = { KO = true }
+
 -- Actions tenues jusqu'à la suivante.
 local HELD_ACTIONS = { GroundSlam = true }
 
@@ -74,6 +77,13 @@ function AnimationPlayer.play(self: AnimationPlayer, name: string, duration: num
 	end
 	self._action = track
 	track:Play(0.05)
+	if FROZEN_END[name] then
+		task.delay(math.max(track.Length, 3) - 0.2, function()
+			if self._action == track and track.IsPlaying then
+				track:AdjustSpeed(0)
+			end
+		end)
+	end
 	if duration and track.Length > 0 then
 		track:AdjustSpeed(track.Length / duration)
 	end

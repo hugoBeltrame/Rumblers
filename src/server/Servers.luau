@@ -17,6 +17,7 @@ export type MatchData = {
 	Kind: "Match",
 	Teams: { { number } },
 	Mode: string,
+	Size: number, -- joueurs par équipe, bots compris
 	Bots: boolean,
 	Counted: boolean,
 	Ranked: boolean,

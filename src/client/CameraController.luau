@@ -74,6 +74,15 @@ function CameraController.look(): Vector3
 	return (cleanCFrame or (Workspace.CurrentCamera :: Camera).CFrame).LookVector
 end
 
+-- Tourne la vue vers cette direction, tout de suite.
+function CameraController.face(direction: Vector3)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		cleanCFrame = CFrame.lookAlong(camera.CFrame.Position, direction)
+		camera.CFrame = cleanCFrame :: CFrame
+	end
+end
+
 local function beforeCamera()
 	-- Enlève nos effets avant que Roblox calcule la nouvelle vue, sinon ils s'accumuleraient.
 	local camera = Workspace.CurrentCamera

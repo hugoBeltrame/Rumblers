@@ -28,6 +28,7 @@ local Sounds = require(script.Parent.Sounds)
 local Streaks = require(script.Parent.Streaks)
 local TouchButtons = require(script.Parent.TouchButtons)
 local TravelScreen = require(script.Parent.TravelScreen)
+local TutorialHud = require(script.Parent.TutorialHud)
 
 local player = Players.LocalPlayer
 
@@ -65,6 +66,7 @@ Crowd.start()
 Music.start()
 SettingsMenu.start()
 RankedHud.start()
+TutorialHud.start()
 LobbyHud.start(SettingsMenu.toggle, SettingsMenu.toggleKeys)
 LobbyShow.start()
 ClientSettings.start() -- en dernier : applique les réglages à tout le reste

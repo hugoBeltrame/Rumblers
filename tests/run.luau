@@ -364,6 +364,34 @@ test("équipes : chacun va sur sa plateforme, un groupe suit son chef", function
 	assert(show({ "a2bcd", "e1", "f1", "g1", "h1" }, 4) == "efgh/abcd 5")
 end)
 
+test("s'il manque du monde, les vrais joueurs sont réunis et les bots complètent", function()
+	-- Un groupe par texte, chef en premier. « ab12 » : a sur la plateforme 1, b sur la 2.
+	local function show(texts: { string }, size: number): string
+		local groups: { MatchRules.Group<string> } = {}
+		for _, text in texts do
+			local members, places = {}, {}
+			for letter, place in string.gmatch(text, "(%a)(%d?)") do
+				table.insert(members, letter)
+				places[letter] = tonumber(place) :: any
+			end
+			places[members[1]] = places[members[1]] or 1
+			table.insert(groups, { Members = members, Places = places })
+		end
+		local teams, used = MatchRules.gather(groups, size)
+		return table.concat(teams[1]) .. "/" .. table.concat(teams[2]) .. " " .. used
+	end
+	assert(show({}, 2) == "/ 0")
+	assert(show({ "a" }, 1) == "a/ 1") -- seul : contre un bot
+	assert(show({ "a1", "b1" }, 1) == "a/b 2") -- deux inconnus sur la même plateforme : un vrai duel
+	assert(show({ "a1", "b2" }, 2) == "ab/ 2") -- face à face mais seuls : ensemble contre les bots
+	assert(show({ "a", "b", "c", "d" }, 4) == "abcd/ 4")
+	assert(show({ "a", "bc", "d" }, 2) == "bc/ad 3") -- un groupe n'est jamais coupé
+	assert(show({ "ab", "cd", "ef" }, 3) == "ab/cd 2")
+	assert(show({ "a1b2c1" }, 2) == "ac/b 1") -- trop grand pour une équipe, mais déjà partagé
+	assert(show({ "a1b1c1" }, 2) == "/ 0")
+	assert(show({ "a", "b", "c", "d", "e" }, 2) == "ac/bd 4") -- les premiers arrivés d'abord
+end)
+
 test("protégé en arrivant, jusqu'à sa première attaque", function()
 	local f = Fighter.new()
 	f.protectedUntil = 12

@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
 local Cosmetics = require(Shared.Cosmetics)
 local Products = require(Shared.Products)
 local Progress = require(Shared.Progress)
@@ -212,6 +213,27 @@ end
 
 function ProgressService.isLoaded(player: Player): boolean
 	return entries[player] ~= nil
+end
+
+-- Un nouveau joueur. Si sa sauvegarde n'a pas pu être lue, on ne le lui impose pas.
+function ProgressService.needsTutorial(player: Player): boolean
+	local entry = entries[player]
+	return entry ~= nil and not entry.Profile.TutorialDone and (entry.CanSave or RunService:IsStudio())
+end
+
+-- Renvoie les pièces gagnées : seulement la première fois, et si le joueur est allé au bout.
+function ProgressService.finishTutorial(player: Player, completed: boolean): number
+	local entry = entries[player]
+	if not entry then
+		return 0
+	end
+	local profile = entry.Profile
+	local coins = if completed and not profile.TutorialPaid then Config.Tutorial.Coins else 0
+	profile.TutorialDone = true
+	profile.TutorialPaid = profile.TutorialPaid or completed
+	profile.Coins += coins
+	push(player)
+	return coins
 end
 
 function ProgressService.pointsOf(player: Player): number
