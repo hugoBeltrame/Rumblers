@@ -96,7 +96,8 @@ caisse, premium, s'achète en Robux. Un doublon est remplacé par des pièces.
 
 - Le serveur décide de tout (`ProgressService.luau`) : tirage, prix, sauvegarde. Le joueur ne fait que demander.
 - Ne jamais changer l'`Id` d'un objet : il est écrit dans les sauvegardes.
-- Achats en Robux : créer les produits sur create.roblox.com, puis mettre leurs numéros dans `Products.luau`. À 0, le
+- Achats en Robux : les 6 produits existent sur create.roblox.com (leurs prix se changent là-bas), leurs numéros sont dans
+  `Products.luau`. Pour en ajouter un, le créer sur le site puis mettre son numéro. À 0, le
   bouton affiche « BIENTÔT » (dans Studio, l'achat est gratuit pour tester).
 - Les chances de chaque caisse sont affichées avant l'achat, comme Roblox le demande.
 - Le passe de combat (`BattlePass.luau`) avance avec la même XP que les niveaux : 30 paliers, une rangée gratuite et une
