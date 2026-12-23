@@ -7,6 +7,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Models = require(ReplicatedStorage.Shared.Models)
 local Preview = require(script.Parent.Preview)
 local Skins = require(script.Parent.Skins)
+local Titles = require(script.Parent.Titles)
 local Ui = require(script.Parent.Ui)
 
 local GOLD = Color3.fromRGB(255, 214, 90)
@@ -17,6 +18,7 @@ export type Options = {
 	Coin: boolean?, -- la ligne du bas est un prix
 	Dark: boolean?, -- pas encore gagné
 	Lit: boolean?, -- équipé
+	Still: boolean?, -- finishers et effets : l'objet 3D au lieu de la démonstration, pour les petites cartes
 	OnClick: (() -> ())?,
 }
 
@@ -24,6 +26,8 @@ local SkinCards = {}
 SkinCards.GOLD = GOLD
 SkinCards.HEIGHT = 178
 SkinCards.DEMO_HEIGHT = 236 -- finishers et effets : il faut de la place pour voir l'animation, 3 par ligne
+
+SkinCards.TITLE_HEIGHT = 116
 
 -- Une grille de `columns` colonnes, assez haute pour `count` cartes.
 function SkinCards.grid(menu: Ui.Menu, order: number, count: number, columns: number, height: number?): Frame
@@ -49,12 +53,23 @@ function SkinCards.price(parent: Instance, text: string, y: UDim, size: number, 
 	return label
 end
 
-local function picture(parent: Instance, item: Cosmetics.Item, dark: boolean?)
-	if item.Kind == "Gants" then
-		Skins.viewport(parent, Skins.glove(item, "D"), UDim2.new(0, 6, 0, 8), UDim2.new(1, -12, 1, -66), Skins.GLOVE_TURN, dark)
-		return
+-- L'image d'un objet, sans démonstration : le gant, l'objet 3D ou le texte du titre.
+function SkinCards.still(parent: Instance, item: Cosmetics.Item, position: UDim2, size: UDim2, dark: boolean?)
+	if item.Kind == "Titre" then
+		Titles.label(parent, item, position + UDim2.fromOffset(4, 0), size - UDim2.fromOffset(8, 0), dark).TextWrapped = true
+	elseif item.Kind == "Gants" then
+		Skins.viewport(parent, Skins.glove(item, "D"), position, size, Skins.GLOVE_TURN, dark)
+	else
+		Skins.viewport(parent, Models.object(item), position, size, Skins.OBJECT_TURN, dark)
 	end
-	Preview.viewport(parent, item, UDim2.new(0, 6, 0, 6), UDim2.new(1, -12, 1, -62), dark)
+end
+
+local function picture(parent: Instance, item: Cosmetics.Item, dark: boolean?, still: boolean?)
+	if still or item.Kind == "Gants" or item.Kind == "Titre" then
+		SkinCards.still(parent, item, UDim2.new(0, 6, 0, 8), UDim2.new(1, -12, 1, -66), dark)
+	else
+		Preview.viewport(parent, item, UDim2.new(0, 6, 0, 6), UDim2.new(1, -12, 1, -62), dark)
+	end
 end
 
 function SkinCards.item(parent: Instance, order: number, item: Cosmetics.Item, options: Options): TextButton
@@ -72,7 +87,7 @@ function SkinCards.item(parent: Instance, order: number, item: Cosmetics.Item, o
 	fade.Transparency = NumberSequence.new(1, if options.Dark then 0.85 else 0.5)
 	fade.Parent = tint
 	tint.Parent = card
-	picture(card, item, options.Dark)
+	picture(card, item, options.Dark, options.Still)
 	local name = Ui.label(card, item.Name, UDim2.new(0, 6, 1, -56), UDim2.new(1, -12, 0, 24), 17)
 	name.TextXAlignment = Enum.TextXAlignment.Center
 	name.TextColor3 = if options.Dark then Ui.SKY else Color3.new(1, 1, 1)
@@ -84,7 +99,7 @@ function SkinCards.item(parent: Instance, order: number, item: Cosmetics.Item, o
 		caption.TextColor3 = options.CaptionColor or rarity.Color:Lerp(Color3.new(1, 1, 1), 0.35)
 	end
 	if options.Lit then
-		local badge = Ui.title(card, "PORTÉ", UDim2.fromOffset(8, 8), UDim2.fromOffset(58, 20), 12)
+		local badge = Ui.title(card, "PORTÉ", if item.Kind == "Titre" then UDim2.new(0, 8, 1, -28) else UDim2.fromOffset(8, 8), UDim2.fromOffset(58, 20), 12)
 		badge.BackgroundTransparency = 0
 		badge.BackgroundColor3 = Ui.GREEN
 		badge.TextColor3 = Ui.INK

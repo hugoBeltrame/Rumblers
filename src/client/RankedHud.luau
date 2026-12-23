@@ -89,7 +89,7 @@ local function drawRank(menu: Ui.Menu)
 	total.FontFace = Ui.NUMBER_FONT
 	total.TextXAlignment = Enum.TextXAlignment.Right
 	total.TextColor3 = rank.Tier.Light
-	QuestMenu.bar(frame, UDim2.fromOffset(110, 52), UDim2.new(1, -126, 0, 10), rank.Progress, rank.Tier.Color)
+	Ui.bar(frame, UDim2.fromOffset(110, 52), UDim2.new(1, -126, 0, 10), rank.Progress, rank.Tier.Color)
 	local text = if place
 		then "Tu es dans le top 3 du jeu"
 		elseif rank.Division == 0 then "Entre dans le top 3 : gagne le plus de points"

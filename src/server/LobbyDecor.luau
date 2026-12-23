@@ -288,9 +288,12 @@ local function boxRoom()
 	for index, crate in Cosmetics.CRATES do
 		local column, back = (index - 1) % 3, index <= 3
 		local cframe = CFrame.new(86 + column * 26, 0, if back then -36 else 36) * CFrame.Angles(0, if back then math.rad(180) else 0, 0)
+		if index == #Cosmetics.CRATES then
+			cframe = CFrame.new(112, 0, 0) * CFrame.Angles(0, math.rad(90), 0) -- la premium, au milieu de la salle, face à l'entrée
+		end
 		crateStand(crate, cframe, index / 6)
 	end
-	-- La boutique du jour, au fond : le client pose les gants du jour sur ces six présentoirs.
+	-- La boutique du jour, au fond : le client pose les objets du jour sur ces six présentoirs.
 	for index = 1, 6 do
 		local cframe = CFrame.new(165, 1, -27.5 + (index - 1) * 11) * CFrame.Angles(0, math.rad(90), 0)
 		wave(place("DecorSocle", cframe, 0.62, dark(PINK)), index / 6)
@@ -309,7 +312,7 @@ local function boxRoom()
 		prompt:SetAttribute("Page", "Jour")
 		prompt.Parent = spot
 	end
-	board("TitreBoutique", Vector2.new(34, 5), CFrame.new(173.6, 15.5, 0) * CFrame.Angles(0, math.rad(90), 0), "BOUTIQUE DU JOUR", PINK, "ffffff")
+	board("TitreBoutique", Vector2.new(34, 5), CFrame.new(173.6, 21, 0) * CFrame.Angles(0, math.rad(90), 0), "BOUTIQUE DU JOUR", PINK, "ffffff")
 	for z = -20, 20, 20 do
 		light(Vector3.new(158, 10, z), PINK, 26, 1.4)
 	end

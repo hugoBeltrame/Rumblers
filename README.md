@@ -34,6 +34,8 @@ Dans les paramètres du jeu, le type d'avatar doit être **R15**.
 | les skins, finishers, effets, caisses, prix et chances | `src/shared/Cosmetics.luau` |
 | les pièces, niveaux, quêtes et la boutique du jour | `src/shared/Progress.luau` |
 | les achats en Robux | `src/shared/Products.luau` |
+| le passe de combat : paliers, récompenses, XP, saison | `src/shared/BattlePass.luau` |
+| les règles des échanges entre joueurs | `src/shared/Trading.luau` |
 | les lumières, projecteurs, lasers et le spectacle après un K.O. | `src/shared/Config.luau` (`Scene`) |
 | les couleurs de néon de chaque map, les gradins, la pyramide | `tools/build_maps.py` (`NEONS`, `stadium`) |
 | la zone d'entraînement et ses portails | `src/server/ZoneService.luau` |
@@ -89,7 +91,7 @@ serveur du lobby.
 ## Progression et skins
 
 On gagne des pièces et de l'XP à chaque match (moins contre les bots), avec les trois quêtes du jour et à chaque niveau.
-Les pièces ouvrent cinq caisses ou achètent un objet de la boutique du jour, la même pour tout le monde. La sixième
+Les pièces ouvrent six caisses ou achètent un objet de la boutique du jour, la même pour tout le monde. La septième
 caisse, premium, s'achète en Robux. Un doublon est remplacé par des pièces.
 
 - Le serveur décide de tout (`ProgressService.luau`) : tirage, prix, sauvegarde. Le joueur ne fait que demander.
@@ -97,10 +99,16 @@ caisse, premium, s'achète en Robux. Un doublon est remplacé par des pièces.
 - Achats en Robux : créer les produits sur create.roblox.com, puis mettre leurs numéros dans `Products.luau`. À 0, le
   bouton affiche « BIENTÔT » (dans Studio, l'achat est gratuit pour tester).
 - Les chances de chaque caisse sont affichées avant l'achat, comme Roblox le demande.
+- Le passe de combat (`BattlePass.luau`) avance avec la même XP que les niveaux : 30 paliers, une rangée gratuite et une
+  payante. Nouvelle saison : augmenter `SEASON` et changer les récompenses ; les paliers et l'achat repartent à zéro, les
+  objets gagnés restent.
+- Les titres se portent dans l'inventaire et se voient au-dessus de la tête des autres joueurs, au lobby seulement.
+- Échanges (V) : seulement les objets des caisses, quatre par joueur. Toute modification annule les deux accords, et
+  l'échange se fait quelques secondes après (`TradeService.luau`). Pas d'échange si Roblox l'interdit dans le pays du joueur.
 
 ## Les modèles Blender
 
-Les gants, caisses et décors sont dessinés par `tools/blender` (`gants.py`, `caisses.py`, `decor.py`, `ouvertures.py`).
+Les gants, caisses et décors sont dessinés par `tools/blender` (`gants.py`, `caisses.py`, `decor.py`, `ouvertures.py`, `passe.py`).
 `exporter.py` fait un `.glb` ; après l'import dans Studio, `tools/studio/pose_modeles.luau` range tout dans
 `ReplicatedStorage.Modeles`. Les couleurs sont dans `Cosmetics.luau` : un nouveau skin ne demande pas de nouveau modèle.
 
@@ -160,7 +168,9 @@ Chaque joueur peut changer ses touches, sa sensibilité et son champ de vision a
 | Liste des touches (réglages, page Touches) | H | |
 | Inspecter ses gants (animation spéciale pour les gants premium) | F | L1 |
 | Menu de groupe | G | flèche haut |
-| Inventaire / boutique / quêtes | T / B / K | |
+| Inventaire / boutique / quêtes et passe | T / B / K | |
+| Échanger avec un joueur (lobby) | V | |
+| Tableau des scores : dégâts, kills, morts, K/D (en match) | Tab maintenu | flèche droite |
 | Wall run | sauter le long d'un mur en avançant | |
 | Jump pad (orange) | marcher dessus | marcher dessus |
 | Tyrolienne (jaune) | Espace à côté, encore Espace pour lâcher | A |
@@ -177,6 +187,6 @@ Ils s'inspirent de Rivals : on court sans rien appuyer, et l'élan se garde.
 ## Tests
 
 `luau tests/run.luau` vérifie les règles de combat sans Roblox. `tests/progression.luau` vérifie les caisses, la boutique,
-les quêtes et les niveaux, `tests/ranked.luau` vérifie les rangs et la file ranked : à coller dans la barre de commandes de Studio.
+les quêtes, les niveaux, le passe et les échanges, `tests/ranked.luau` vérifie les rangs et la file ranked : à coller dans la barre de commandes de Studio.
 
 Pour mettre les scripts et les maps dans Studio sans Rojo : `node tools/studio/livraison.js`, puis `tools/studio/pose_maps.luau`.

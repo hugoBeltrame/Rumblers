@@ -139,6 +139,8 @@ end
 
 -- Le gant droit, poing vers le haut et dos de la main vers nous.
 Skins.GLOVE_TURN = CFrame.Angles(math.rad(12), math.rad(-62), 0) * CFrame.Angles(math.rad(180), 0, 0)
+-- Un objet de finisher ou d'effet, de face et un peu tourné
+Skins.OBJECT_TURN = CFrame.Angles(math.rad(12), 0, 0) * CFrame.Angles(0, math.rad(180 + 18), 0)
 Skins.CRATE_TURN = CFrame.Angles(math.rad(16), 0, 0) * CFrame.Angles(0, math.rad(180 + 28), 0)
 
 function Skins.start()

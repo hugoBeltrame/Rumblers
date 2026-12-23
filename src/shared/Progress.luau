@@ -2,6 +2,7 @@
 -- Les règles de la progression : niveaux, pièces, quêtes du jour, boutique du jour et tirage des caisses.
 -- Aucun accès à Roblox ici : tout se teste sans lancer le jeu.
 
+local BattlePass = require(script.Parent.BattlePass)
 local Cosmetics = require(script.Parent.Cosmetics)
 
 export type Quest = { Id: string, Progress: number, Claimed: boolean }
@@ -20,6 +21,10 @@ export type Profile = {
 	RankedLosses: number,
 	TutorialDone: boolean, -- fini ou passé : il ne se relance plus tout seul
 	TutorialPaid: boolean,
+	PassSeason: number,
+	PassXp: number, -- depuis le début de la saison
+	PassPremium: boolean, -- partie payante achetée
+	PassClaimed: { [string]: boolean }, -- « F5 », « P5 » : voir BattlePass.reward
 }
 type QuestKind = { Id: string, Event: string, Text: string, Goal: number, Coins: number, Xp: number }
 
@@ -30,7 +35,7 @@ Progress.START_COINS = 300 -- de quoi ouvrir une première caisse
 Progress.MAX_LEVEL = 100
 Progress.DAY = 86400
 Progress.SHOP_SIZE = 6
-Progress.KINDS = { "Gants", "Finisher", "Effet" }
+Progress.KINDS = { "Gants", "Finisher", "Effet", "Titre" }
 
 -- Ce que rapporte un match. Contre des bots ou entre amis, seulement la part « Bots ».
 Progress.MATCH = {
@@ -101,6 +106,10 @@ function Progress.new(): Profile
 		RankedLosses = 0,
 		TutorialDone = false,
 		TutorialPaid = false,
+		PassSeason = BattlePass.SEASON,
+		PassXp = 0,
+		PassPremium = false,
+		PassClaimed = {},
 	}
 end
 
@@ -124,6 +133,16 @@ function Progress.sanitize(raw: any): Profile
 	profile.RankedLosses = number(raw.RankedLosses, 0)
 	profile.TutorialDone = raw.TutorialDone == true
 	profile.TutorialPaid = raw.TutorialPaid == true
+	-- Une nouvelle saison repart de zéro.
+	if raw.PassSeason == BattlePass.SEASON then
+		profile.PassXp = number(raw.PassXp, 0)
+		profile.PassPremium = raw.PassPremium == true
+		for key, claimed in if typeof(raw.PassClaimed) == "table" then raw.PassClaimed else {} do
+			if typeof(key) == "string" and claimed == true then
+				profile.PassClaimed[key] = true
+			end
+		end
+	end
 	for id, count in if typeof(raw.Owned) == "table" then raw.Owned else {} do
 		-- Un objet inconnu est gardé : il reviendra peut-être dans une prochaine version.
 		if typeof(id) == "string" and number(count, 0) > 0 then
@@ -173,6 +192,36 @@ function Progress.addXp(profile: Profile, amount: number): { number }
 		table.insert(levels, profile.Level)
 	end
 	return levels
+end
+
+-- Renvoie les paliers du passe qui viennent d'être atteints.
+function Progress.addPassXp(profile: Profile, amount: number): { number }
+	local before = BattlePass.tierOf(profile.PassXp)
+	profile.PassXp += amount
+	local tiers = {}
+	for tier = before + 1, BattlePass.tierOf(profile.PassXp) do
+		table.insert(tiers, tier)
+	end
+	return tiers
+end
+
+function Progress.canClaimPass(xp: number, premium: boolean, claimed: { [string]: boolean }, key: string): boolean
+	local reward, tier, paid = BattlePass.reward(key)
+	return reward ~= nil and not claimed[key] and tier <= BattlePass.tierOf(xp) and (premium or not paid)
+end
+
+-- Donne la récompense d'un palier, une seule fois.
+function Progress.claimPass(profile: Profile, key: string): boolean
+	if not Progress.canClaimPass(profile.PassXp, profile.PassPremium, profile.PassClaimed, key) then
+		return false
+	end
+	local reward = BattlePass.reward(key) :: BattlePass.Reward
+	profile.PassClaimed[key] = true
+	profile.Coins += reward.Coins or 0
+	if reward.Item and not profile.Owned[reward.Item] then
+		Progress.give(profile, reward.Item)
+	end
+	return true
 end
 
 -- Tire `count` éléments différents. La même graine donne toujours le même tirage.

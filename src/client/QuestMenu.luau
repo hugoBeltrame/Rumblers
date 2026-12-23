@@ -1,11 +1,13 @@
 --!strict
--- Le niveau, les quêtes du jour et les prochaines récompenses. Affiche aussi le passage de niveau.
+-- Les quêtes du jour, le passe de combat et les récompenses de niveau. Affiche aussi les niveaux et les paliers gagnés.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local BattlePass = require(ReplicatedStorage.Shared.BattlePass)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Progress = require(ReplicatedStorage.Shared.Progress)
+local PassPage = require(script.Parent.PassPage)
 local Progression = require(script.Parent.Progression)
 local ShopMenu = require(script.Parent.ShopMenu)
 local SkinCards = require(script.Parent.SkinCards)
@@ -14,6 +16,7 @@ local Ui = require(script.Parent.Ui)
 
 local PAGES: { Ui.Page } = {
 	{ Id = "Quetes", Title = "DU JOUR", Icon = "Quetes" },
+	{ Id = "Passe", Title = "PASSE", Icon = "Chef" },
 	{ Id = "Niveaux", Title = "NIVEAUX", Icon = "Victoires" },
 }
 local TOAST_TIME = 4
@@ -22,25 +25,7 @@ local QuestMenu = {}
 
 function QuestMenu.toggle() end
 function QuestMenu.close() end
-
--- Une barre qui se remplit, `share` entre 0 et 1.
-function QuestMenu.bar(parent: Instance, position: UDim2, size: UDim2, share: number, color: Color3): Frame
-	local back = Instance.new("Frame")
-	back.Position = position
-	back.Size = size
-	back.BackgroundColor3 = Ui.ROW
-	back.BorderSizePixel = 0
-	Ui.round(back, UDim.new(0.5, 0))
-	local fill = Instance.new("Frame")
-	fill.Name = "Plein"
-	fill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
-	fill.BackgroundColor3 = color
-	fill.BorderSizePixel = 0
-	Ui.round(fill, UDim.new(0.5, 0))
-	fill.Parent = back
-	back.Parent = parent
-	return fill
-end
+function QuestMenu.openPass() end
 
 -- Combien de quêtes sont finies mais pas encore récupérées.
 function QuestMenu.ready(): number
@@ -53,6 +38,10 @@ function QuestMenu.ready(): number
 		end
 	end
 	return count
+end
+
+function QuestMenu.passReady(): number
+	return PassPage.ready(Progression.state)
 end
 
 function QuestMenu.start(gui: ScreenGui)
@@ -70,7 +59,7 @@ function QuestMenu.start(gui: ScreenGui)
 			Ui.neon(frame, color, 5)
 			local text = Ui.label(frame, info.Text, UDim2.fromOffset(18, 10), UDim2.new(1, -200, 0, 28), 19)
 			text.TextColor3 = if quest.Claimed then Ui.GREY else Ui.TEXT
-			QuestMenu.bar(frame, UDim2.fromOffset(18, 48), UDim2.new(1, -220, 0, 12), quest.Progress / info.Goal, color)
+			Ui.bar(frame, UDim2.fromOffset(18, 48), UDim2.new(1, -220, 0, 12), quest.Progress / info.Goal, color)
 			local count = Ui.label(frame, `{math.floor(quest.Progress)} / {info.Goal}`, UDim2.fromOffset(18, 64), UDim2.new(1, -220, 0, 22), 15)
 			count.TextColor3 = Ui.SKY
 			if quest.Claimed then
@@ -107,7 +96,7 @@ function QuestMenu.start(gui: ScreenGui)
 		local xp = Ui.label(top, `{state.Xp} / {needed} XP`, UDim2.fromScale(0.5, 0), UDim2.new(0.5, -6, 0, 36), 18)
 		xp.TextXAlignment = Enum.TextXAlignment.Right
 		xp.TextColor3 = Ui.SKY
-		QuestMenu.bar(top, UDim2.fromOffset(4, 42), UDim2.new(1, -10, 0, 16), state.Xp / needed, Ui.PINK)
+		Ui.bar(top, UDim2.fromOffset(4, 42), UDim2.new(1, -10, 0, 16), state.Xp / needed, Ui.PINK)
 		menu.row(1, "Les gants à gagner en montant de niveau", true)
 		local prizes = {}
 		for _, item in Cosmetics.LIST do
@@ -127,43 +116,51 @@ function QuestMenu.start(gui: ScreenGui)
 		menu.row(3, "Chaque niveau donne aussi des pièces : 500 tous les 10 niveaux.", true)
 	end
 
-	menu = Ui.menu(gui, { Height = 460, Width = 660, Pages = PAGES, Color = Ui.BLUE }, function()
+	menu = Ui.menu(gui, { Height = 510, Width = 800, Pages = PAGES, Color = Ui.BLUE, OnToggle = PassPage.reset }, function()
 		local state = Progression.state
 		menu.title.Text = if menu.page == "Quetes" then "QUÊTES DU JOUR" else "TON NIVEAU"
 		if not state then
 			menu.row(1, "Chargement...", true)
 		elseif menu.page == "Quetes" then
 			drawQuests(state)
+		elseif menu.page == "Passe" then
+			PassPage.draw(menu, state)
 		else
 			drawLevels(state)
 		end
 	end)
-	QuestMenu.toggle = menu.toggle
+	-- S'ouvre là où il y a quelque chose à récupérer.
+	function QuestMenu.toggle()
+		if menu.isOpen() then
+			menu.setOpen(false)
+		elseif QuestMenu.ready() > 0 then
+			menu.openPage("Quetes")
+		elseif QuestMenu.passReady() > 0 then
+			menu.openPage("Passe")
+		else
+			menu.setOpen(true)
+		end
+	end
+	function QuestMenu.openPass()
+		menu.openPage("Passe")
+	end
 	function QuestMenu.close()
 		menu.setOpen(false)
 	end
 	Progression.onChanged(menu.refresh)
 
-	-- Le bandeau « NIVEAU 5 ! », en haut de l'écran
+	-- Le bandeau « NIVEAU 5 ! » ou « PALIER 3 ! », en haut de l'écran
 	local toasts = Ui.screen("RumblersNiveau", 8)
 	local queue = 0
-	Progression.onLevel(function(levels)
-		local level = levels[#levels]
-		local coins = 0
-		local won: Cosmetics.Item? = nil
-		for _, passed in levels do
-			coins += Progress.levelCoins(passed)
-			won = Progress.levelItem(passed) or won
-		end
+	local function announce(heading: string, text: string)
 		queue += 1
 		task.wait((queue - 1) * TOAST_TIME)
 		local toast = Ui.panel(toasts, UDim2.new(0.5, 0, 0, -140), UDim2.fromOffset(460, 104), SkinCards.GOLD)
 		toast.AnchorPoint = Vector2.new(0.5, 0)
 		Ui.autoScale(toast)
-		local title = Ui.title(toast, `NIVEAU {level} !`, UDim2.fromOffset(0, 10), UDim2.new(1, 0, 0, 44), 36)
+		local title = Ui.title(toast, heading, UDim2.fromOffset(0, 10), UDim2.new(1, 0, 0, 44), 36)
 		Ui.glowText(title, SkinCards.GOLD, 3)
 		title.TextColor3 = Ui.INK
-		local text = `+{coins} pièces` .. (if won then `   et les gants « {won.Name} »` else "")
 		local prize = Ui.label(toast, text, UDim2.fromOffset(10, 62), UDim2.new(1, -20, 0, 28), 20)
 		prize.TextXAlignment = Enum.TextXAlignment.Center
 		prize.TextColor3 = SkinCards.GOLD
@@ -178,6 +175,22 @@ function QuestMenu.start(gui: ScreenGui)
 		task.wait(0.4)
 		toast:Destroy()
 		queue -= 1
+	end
+	Progression.onTier(function(tiers)
+		local tier = tiers[#tiers]
+		local free = BattlePass.FREE[tier]
+		local item = free and free.Item and Cosmetics.BY_ID[free.Item]
+		announce(`PALIER {tier} !`, if item then `Passe de combat : « {item.Name} » est à toi` else "Ta récompense t'attend dans le passe de combat")
+	end)
+	Progression.onLevel(function(levels)
+		local level = levels[#levels]
+		local coins = 0
+		local won: Cosmetics.Item? = nil
+		for _, passed in levels do
+			coins += Progress.levelCoins(passed)
+			won = Progress.levelItem(passed) or won
+		end
+		announce(`NIVEAU {level} !`, `+{coins} pièces` .. (if won then `   et les gants « {won.Name} »` else ""))
 	end)
 	toasts.Parent = gui.Parent or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
 end

@@ -38,6 +38,8 @@ local MORE_ICONS = {
 	Caisse = "4 9 32 8,6 19 28 16,17 15 6 9",
 	Gant = "9 5 5 12,15 3 5 13,21 4 5 12,27 7 5 10,9 16 23 10,4 17 6 8,12 26 17 4,11 31 19 6",
 	Effet = "18 2 4 11,18 27 4 11,2 18 11 4,27 18 11 4,8 8 5 5,27 8 5 5,8 27 5 5,27 27 5 5,16 16 8 8",
+	Cadenas = "12 4 16 4,10 7 5 12,25 7 5 12,6 18 28 18",
+	Echange = "4 11 22 5,22 6 5 15,26 9 4 9,29 11 3 5,14 25 22 5,13 20 5 15,10 23 4 9,8 25 3 5",
 	Volume = "4 14 7 12,11 12 3 16,14 9 3 22,17 6 3 28,24 15 2 10,28 11 2 18,32 7 2 26",
 }
 
@@ -237,6 +239,25 @@ function Ui.glowText(label: TextLabel, color: Color3, thickness: number): UIStro
 	stroke.Transparency = 0.25
 	stroke.Parent = label
 	return stroke
+end
+
+-- Une barre qui se remplit, `share` entre 0 et 1.
+function Ui.bar(parent: Instance, position: UDim2, size: UDim2, share: number, color: Color3): Frame
+	local back = Instance.new("Frame")
+	back.Position = position
+	back.Size = size
+	back.BackgroundColor3 = Ui.ROW
+	back.BorderSizePixel = 0
+	Ui.round(back, UDim.new(0.5, 0))
+	local fill = Instance.new("Frame")
+	fill.Name = "Plein"
+	fill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	Ui.round(fill, UDim.new(0.5, 0))
+	fill.Parent = back
+	back.Parent = parent
+	return fill
 end
 
 function Ui.icon(parent: Instance, name: string, position: UDim2, size: number, color: Color3): Frame

@@ -1,5 +1,5 @@
 """Fabrique tous les modèles et les envoie dans un seul fichier .glb.
-Lancer : blender -b --factory-startup --python tools/blender/exporter.py -- <fichier.glb>
+Lancer : blender -b --factory-startup --python tools/blender/exporter.py -- [seulement=passe] <fichier.glb>
 Chaque objet s'appelle « Modèle__Matière ». Les gants existent en D (droite) et G (gauche)."""
 import json
 import os
@@ -13,10 +13,14 @@ import decor
 import gants
 import ouvertures
 import outils
+import passe
 
 for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob)
-for groupe in (gants, caisses, decor):
+voulu = next((a[10:] for a in sys.argv if a.startswith("seulement=")), None)
+for groupe in (gants, caisses, decor, passe):
+    if voulu and groupe.__name__ != voulu:
+        continue
     for fabrique in groupe.TOUS:
         fabrique()
 total = 0

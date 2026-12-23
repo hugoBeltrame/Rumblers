@@ -2,14 +2,30 @@
 local Shared = game.ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Cosmetics)
 local Progress = require(Shared.Progress)
+local BattlePass = require(Shared.BattlePass)
+local Trading = require(Shared.Trading)
+
+local inPass = {}
+for _, rewards in { BattlePass.FREE, BattlePass.PREMIUM } do
+	for tier, reward in rewards do
+		assert(tier >= 1 and tier <= BattlePass.TIERS and (reward.Coins or reward.Item), "palier " .. tier)
+		if reward.Item then
+			assert(Cosmetics.BY_ID[reward.Item].Pass and not inPass[reward.Item], reward.Item)
+			inPass[reward.Item] = true
+		end
+	end
+end
 
 for _, item in Cosmetics.LIST do
 	assert(Cosmetics.BY_ID[item.Id] == item, "Id en double : " .. item.Id)
-	assert(item.Crate or item.Level, item.Id .. " ne se gagne nulle part")
+	assert(item.Crate or item.Level or inPass[item.Id], item.Id .. " ne se gagne nulle part")
 	if item.Kind == "Gants" then
 		for _, side in { "D", "G" } do
 			assert(game.ReplicatedStorage.Modeles:FindFirstChild(item.Model .. side), item.Id .. " : modèle absent")
 		end
+	end
+	if item.Kind ~= "Gants" then
+		assert(item.Model and game.ReplicatedStorage.Modeles:FindFirstChild(item.Model), item.Id .. " : modèle absent")
 	end
 	for _, paint in item.Paint or {} do
 		assert(not paint[2] or Enum.Material[paint[2]], item.Id)
@@ -58,4 +74,40 @@ assert(Progress.receive(fresh, item) == 0 and Progress.receive(fresh, item) == C
 
 local clean = Progress.sanitize({ Coins = 0 / 0, Level = -4, Owned = "x", Equipped = { Gants = item.Id } })
 assert(clean.Coins == Progress.START_COINS and clean.Level == 1 and not clean.Equipped.Gants)
+
+-- Le passe de combat
+local pass = Progress.new()
+assert(not Progress.claimPass(pass, "F1"))
+assert(#Progress.addPassXp(pass, BattlePass.TIER_XP * 5) == 5)
+assert(Progress.claimPass(pass, "F1") and not Progress.claimPass(pass, "F1"), "une seule fois")
+assert(pass.Coins == Progress.START_COINS + 100)
+assert(Progress.claimPass(pass, "F5") and pass.Owned.titre_griffu == 1)
+assert(not Progress.claimPass(pass, "F2") and not Progress.claimPass(pass, "P1") and not Progress.claimPass(pass, "F7"))
+for _, key in { "", "F", "F0", "F01", "P31", "X1", "F-1", 5, {}, 0 / 0 } do
+	assert(not pcall(Progress.claimPass, pass, key) or not Progress.claimPass(pass, key), tostring(key))
+end
+pass.PassPremium = true
+assert(Progress.claimPass(pass, "P1") and pass.Owned.passe_ecuyer == 1 and not Progress.claimPass(pass, "P9"))
+Progress.addPassXp(pass, 1e6)
+assert(BattlePass.tierOf(pass.PassXp) == BattlePass.TIERS)
+local kept = Progress.sanitize(table.clone(pass))
+assert(kept.PassPremium and kept.PassXp == pass.PassXp and kept.PassClaimed.P1)
+local old = table.clone(pass) :: any
+old.PassSeason = 0
+local newSeason = Progress.sanitize(old)
+assert(not newSeason.PassPremium and newSeason.PassXp == 0 and next(newSeason.PassClaimed) == nil)
+assert(newSeason.Owned.passe_ecuyer == 1, "les objets gagnés restent")
+
+-- Les échanges
+local one, two = Progress.new(), Progress.new()
+one.Owned = { laiton_acier = 2, fin_pouf = 1, passe_roi = 1 }
+one.Equipped = { Finisher = "fin_pouf" }
+two.Owned = { eff_or = 1, titre_dieu = 1 }
+assert(not Trading.swap(one, two, {}, {}) and not Trading.swap(one, two, { "passe_roi" }, {}), "objet du passe")
+assert(not Trading.swap(one, two, { "eff_or" }, {}) and not Trading.swap(one, two, { "fin_pouf", "fin_pouf" }, {}), "pas à lui, ou en double")
+assert(not Trading.swap(one, two, { "fin_pouf" }, { "inconnu" }) and one.Owned.fin_pouf == 1, "rien ne bouge si un côté est faux")
+assert(Trading.swap(one, two, { "laiton_acier", "fin_pouf" }, { "titre_dieu" }))
+assert(one.Owned.laiton_acier == 1 and not one.Owned.fin_pouf and not one.Equipped.Finisher and one.Owned.titre_dieu == 1)
+assert(two.Owned.laiton_acier == 1 and two.Owned.fin_pouf == 1 and not two.Owned.titre_dieu and two.Owned.eff_or == 1)
+assert(not Trading.swap(one, two, { "laiton_acier" }, {}), "il l'a déjà")
 print("Progression : tout est bon")

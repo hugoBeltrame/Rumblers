@@ -15,10 +15,12 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local BattlePass = require(Shared.BattlePass)
 local Cosmetics = require(Shared.Cosmetics)
 local Products = require(Shared.Products)
 local Progress = require(Shared.Progress)
 local Ranks = require(Shared.Ranks)
+local Trading = require(Shared.Trading)
 
 local TopService = require(script.Parent.TopService)
 
@@ -37,6 +39,7 @@ type Entry = {
 	Profile: Progress.Profile,
 	CanSave: boolean, -- faux si le chargement a raté : on n'écrase jamais une vraie sauvegarde
 	Restricted: boolean, -- pays où les caisses payantes sont interdites
+	Trading: boolean, -- faux dans les pays où l'on ne peut pas échanger des objets achetés
 	Changed: boolean, -- à renvoyer au client
 	Saving: boolean,
 }
@@ -116,15 +119,17 @@ local function load(player: Player): (Progress.Profile, boolean)
 	return Progress.new(), false
 end
 
-local function isRestricted(player: Player): boolean
+-- Caisses interdites ? Échanges permis ?
+local function readPolicy(player: Player): (boolean, boolean)
 	for _ = 1, 3 do
 		local ok, policy = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
 		if ok then
-			return policy.ArePaidRandomItemsRestricted
+			return policy.ArePaidRandomItemsRestricted, policy.IsPaidItemTradingAllowed
 		end
 		task.wait(1)
 	end
-	return not RunService:IsStudio() -- dans le doute, on n'en vend pas
+	-- Dans le doute, ni vente ni échange.
+	return not RunService:IsStudio(), RunService:IsStudio()
 end
 
 -- Les skins portés sont écrits sur le personnage : tous les joueurs les voient.
@@ -172,14 +177,23 @@ local function push(player: Player)
 		DayEndsAt = (profile.Day + 1) * Progress.DAY,
 		Restricted = entry.Restricted,
 		CanSave = entry.CanSave,
+		Trading = entry.Trading,
+		PassXp = profile.PassXp,
+		PassPremium = profile.PassPremium,
+		PassClaimed = profile.PassClaimed,
 	})
 end
 
+-- La même XP fait monter le niveau et le passe de combat.
 local function addXp(player: Player, entry: Entry, amount: number): { number }
 	local levels = Progress.addXp(entry.Profile, amount)
 	entry.Changed = true
 	if #levels > 0 then
 		ProgressEvent:FireClient(player, "Level", levels)
+	end
+	local tiers = Progress.addPassXp(entry.Profile, amount)
+	if #tiers > 0 then
+		ProgressEvent:FireClient(player, "Tier", tiers)
 	end
 	return levels
 end
@@ -272,6 +286,12 @@ end
 local function grant(profile: Progress.Profile, product: Products.Product)
 	profile.Coins += product.Coins or 0
 	profile.PremiumCrates += product.PremiumCrates or 0
+	if product.Pass then
+		if profile.PassPremium then
+			profile.Coins += BattlePass.ALREADY_PAID
+		end
+		profile.PassPremium = true
+	end
 end
 
 -- Roblox rappelle cette fonction jusqu'à ce qu'on réponde « donné » : on ne le dit qu'une fois la sauvegarde écrite,
@@ -368,9 +388,23 @@ function requests.Claim(player, entry, id)
 	return nil
 end
 
+-- « F5 » ou « P5 » : un palier. « Tout » : tous ceux qui attendent.
+function requests.ClaimPass(_player, entry, key)
+	if key ~= "Tout" then
+		return Progress.claimPass(entry.Profile, key) or nil
+	end
+	local count = 0
+	for tier = 1, BattlePass.TIERS do
+		for _, side in { "F", "P" } do
+			count += if Progress.claimPass(entry.Profile, side .. tier) then 1 else 0
+		end
+	end
+	return if count > 0 then count else nil
+end
+
 function requests.Buy(player, entry, key)
 	local product = productByKey[key]
-	if not product or (product.PremiumCrates and entry.Restricted) then
+	if not product or (product.PremiumCrates and entry.Restricted) or (product.Pass and entry.Profile.PassPremium) then
 		return nil
 	end
 	if product.Id ~= 0 then
@@ -399,7 +433,7 @@ local function onPlayer(player: Player)
 		dress(player)
 	end)
 	local profile, canSave = load(player)
-	local entry: Entry = { Profile = profile, CanSave = canSave, Restricted = true, Changed = true, Saving = false }
+	local entry: Entry = { Profile = profile, CanSave = canSave, Restricted = true, Trading = false, Changed = true, Saving = false }
 	entries[player] = entry
 	if not player.Parent then
 		-- Parti pendant le chargement : on rend la fiche.
@@ -424,8 +458,27 @@ local function onPlayer(player: Player)
 	TopService.report(player, profile.Points, false)
 	dress(player)
 	push(player)
-	entry.Restricted = isRestricted(player)
+	entry.Restricted, entry.Trading = readPolicy(player)
 	push(player)
+end
+
+-- La fiche d'un joueur s'il a le droit d'échanger. Sans sauvegarde, un échange pourrait doubler ou perdre un objet.
+function ProgressService.tradeProfile(player: Player): Progress.Profile?
+	local entry = entries[player]
+	return if entry and entry.Trading and (entry.CanSave or RunService:IsStudio()) then entry.Profile else nil
+end
+
+function ProgressService.trade(first: Player, second: Player, firstOffer: { string }, secondOffer: { string }): boolean
+	local one, two = ProgressService.tradeProfile(first), ProgressService.tradeProfile(second)
+	if not one or not two or not Trading.swap(one, two, firstOffer, secondOffer) then
+		return false
+	end
+	for _, player in { first, second } do
+		dress(player)
+		push(player)
+		task.spawn(save, player) -- les deux tout de suite, pour que les deux sauvegardes racontent la même histoire
+	end
+	return true
 end
 
 local function leave(player: Player)

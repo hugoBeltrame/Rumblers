@@ -55,6 +55,24 @@ local function buyRobux(product: Products.Product)
 	end
 end
 
+-- Pour les produits vendus ailleurs que dans la boutique, comme le passe de combat.
+function ShopMenu.priceOf(key: string): string
+	for _, product in Products do
+		if product.Key == key then
+			return robuxPrice(product)
+		end
+	end
+	return ""
+end
+
+function ShopMenu.buy(key: string)
+	for _, product in Products do
+		if product.Key == key then
+			buyRobux(product)
+		end
+	end
+end
+
 function ShopMenu.start(gui: ScreenGui)
 	local menu: Ui.Menu
 	local chosen: Cosmetics.Crate? = nil -- la caisse dont on regarde le contenu
@@ -181,8 +199,10 @@ function ShopMenu.start(gui: ScreenGui)
 		end
 		local content = Cosmetics.contentOf(crate.Id)
 		menu.row(2, "Dedans, un de ces objets au hasard. Un double te rend des pièces.", true)
-		local demo = content[1].Kind ~= "Gants"
-		local grid = SkinCards.grid(menu, 3, #content, if demo then 3 else 4, if demo then SkinCards.DEMO_HEIGHT else nil)
+		local kind = content[1].Kind
+		local demo = kind ~= "Gants"
+		local height = if kind == "Titre" then SkinCards.TITLE_HEIGHT elseif demo then SkinCards.DEMO_HEIGHT else nil
+		local grid = SkinCards.grid(menu, 3, #content, if demo then 3 else 4, height)
 		for order, item in content do
 			local owned = state.Owned[item.Id] ~= nil
 			SkinCards.item(grid, order, item, {

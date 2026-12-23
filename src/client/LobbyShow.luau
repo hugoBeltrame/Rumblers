@@ -8,9 +8,9 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Progression = require(script.Parent.Progression)
 local ShopMenu = require(script.Parent.ShopMenu)
-local Shockwave = require(script.Parent.Shockwave)
 local Skins = require(script.Parent.Skins)
 
 local VIEW = 190 -- plus loin, rien ne bouge
@@ -81,7 +81,7 @@ local function updatePyramid(pyramid: Pyramid, now: number, dt: number)
 	end
 end
 
--- Les gants de la boutique du jour, sur leurs présentoirs.
+-- Les objets de la boutique du jour, sur leurs présentoirs.
 local shown = ""
 local function fillWindows()
 	local state = Progression.state
@@ -108,11 +108,8 @@ local function fillWindows()
 			model:ScaleTo(2.3)
 			turn = CFrame.Angles(math.rad(180), 0, 0) -- le poing vers le haut
 		else
-			model = Instance.new("Model")
-			local orb = Shockwave.newPart(Vector3.one * 2, Vector3.zero, Skins.colors(item)[1])
-			orb.Shape = Enum.PartType.Ball
-			orb.Parent = model
-			model.WorldPivot = CFrame.new()
+			model = Models.object(item)
+			model:ScaleTo(if item.Kind == "Titre" then 1.35 else 1.5)
 		end
 		spinners[model] = { Model = model, Base = spot.CFrame, Phase = number / 6, Turn = turn }
 		model:PivotTo(spot.CFrame)

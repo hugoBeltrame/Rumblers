@@ -30,6 +30,7 @@ local HINGES: { [string]: Vector3 } = {
 	CaisseTactique = Vector3.new(0, 1.75, 1.4),
 	CaissePunk = Vector3.new(0, 2, 1.4),
 	CaissePremium = Vector3.new(0, 1.9, 1.45),
+	CaisseTitres = Vector3.new(0, 1.95, 1.35),
 }
 type Show = { Flash: number, Bits: number, Beams: number, Rings: number, Shake: number, Sound: string }
 local SHOWS: { [string]: Show } = {
@@ -136,7 +137,7 @@ local function buildStage(stage: Folder, color: Color3): { BasePart }
 	return lights
 end
 
--- Ce qu'on gagne : la paire de gants, ou une boule de lumière pour un finisher ou un effet.
+-- Ce qu'on gagne : la paire de gants, ou l'objet 3D d'un finisher, d'un effet ou d'un titre.
 local function buildPrize(stage: Folder, item: Cosmetics.Item): { Model }
 	local models = {}
 	if item.Kind == "Gants" then
@@ -146,19 +147,7 @@ local function buildPrize(stage: Folder, item: Cosmetics.Item): { Model }
 			table.insert(models, glove)
 		end
 	else
-		local orb = Instance.new("Model")
-		local colors = Skins.colors(item)
-		local core = Shockwave.newPart(Vector3.one * 1.1, Vector3.zero, colors[1])
-		core.Shape = Enum.PartType.Ball
-		core.Parent = orb
-		local shell = Shockwave.newPart(Vector3.one * 1.7, Vector3.zero, colors[2])
-		shell.Shape = Enum.PartType.Ball
-		shell.Material = Enum.Material.Glass
-		shell.Transparency = 0.55
-		shell.Parent = orb
-		emitter(core, colors[1], { Enabled = true, Rate = 40, Speed = NumberRange.new(2, 4), Lifetime = NumberRange.new(0.4, 0.8) })
-		orb.WorldPivot = CFrame.new()
-		table.insert(models, orb)
+		table.insert(models, Models.object(item))
 	end
 	for _, model in models do
 		model.Parent = stage
@@ -257,6 +246,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 		then `Déjà dans ton inventaire : +{result.Refund} pièces`
 		elseif item.Kind == "Gants" then "Nouveaux gants !"
 		elseif item.Kind == "Finisher" then "Nouveau finisher !"
+		elseif item.Kind == "Titre" then "Nouveau titre ! Mets-le dans ton inventaire"
 		else "Nouvel effet de coup !"
 
 	-- Le reste de l'interface disparaît pendant la scène.
@@ -352,7 +342,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 
 		local prizeHeight = sample(tracks.Skin, time, 0)
 		local prizeSize = sample(tracks.SkinTaille, time, 0)
-		for index, prize in prizes do
+		for _, prize in prizes do
 			if prizeSize <= 0.02 or demoAt then
 				prize:PivotTo(CENTER * CFrame.new(0, -30, 0))
 				continue
@@ -366,12 +356,11 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 					* CFrame.new(-side * 1.25 * prizeSize, 0, 0)
 					* CFrame.Angles(0, side * math.rad(68), side * math.rad(-8))
 					* CFrame.Angles(math.rad(180), 0, 0)
+			else
+				place *= CFrame.Angles(0, spin, 0)
 			end
 			prize:ScaleTo(prizeSize * (if #prizes == 2 then 1.35 else 1))
 			prize:PivotTo(place)
-			if item.Kind ~= "Gants" and item.Arc and index == 1 then
-				(prize:GetChildren()[1] :: BasePart).Color = Skins.colors(item)[1]
-			end
 		end
 	end
 
@@ -386,7 +375,7 @@ function CrateOpening.play(crate: Cosmetics.Crate, result: Result, canRepeat: ()
 		if not revealed and time >= animation.Eclat then
 			reveal()
 		end
-		if revealed and not demoAt and item.Kind ~= "Gants" and time >= animation.Eclat + DEMO_DELAY then
+		if revealed and not demoAt and (item.Kind == "Finisher" or item.Kind == "Effet") and time >= animation.Eclat + DEMO_DELAY then
 			demoAt = time
 			Shockwave.ring(CENTER.Position + Vector3.new(0, 0.1, 0), 12, 0.5, rarity.Color, stage)
 			local base = CENTER * CFrame.new(0, Preview.HEIGHT, 0) * CFrame.Angles(0, math.rad(50), 0)

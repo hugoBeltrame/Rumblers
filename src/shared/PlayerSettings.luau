@@ -40,6 +40,8 @@ PlayerSettings.Actions = {
 	{ Name = "Inventaire", Key = "T" },
 	{ Name = "Boutique", Key = "B" },
 	{ Name = "Quetes", Key = "K" },
+	{ Name = "Echanger", Key = "V" },
+	{ Name = "Tableau", Key = "Tab" },
 	{ Name = "Training", Key = "L" },
 	{ Name = "Touches", Key = "H" },
 }
@@ -53,7 +55,7 @@ end
 for _, name in
 	{
 		"MouseButton1", "MouseButton2", "MouseButton3", "LeftShift", "LeftControl", "LeftAlt", "RightShift",
-		"RightControl", "CapsLock", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Zero",
+		"RightControl", "CapsLock", "Tab", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Zero",
 	}
 do
 	ALLOWED[name] = true

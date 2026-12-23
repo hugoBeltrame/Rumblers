@@ -18,8 +18,10 @@ local Place = require(script.Parent.Place)
 local Progression = require(script.Parent.Progression)
 local QuestMenu = require(script.Parent.QuestMenu)
 local RankedHud = require(script.Parent.RankedHud)
+local Scoreboard = require(script.Parent.Scoreboard)
 local ShopMenu = require(script.Parent.ShopMenu)
 local SkinCards = require(script.Parent.SkinCards)
+local TradeMenu = require(script.Parent.TradeMenu)
 local Ui = require(script.Parent.Ui)
 
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
@@ -70,6 +72,18 @@ function LobbyHud.toggleQuests()
 	end
 end
 
+function LobbyHud.togglePass()
+	if canOpen() then
+		QuestMenu.openPass()
+	end
+end
+
+function LobbyHud.toggleTrade()
+	if canOpen() then
+		TradeMenu.toggle()
+	end
+end
+
 function LobbyHud.toggleTraining()
 	if canOpen() then
 		LobbyRequest:FireServer(if Place.inZone() then "Lobby" else "Training")
@@ -86,13 +100,13 @@ local function navButton(
 	x: number,
 	run: () -> ()
 ): NavButton
-	local item = Ui.button(parent, "", UDim2.fromOffset(x, 8), UDim2.fromOffset(124, 84), Ui.BLUE, run)
+	local item = Ui.button(parent, "", UDim2.fromOffset(x, 8), UDim2.fromOffset(118, 84), Ui.BLUE, run)
 	local stroke = item:FindFirstChildOfClass("UIStroke")
 	if stroke then
 		NeonFx.runBorder(stroke, Ui.BLUE, Ui.SKY, 70)
 	end
 	Ui.icon(item, icon, UDim2.new(0.5, -18, 0, 11), 36, Ui.BLUE)
-	local label = Ui.title(item, title, UDim2.fromOffset(0, 53), UDim2.new(1, 0, 0, 22), 13)
+	local label = Ui.title(item, title, UDim2.fromOffset(0, 53), UDim2.new(1, 0, 0, 22), 16)
 	label.TextColor3 = Color3.fromRGB(191, 233, 255)
 	return { Item = item, Label = label, Title = title, Key = key }
 end
@@ -111,22 +125,24 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	bar.Name = "Barre"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -16)
-	bar.Size = UDim2.fromOffset(824, 100)
+	bar.Size = UDim2.fromOffset(1020, 100)
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
-	Ui.autoScale(bar, Vector2.new(1270, 1)) -- laisse la place des pouces sur tablette
+	Ui.autoScale(bar, Vector2.new(1460, 1)) -- laisse la place des pouces sur tablette
 	local nav = {
 		navButton(bar, "Groupe", "GROUPE", "Groupe", 0, function()
 			PartyHud.toggle()
 		end),
-		navButton(bar, "Inventaire", "INVENTAIRE", "Inventaire", 144, LobbyHud.toggleInventory),
-		navButton(bar, "Boutique", "BOUTIQUE", "Boutique", 556, LobbyHud.toggleShop),
-		navButton(bar, "Reglages", "RÉGLAGES", "P", 700, toggleSettings),
+		navButton(bar, "Echange", "ÉCHANGE", "Echanger", 128, LobbyHud.toggleTrade),
+		navButton(bar, "Inventaire", "INVENTAIRE", "Inventaire", 256, LobbyHud.toggleInventory),
+		navButton(bar, "Boutique", "BOUTIQUE", "Boutique", 646, LobbyHud.toggleShop),
+		navButton(bar, "Chef", "PASSE", "", 774, LobbyHud.togglePass),
+		navButton(bar, "Reglages", "RÉGLAGES", "P", 902, toggleSettings),
 	}
 	local _, playLabel = Ui.mainButton(
 		bar,
 		"JOUER",
-		UDim2.fromOffset(288, 0),
+		UDim2.fromOffset(386, 0),
 		UDim2.fromOffset(248, 92),
 		36,
 		function()
@@ -154,7 +170,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	local coins = Ui.label(wallet, "", UDim2.fromOffset(180, 6), UDim2.fromOffset(84, 28), 20)
 	coins.FontFace = Ui.NUMBER_FONT
 	coins.TextColor3 = SkinCards.GOLD
-	local xpFill = QuestMenu.bar(wallet, UDim2.fromOffset(14, 38), UDim2.fromOffset(242, 10), 0, Ui.PINK)
+	local xpFill = Ui.bar(wallet, UDim2.fromOffset(14, 38), UDim2.fromOffset(242, 10), 0, Ui.PINK)
 	local questLabel = Ui.label(wallet, "", UDim2.fromOffset(14, 56), UDim2.fromOffset(242, 26), 16)
 	local function drawWallet()
 		local state = Progression.state
@@ -186,6 +202,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		PartyHud.toggle()
 	end)
 	local settingsButton, settingsLabel = smallButton("Reglages", toggleSettings)
+	local boardButton = smallButton("Quetes", Scoreboard.toggle) -- le tableau des scores, sur téléphone
 
 	-- Choix du mode
 	local play: Ui.Menu
@@ -263,6 +280,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 			InventoryMenu.close()
 			ShopMenu.close()
 			QuestMenu.close()
+			TradeMenu.close()
 			CrateOpening.stop()
 		end
 		bar.Visible = lobby and not Inspections.active -- le bouton JOUER cacherait les gants
@@ -275,19 +293,21 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 		end
 		if lobby then
 			for _, button in nav do
-				button.Label.Text = if keyboard then `{button.Title} [{keyOf(button.Key)}]` else button.Title
+				button.Label.Text = if keyboard and button.Key ~= "" then `{button.Title} [{keyOf(button.Key)}]` else button.Title
 			end
 			playLabel.Text = if keyboard then `JOUER [{keyOf("Jouer")}]` else "JOUER"
 			local count = statValue("Victoires")
 			wins.Text = `{count} {if count > 1 then "victoires" else "victoire"}`
 			knockOuts.Text = `{statValue("KO")} K.O.`
-			local ready = QuestMenu.ready()
+			local ready, pass = QuestMenu.ready(), QuestMenu.passReady()
 			local questKey = if keyboard then ` [{keyOf("Quetes")}]` else ""
-			questLabel.Text = if ready > 0 then `Quête finie, à récupérer !{questKey}` else `Quêtes du jour{questKey}`
-			questLabel.TextColor3 = if ready > 0 then Ui.GREEN else Ui.SKY
+			questLabel.Text = if ready > 0 then `Quête finie, à récupérer !{questKey}` elseif pass > 0 then `Passe : {pass} à récupérer !{questKey}` else `Quêtes et passe{questKey}`
+			questLabel.TextColor3 = if ready + pass > 0 then Ui.GREEN else Ui.SKY
 		elseif small.Visible then
 			backButton.Visible = zone
 			partyButton.Visible = zone
+			boardButton.Visible = match
+			boardButton.Position = UDim2.fromOffset(54, 0)
 			local width = if keyboard then 78 else 44
 			for index, item in { backButton, partyButton, settingsButton } do
 				item.Size = UDim2.fromOffset(width, 44)
@@ -301,6 +321,7 @@ function LobbyHud.start(toggleSettings: () -> (), toggleKeys: () -> ())
 	InventoryMenu.start(gui)
 	ShopMenu.start(gui)
 	QuestMenu.start(gui)
+	TradeMenu.start(gui)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 

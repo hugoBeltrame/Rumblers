@@ -17,6 +17,9 @@
         "ProgressRequest": { "$className": "RemoteFunction" },
         "RankedState": { "$className": "RemoteEvent" },
         "Regard": { "$className": "UnreliableRemoteEvent" },
+        "Tableau": { "$className": "RemoteEvent" },
+        "TradeRequest": { "$className": "RemoteEvent" },
+        "TradeState": { "$className": "RemoteEvent" },
         "Tutorial": { "$className": "RemoteEvent" }
       }
     },

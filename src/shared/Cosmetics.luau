@@ -1,6 +1,6 @@
 --!strict
 -- stylua: ignore start
--- TOUS LES SKINS, FINISHERS, EFFETS ET CAISSES SONT ICI.
+-- TOUS LES SKINS, FINISHERS, EFFETS, TITRES ET CAISSES SONT ICI.
 -- Une peinture : { couleur, matière Roblox (facultatif), transparence (facultatif) }, une par morceau du modèle.
 -- « Arc = true » : les morceaux Neon, Lueur et Gemme changent de couleur sans arrêt.
 -- « Options » : les morceaux cachés par défaut (Pointes, MotifA...) que ce skin montre.
@@ -8,16 +8,17 @@
 export type Paint = { any }
 export type Item = {
 	Id: string, -- ne jamais changer un Id : il est écrit dans la sauvegarde des joueurs
-	Kind: string, -- « Gants », « Finisher » ou « Effet »
+	Kind: string, -- « Gants », « Finisher », « Effet » ou « Titre »
 	Name: string,
 	Rarity: string,
 	Crate: string?, -- la caisse où on le trouve
 	Level: number?, -- ou le niveau qui le donne
-	Model: string?, -- gants : le modèle Blender
+	Pass: boolean?, -- ou le passe de combat (voir BattlePass)
+	Model: string?, -- le modèle Blender. Gants : sans le « D » ou « G » de la fin
 	Paint: { [string]: Paint }?,
 	Options: { string }?,
 	Arc: boolean?,
-	Colors: { Color3 }?, -- finishers et effets
+	Colors: { Color3 }?, -- finishers, effets et titres
 }
 export type Crate = {
 	Id: string,
@@ -59,6 +60,8 @@ Cosmetics.CRATES = {
 		Paint = { Plaque = { "c8d2e6", "Metal" }, Joint = { "161a28" }, Neon = { "26d4ff", "Neon" } } },
 	{ Id = "Spectacle", Name = "CAISSE SPECTACLE", Text = "Des finishers et des effets de coup", Model = "CaisseSpectacle", Price = 300, Color = hex("a55bff"), Odds = ODDS,
 		Paint = { Satin = { "4a1fa0" }, Or = { "ffc545", "Metal" }, Neon = { "ff5ad0", "Neon" } } },
+	{ Id = "Titres", Name = "CAISSE TITRES", Text = "Un titre au-dessus de ta tête au lobby", Model = "CaisseTitres", Price = 200, Color = hex("ff5a4d"), Odds = ODDS,
+		Paint = { Email = { "8c1230" }, Or = { "ffc545", "Metal" }, Creme = { "fff1cf" }, Neon = { "ffe27a", "Neon" } } },
 	{ Id = "Premium", Name = "CAISSE PREMIUM", Text = "Les plus beaux gants du jeu", Model = "CaissePremium", Color = hex("ffd65a"), Odds = { Epique = 60, Legendaire = 30, Mythique = 10 },
 		Paint = { Email = { "1c0f4a" }, Or = { "ffc545", "Metal" }, Plumes = { "ffffff" }, Lueur = { "7af0ff", "Neon" } } },
 } :: { Crate }
@@ -166,7 +169,76 @@ local ITEMS: { Item } = {
 	{ Id = "eff_plasma", Kind = "Effet", Name = "Plasma", Rarity = "Epique", Crate = "Spectacle", Colors = { hex("9a3dff"), hex("ff5af0") } },
 	{ Id = "eff_or", Kind = "Effet", Name = "Poussière d'or", Rarity = "Legendaire", Crate = "Spectacle", Colors = { hex("ffc02e"), hex("fff0b0") } },
 	{ Id = "eff_arc", Kind = "Effet", Name = "Arc-en-ciel", Rarity = "Mythique", Crate = "Spectacle", Arc = true, Colors = { hex("ff3a6a"), hex("3affb0") } },
+	-- CAISSE TITRES : la première couleur est en haut des lettres, la deuxième en bas
+	{ Id = "titre_debutant", Kind = "Titre", Name = "Débutant", Rarity = "Commun", Crate = "Titres", Colors = { hex("ffffff"), hex("9fb4c8") } },
+	{ Id = "titre_bagarreur", Kind = "Titre", Name = "Bagarreur", Rarity = "Commun", Crate = "Titres", Colors = { hex("ffe3c2"), hex("d08a4a") } },
+	{ Id = "titre_cogneur", Kind = "Titre", Name = "Cogneur", Rarity = "Commun", Crate = "Titres", Colors = { hex("e2f0d8"), hex("7fae5c") } },
+	{ Id = "titre_tetedure", Kind = "Titre", Name = "Tête dure", Rarity = "Commun", Crate = "Titres", Colors = { hex("e6e6f2"), hex("8d90ad") } },
+	{ Id = "titre_poingdefer", Kind = "Titre", Name = "Poing de fer", Rarity = "Rare", Crate = "Titres", Colors = { hex("d9f2ff"), hex("2f9bff") } },
+	{ Id = "titre_piedleger", Kind = "Titre", Name = "Pied léger", Rarity = "Rare", Crate = "Titres", Colors = { hex("d6fff0"), hex("20d6a0") } },
+	{ Id = "titre_fantome", Kind = "Titre", Name = "Fantôme", Rarity = "Rare", Crate = "Titres", Colors = { hex("ffffff"), hex("7cc8ff") } },
+	{ Id = "titre_mur", Kind = "Titre", Name = "Le Mur", Rarity = "Rare", Crate = "Titres", Colors = { hex("ffe9b0"), hex("e08a2a") } },
+	{ Id = "titre_machineko", Kind = "Titre", Name = "Machine à K.O.", Rarity = "Epique", Crate = "Titres", Colors = { hex("f0c8ff"), hex("b04bff") } },
+	{ Id = "titre_terreur", Kind = "Titre", Name = "Terreur du ring", Rarity = "Epique", Crate = "Titres", Colors = { hex("ffb0c4"), hex("e0205a") } },
+	{ Id = "titre_ninja", Kind = "Titre", Name = "Ninja néon", Rarity = "Epique", Crate = "Titres", Colors = { hex("b8fff6"), hex("18c8ff") } },
+	{ Id = "titre_champion", Kind = "Titre", Name = "Champion", Rarity = "Legendaire", Crate = "Titres", Colors = { hex("fff6c8"), hex("ffb020") } },
+	{ Id = "titre_invaincu", Kind = "Titre", Name = "Invaincu", Rarity = "Legendaire", Crate = "Titres", Colors = { hex("ffe0a0"), hex("ff5a1e") } },
+	{ Id = "titre_dieu", Kind = "Titre", Name = "Dieu du combat", Rarity = "Mythique", Crate = "Titres", Arc = true, Colors = { hex("ffffff"), hex("ff2f6d") } },
+	-- PASSE DE COMBAT, saison 1 (la place de chacun est dans BattlePass)
+	{ Id = "passe_fauve_gris", Kind = "Gants", Name = "Fauve gris", Rarity = "Rare", Pass = true, Model = "GantFauve",
+		Paint = { Fourrure = { "7d8494", "Fabric" }, Meche = { "3a3f4d", "Fabric" }, Coussin = { "20222b" }, Griffe = { "eef0f6" }, Raie = { "23262f" }, Bague = { "aab2c4", "Metal" } } },
+	{ Id = "passe_fauve_neon", Kind = "Gants", Name = "Fauve néon", Rarity = "Epique", Pass = true, Model = "GantFauve",
+		Paint = { Fourrure = { "2a1450", "Fabric" }, Meche = { "4b1f94", "Fabric" }, Coussin = { "ff35ad" }, Griffe = { "3affd0", "Neon" }, Raie = { "3affd0", "Neon" }, Bague = { "ff35ad", "Neon" } } },
+	{ Id = "passe_fauve_or", Kind = "Gants", Name = "Fauve royal", Rarity = "Legendaire", Pass = true, Model = "GantFauve",
+		Paint = { Fourrure = { "e8902a", "Fabric" }, Meche = { "1c1210", "Fabric" }, Coussin = { "2a1614" }, Griffe = { "ffd65a", "Metal" }, Raie = { "1c1210" }, Bague = { "ffc02e", "Metal" } } },
+	{ Id = "passe_ecuyer", Kind = "Gants", Name = "Écuyer", Rarity = "Rare", Pass = true, Model = "GantRoi",
+		Paint = { Velours = { "1f3f8f", "Fabric" }, Or = { "c3ccdc", "Metal" }, Hermine = { "e9edf6", "Fabric" }, Tache = { "1a1d2a" }, Joyau = { "2f9bff" }, Lueur = { "9fe8ff", "Neon" } } },
+	{ Id = "passe_roi", Kind = "Gants", Name = "Roi du ring", Rarity = "Mythique", Pass = true, Model = "GantRoi", Arc = true,
+		Paint = { Velours = { "5a0f34", "Fabric" }, Or = { "ffbe2e", "Metal" }, Hermine = { "ffffff", "Fabric" }, Tache = { "140a10" }, Joyau = { "ff1f4a" }, Lueur = { "ffffff", "Neon" } } },
+	{ Id = "fin_confettis", Kind = "Finisher", Name = "Confettis", Rarity = "Rare", Pass = true, Colors = { hex("ff4fa3"), hex("3fd0ff"), hex("ffe05a") } },
+	{ Id = "fin_griffes", Kind = "Finisher", Name = "Coup de griffes", Rarity = "Epique", Pass = true, Colors = { hex("ff3b30"), hex("ffd9c2") } },
+	{ Id = "fin_couronne", Kind = "Finisher", Name = "Couronnement", Rarity = "Legendaire", Pass = true, Colors = { hex("ffbe2e"), hex("fff2c0") } },
+	{ Id = "eff_instinct", Kind = "Effet", Name = "Instinct", Rarity = "Rare", Pass = true, Colors = { hex("ff9a2e"), hex("3a1c10") } },
+	{ Id = "eff_sangbleu", Kind = "Effet", Name = "Sang bleu", Rarity = "Epique", Pass = true, Colors = { hex("2f6bff"), hex("ffd65a") } },
+	{ Id = "eff_rubis", Kind = "Effet", Name = "Éclats de rubis", Rarity = "Legendaire", Pass = true, Colors = { hex("ff1f4a"), hex("ffd0da") } },
+	{ Id = "titre_griffu", Kind = "Titre", Name = "Le Fauve", Rarity = "Rare", Pass = true, Colors = { hex("ffd9a0"), hex("ff7a1e") } },
+	{ Id = "titre_couronne", Kind = "Titre", Name = "Sang royal", Rarity = "Epique", Pass = true, Colors = { hex("e6d0ff"), hex("8a4bff") } },
+	{ Id = "titre_roi", Kind = "Titre", Name = "Roi du ring", Rarity = "Legendaire", Pass = true, Colors = { hex("fff8d8"), hex("ffb000") } },
 }
+
+-- L'objet 3D de chaque finisher et de chaque effet, montré dans les vitrines, les caisses et le passe
+local OBJECTS: { [string]: { any } } = {
+	fin_pouf = { "ObjPouf", { A = { "eef2fa" }, B = { "c9d4e6" } } },
+	fin_pieces = { "ObjPieces", { A = { "ffc02e", "Metal" }, B = { "fff0b0", "Neon" } } },
+	fin_artifice = { "ObjArtifice", { A = { "3a2a9c" }, B = { "ff5ad0" }, C = { "ffe05a", "Neon" } } },
+	fin_foudre = { "ObjFoudre", { A = { "2f9bff" }, B = { "d6f3ff", "Neon" } } },
+	fin_glace = { "ObjGlace", { A = { "7fd8ff", "Glass", 0.15 }, B = { "f2fbff" }, C = { "c8f2ff", "Neon" } } },
+	fin_trounoir = { "ObjTrouNoir", { A = { "8a3dff", "Neon" }, B = { "05030c" }, C = { "e0b8ff", "Neon" } } },
+	fin_meteore = { "ObjMeteore", { A = { "ff7a1e", "Neon" }, B = { "ffd65a", "Neon" }, C = { "4a2a22", "CrackedLava" } } },
+	fin_couronne = { "ObjCouronne", { A = { "ffbe2e", "Metal" }, B = { "ff1f4a" }, C = { "5ad8ff", "Neon" } } },
+	fin_griffes = { "ObjGriffes", { A = { "ff2a20", "Neon" }, B = { "fff0e6", "Neon" } } },
+	fin_confettis = { "ObjConfettis", { A = { "ff4fa3" }, B = { "3fd0ff" }, C = { "ffe05a" } } },
+	eff_menthe = { "ObjMenthe", { A = { "2fd694" }, B = { "e0fff4" } } },
+	eff_bonbon = { "ObjBonbon", { A = { "ff5cb4" }, B = { "ffffff" } } },
+	eff_flammes = { "ObjFlamme", { A = { "ff4a12", "Neon" }, B = { "ff9a1e", "Neon" }, C = { "ffe88a", "Neon" } } },
+	eff_givre = { "ObjFlocon", { A = { "6ad8ff", "Neon" }, B = { "ffffff" } } },
+	eff_plasma = { "ObjPlasma", { A = { "9a3dff", "Neon" }, B = { "ff5af0", "Neon" }, C = { "ffffff", "Neon" } } },
+	eff_or = { "ObjEtoile", { A = { "ffb520", "Metal" }, B = { "fff0b0", "Neon" } } },
+	eff_arc = { "ObjArc", { Bande1 = { "ff3a4a" }, Bande2 = { "ff9a2e" }, Bande3 = { "ffe23a" }, Bande4 = { "3adf7a" }, Bande5 = { "3a9aff" }, B = { "ffffff" } } },
+	eff_instinct = { "ObjPatte", { A = { "ff8a1e" }, B = { "fff2dc" } } },
+	eff_sangbleu = { "ObjBlason", { A = { "ffc545", "Metal" }, B = { "2456e8" } } },
+	eff_rubis = { "ObjGlace", { A = { "ff1f4a", "Glass", 0.1 }, B = { "3a0a16" }, C = { "ff7a96", "Neon" } } },
+}
+for _, item in ITEMS do
+	local object = OBJECTS[item.Id]
+	if object then
+		item.Model, item.Paint = object[1], object[2]
+	elseif item.Kind == "Titre" then
+		local colors = item.Colors :: { Color3 }
+		item.Model = "ObjTitre"
+		item.Paint = { A = { colors[2]:ToHex(), "Metal" }, B = { colors[1]:ToHex(), "Neon" }, Ecran = { "0b0e22" } }
+	end
+end
 
 Cosmetics.LIST = ITEMS
 Cosmetics.BY_ID = {} :: { [string]: Item }

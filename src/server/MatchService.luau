@@ -23,6 +23,7 @@ local ZoneService = require(script.Parent.ZoneService)
 
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 local MatchState = ReplicatedStorage.Remotes.MatchState
+local Tableau = ReplicatedStorage.Remotes.Tableau
 local settings = Config.Match
 
 type Participant = {
@@ -34,6 +35,7 @@ type Participant = {
 	Alive: boolean,
 	Left: boolean,
 	KnockOuts: number,
+	Deaths: number,
 	Damage: number,
 	Choice: ("Replay" | "Lobby")?, -- sur l'écran de fin
 	Reward: ProgressService.Reward?, -- pièces et expérience gagnées
@@ -61,6 +63,8 @@ type Match = {
 	Over: boolean, -- l'écran de fin est affiché
 	Counted: boolean,
 	Ranked: boolean,
+	BoardChanged: boolean, -- le tableau des scores a changé depuis le dernier envoi
+	BoardAt: number,
 	Points: { number }, -- la moyenne des points ranked de chaque équipe, au départ
 }
 
@@ -126,6 +130,30 @@ local function sideName(match: Match, team: number, mine: boolean): string
 	return if mine then "Ton équipe" else "Adversaires"
 end
 
+local BOARD_STEP = 0.5
+
+-- Le tableau des scores (TAB) : la ligne de chaque combattant, à tous les joueurs du match.
+local function sendBoard(match: Match)
+	match.BoardChanged, match.BoardAt = false, now()
+	local lines = {}
+	for _, participant in match.Participants do
+		table.insert(lines, {
+			Id = if participant.Player then participant.Player.UserId else nil,
+			Name = participant.Name,
+			Team = participant.Team,
+			Damage = math.round(participant.Damage),
+			KnockOuts = participant.KnockOuts,
+			Deaths = participant.Deaths,
+			Left = participant.Left,
+		})
+	end
+	for _, participant in match.Participants do
+		if participant.Player and not participant.Left then
+			Tableau:FireClient(participant.Player, lines)
+		end
+	end
+end
+
 local function publish(match: Match, phase: string, extra: { [string]: any }?)
 	for _, participant in match.Participants do
 		if participant.Player and not participant.Left then
@@ -148,6 +176,7 @@ local function publish(match: Match, phase: string, extra: { [string]: any }?)
 			MatchState:FireClient(participant.Player, state)
 		end
 	end
+	sendBoard(match)
 end
 
 local function spawnPoint(match: Match, participant: Participant): CFrame
@@ -306,6 +335,9 @@ local function playRound(match: Match): number
 	local result: number? = nil
 	while not result do
 		task.wait(0.1)
+		if match.BoardChanged and now() - match.BoardAt >= BOARD_STEP then
+			sendBoard(match)
+		end
 		local first, second = sides(match)
 		result = MatchRules.roundResult(first, second, now() >= endsAt)
 	end
@@ -624,6 +656,8 @@ local function startMatch(plan: Plan)
 		Over = false,
 		Counted = plan.Counted,
 		Ranked = plan.Ranked,
+		BoardChanged = false,
+		BoardAt = 0,
 		Points = { 0, 0 },
 	}
 	for team, players in teams do
@@ -640,6 +674,7 @@ local function startMatch(plan: Plan)
 					Alive = false,
 					Left = false,
 					KnockOuts = 0,
+					Deaths = 0,
 					Damage = 0,
 				} :: Participant
 			)
@@ -666,6 +701,7 @@ local function startMatch(plan: Plan)
 					Alive = false,
 					Left = false,
 					KnockOuts = 0,
+					Deaths = 0,
 					Damage = 0,
 				} :: Participant
 			)
@@ -938,6 +974,8 @@ local function onKnockOut(victim: Model, attacker: Model?)
 		return
 	end
 	fighter.Participant.Alive = false
+	fighter.Participant.Deaths += 1
+	fighter.Match.BoardChanged = true
 	local killer = attacker and fighterOf[attacker]
 	if killer then
 		killer.Participant.KnockOuts += 1
@@ -990,6 +1028,7 @@ local function onDamage(attacker: Model, amount: number, attackId: string)
 	local fighter = fighterOf[attacker]
 	if fighter then
 		fighter.Participant.Damage += amount
+		fighter.Match.BoardChanged = true
 		if fighter.Participant.Player then
 			ProgressService.count(fighter.Participant.Player, "Degats", amount)
 			ProgressService.count(fighter.Participant.Player, attackId, 1) -- « FrontKick », « GroundSlam »...

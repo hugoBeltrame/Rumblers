@@ -10,6 +10,7 @@ local CombatController = require(script.Parent.CombatController)
 local MovementController = require(script.Parent.MovementController)
 local LobbyHud = require(script.Parent.LobbyHud)
 local PartyHud = require(script.Parent.PartyHud)
+local Scoreboard = require(script.Parent.Scoreboard)
 local Spectator = require(script.Parent.Spectator)
 local TouchButtons = require(script.Parent.TouchButtons)
 
@@ -126,6 +127,16 @@ local BINDINGS: { Binding } = {
 		Run = onPress(LobbyHud.toggleQuests),
 	},
 	{
+		Name = "Echanger",
+		Run = onPress(LobbyHud.toggleTrade),
+	},
+	{
+		-- Maintenu
+		Name = "Tableau",
+		Gamepad = Enum.KeyCode.DPadRight,
+		Run = Scoreboard.hold,
+	},
+	{
 		Name = "Training",
 		Run = onPress(function()
 			LobbyHud.toggleTraining()
@@ -181,6 +192,7 @@ function Controls.stop()
 	CombatController.setBlock(false)
 	MovementController.setCrouch(false)
 	MovementController.sprintHeld = false
+	Scoreboard.hold(false)
 end
 
 function Controls.setup()

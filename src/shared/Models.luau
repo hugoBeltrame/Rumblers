@@ -39,6 +39,32 @@ function Models.glove(item: Cosmetics.Item, side: string): Model
 	return Models.build((item.Model :: string) .. side, item.Paint :: any, item.Options)
 end
 
+-- L'objet 3D d'un finisher, d'un effet ou d'un titre. Le nom d'un titre est écrit des deux côtés de sa plaque.
+function Models.object(item: Cosmetics.Item): Model
+	local model = Models.build(item.Model :: string, item.Paint :: any)
+	local screen = model:FindFirstChild("Ecran")
+	if item.Kind == "Titre" and screen and screen:IsA("BasePart") then
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+			gui.CanvasSize = Vector2.new(400, 104)
+			gui.LightInfluence = 0
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(0.94, 0.8)
+			label.Position = UDim2.fromScale(0.03, 0.1)
+			label.BackgroundTransparency = 1
+			label.FontFace = Font.new("rbxasset://fonts/families/Sarpanch.json", Enum.FontWeight.Heavy)
+			label.TextScaled = true
+			label.TextColor3 = (item.Colors :: { Color3 })[1]
+			label.Text = item.Name
+			label.Parent = gui
+			gui.Parent = screen
+		end
+	end
+	return model
+end
+
 function Models.crate(crate: Cosmetics.Crate): Model
 	return Models.build(crate.Model, crate.Paint)
 end

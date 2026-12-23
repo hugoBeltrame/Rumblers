@@ -3,7 +3,7 @@
 -- Tant qu'un Id vaut 0, le bouton affiche « BIENTÔT » (et dans Studio, l'achat est gratuit, pour tester).
 -- Le prix en Robux se règle sur le site : le jeu l'affiche tout seul.
 
-export type Product = { Key: string, Id: number, Name: string, Coins: number?, PremiumCrates: number? }
+export type Product = { Key: string, Id: number, Name: string, Coins: number?, PremiumCrates: number?, Pass: boolean? }
 
 return {
 	{ Key = "Coins1", Id = 0, Name = "Poignée de pièces", Coins = 500 },
@@ -11,4 +11,5 @@ return {
 	{ Key = "Coins3", Id = 0, Name = "Coffre de pièces", Coins = 3500 },
 	{ Key = "Coins4", Id = 0, Name = "Montagne de pièces", Coins = 10000 },
 	{ Key = "Premium", Id = 0, Name = "Caisse premium", PremiumCrates = 1 },
+	{ Key = "Passe", Id = 0, Name = "Passe de combat", Pass = true }, -- la partie payante, pour la saison en cours
 } :: { Product }

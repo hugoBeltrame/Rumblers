@@ -88,7 +88,14 @@ end
 local function beforeCamera()
 	-- Enlève nos effets avant que Roblox calcule la nouvelle vue, sinon ils s'accumuleraient.
 	local camera = Workspace.CurrentCamera
-	if camera and cleanCFrame and not CameraController.paused then
+	if not camera or CameraController.paused then
+		return
+	end
+	-- En arrivant sur le serveur d'un match, Roblox laisse parfois la caméra en « Fixed » : elle part dans le vide.
+	if not CameraController.spectating and camera.CameraType ~= Enum.CameraType.Custom then
+		camera.CameraType = Enum.CameraType.Custom
+	end
+	if cleanCFrame then
 		camera.CFrame = cleanCFrame
 	end
 end

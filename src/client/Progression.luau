@@ -18,6 +18,10 @@ export type State = {
 	DayEndsAt: number,
 	Restricted: boolean, -- caisses payantes interdites dans ce pays
 	CanSave: boolean,
+	Trading: boolean, -- faux : pas d'échanges pour ce compte
+	PassXp: number,
+	PassPremium: boolean,
+	PassClaimed: { [string]: boolean },
 	Points: number, -- le rang en ranked (voir Ranks)
 	RankedWins: number,
 	RankedLosses: number,
@@ -30,6 +34,7 @@ local Progression = {
 }
 local listeners: { () -> () } = {}
 local levelListeners: { (levels: { number }) -> () } = {}
+local tierListeners: { (tiers: { number }) -> () } = {}
 local busy = false
 
 function Progression.onChanged(listener: () -> ())
@@ -38,6 +43,11 @@ end
 
 function Progression.onLevel(listener: (levels: { number }) -> ())
 	table.insert(levelListeners, listener)
+end
+
+-- Des paliers du passe de combat viennent d'être atteints.
+function Progression.onTier(listener: (tiers: { number }) -> ())
+	table.insert(tierListeners, listener)
 end
 
 -- Demande une action au serveur. Une seule à la fois : un double clic n'achète pas deux fois.
@@ -62,6 +72,10 @@ function Progression.start()
 			end
 		elseif kind == "Level" then
 			for _, listener in levelListeners do
+				task.spawn(listener, value)
+			end
+		elseif kind == "Tier" then
+			for _, listener in tierListeners do
 				task.spawn(listener, value)
 			end
 		end

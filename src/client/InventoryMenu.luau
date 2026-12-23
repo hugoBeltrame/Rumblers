@@ -13,9 +13,11 @@ local PAGES: { Ui.Page } = {
 	{ Id = "Gants", Title = "GANTS", Icon = "Gant" },
 	{ Id = "Finisher", Title = "FINISHERS", Icon = "KO" },
 	{ Id = "Effet", Title = "EFFETS", Icon = "Effet" },
+	{ Id = "Titre", Title = "TITRES", Icon = "Chef" },
 }
 local NOTES: { [string]: string } = {
 	Finisher = "L'effet joué sur ton adversaire quand tu le mets K.O.",
+	Titre = "Les autres joueurs le voient au-dessus de ta tête au lobby.",
 	Effet = "Les couleurs de tes coups et de tes traînées.",
 }
 
@@ -27,6 +29,8 @@ function InventoryMenu.close() end
 local function source(item: Cosmetics.Item): string
 	if item.Level then
 		return `Niveau {item.Level}`
+	elseif item.Pass then
+		return "Passe de combat"
 	end
 	return string.gsub((Cosmetics.CRATE_BY_ID[item.Crate :: string]).Name, "CAISSE", "Caisse")
 end
@@ -54,7 +58,7 @@ function InventoryMenu.start(gui: ScreenGui)
 		menu.title.Text = `INVENTAIRE  /  {#owned} SUR {#owned + #missing}`
 		-- Les finishers et les effets se jouent dans leur carte : il leur faut plus de place.
 		local gloves = kind == "Gants"
-		local columns, height = if gloves then 4 else 3, if gloves then SkinCards.HEIGHT else SkinCards.DEMO_HEIGHT
+		local columns, height = if gloves then 4 else 3, if gloves then SkinCards.HEIGHT elseif kind == "Titre" then SkinCards.TITLE_HEIGHT else SkinCards.DEMO_HEIGHT
 		local note = NOTES[kind] or `Clique pour les mettre. Hors des menus, {if Ui.isTouch() then "le bouton GANTS" else ClientSettings.keyName("Inspecter")} pour les inspecter.`
 		menu.row(0, note, true)
 		if #owned > 0 then

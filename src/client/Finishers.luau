@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Shockwave = require(script.Parent.Shockwave)
 local Skins = require(script.Parent.Skins)
 local Sounds = require(script.Parent.Sounds)
@@ -201,6 +202,113 @@ function PLAY.fin_meteore(position, colors, world)
 			Transparency = 1,
 		}):Play()
 		Debris:AddItem(rock, 2.1)
+	end)
+end
+
+-- Fait vivre un modèle Blender : `run` reçoit le temps écoulé, de 0 à `duration`.
+local function animate(world: Instance, id: string, duration: number, run: (model: Model, time: number) -> ())
+	local model = Models.object(Cosmetics.BY_ID[id])
+	for _, part in model:GetChildren() do
+		(part :: BasePart).CastShadow = false
+	end
+	run(model, 0)
+	model.Parent = world
+	local startedAt = os.clock()
+	while model.Parent and os.clock() - startedAt < duration do
+		run(model, os.clock() - startedAt)
+		task.wait()
+	end
+	model:Destroy()
+end
+
+local function fade(model: Model, share: number)
+	for _, part in model:GetChildren() do
+		(part :: BasePart).Transparency = math.clamp(share, 0, 1)
+	end
+end
+
+-- Le canon à confettis surgit du sol, recule d'un coup et tire une pluie de papiers.
+function PLAY.fin_confettis(position, colors, world)
+	local ground = position - FEET
+	local shot = 0.4
+	task.delay(shot, function()
+		noise(world, "Light", position)
+		sparks(world, position + Vector3.new(0, 2, 0), 12, 6, colors)
+		for index = 1, 46 do
+			local paper = Shockwave.newPart(Vector3.new(0.5, 0.06, 0.32), position, colors[index % #colors + 1])
+			paper.Material = Enum.Material.SmoothPlastic
+			paper.Parent = world
+			local top = position + around(math.random() * 6) + Vector3.new(0, 4 + math.random() * 7, 0)
+			local turn = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+			TweenService:Create(paper, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				CFrame = CFrame.new(top) * turn,
+			}):Play()
+			local fall = TweenInfo.new(1.6 + math.random() * 0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.In, 0, false, 0.45)
+			TweenService:Create(paper, fall, {
+				CFrame = CFrame.new(top.X, ground.Y + 0.1, top.Z) * CFrame.Angles(0, math.random() * 6, 0) * turn:Inverse(),
+				Transparency = 0.3,
+			}):Play()
+			Debris:AddItem(paper, 2.9)
+		end
+	end)
+	animate(world, "fin_confettis", 1.6, function(model, time)
+		local rise = math.min(time / shot, 1)
+		local kick = if time > shot then math.exp(-(time - shot) * 9) else 0
+		model:ScaleTo(math.max(0.05, 2 * (1 - (1 - rise) ^ 3) * (1 + kick * 0.35)))
+		model:PivotTo(CFrame.new(ground + Vector3.new(0, 2 - kick * 1.2, 0)) * CFrame.Angles(0, rise * math.pi * 2, math.rad(18)))
+		fade(model, (time - 1.2) / 0.4)
+	end)
+end
+
+-- Trois coups de griffes géants, face à celui qui regarde.
+function PLAY.fin_griffes(position, colors, world)
+	for slash = 0, 2 do
+		task.delay(slash * 0.24, function()
+			local camera = if world:IsA("ViewportFrame") then world.CurrentCamera else Workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else position + Vector3.zAxis * 10
+			local toward = (eye - position) * Vector3.new(1, 0, 1)
+			local face = CFrame.lookAlong(position, if toward.Magnitude > 0.1 then toward else Vector3.zAxis)
+			local tilt = CFrame.Angles(0, 0, math.rad(({ 20, -55, 90 })[slash + 1]))
+			noise(world, if slash == 2 then "Heavy" else "Light", position)
+			sparks(world, position, 9, 6, colors)
+			if slash == 2 then
+				Shockwave.ring(position - FEET, 18, 0.45, colors[1], world)
+			end
+			animate(world, "fin_griffes", 0.55, function(model, time)
+				local open = math.min(time / 0.09, 1)
+				model:ScaleTo(0.6 + open * (1.9 + slash * 0.35))
+				-- Glisse dans le sens de la coupure
+				model:PivotTo(face * CFrame.new(0, 0.4, -1.4) * tilt * CFrame.new(0, 2.2 * (1 - open) - time, 0))
+				fade(model, (time - 0.22) / 0.33)
+			end)
+		end)
+	end
+end
+
+-- Une couronne géante tombe du ciel, écrase tout, puis tourne au milieu d'une pluie d'or.
+function PLAY.fin_couronne(position, colors, world)
+	local ground = position - FEET
+	local drop = 0.45
+	for index = 1, 5 do
+		task.delay(index * 0.07, function()
+			Streaks.leaf(ground + around(2) + Vector3.new(0, 14, 0), -Vector3.yAxis, 6, 0.3, 9, 0.35, colors[index % 2 + 1], world)
+		end)
+	end
+	task.delay(drop, function()
+		noise(world, "Slam", ground)
+		for index = 1, 3 do
+			Shockwave.ring(ground + Vector3.new(0, index * 0.15, 0), 12 + index * 9, 0.45 + index * 0.15, colors[index % 2 + 1], world)
+		end
+		sparks(world, ground + Vector3.new(0, 3, 0), 22, 9, colors)
+		PLAY.fin_pieces(position, colors, world)
+	end)
+	animate(world, "fin_couronne", 2.7, function(model, time)
+		local fall = math.min(time / drop, 1)
+		local after = math.max(0, time - drop)
+		local bounce = math.abs(math.sin(after * 9)) * math.exp(-after * 5) * 1.6
+		model:ScaleTo(2.6 * (1 - 0.12 * math.exp(-after * 9) * (if after > 0 then 1 else 0)))
+		model:PivotTo(CFrame.new(ground + Vector3.new(0, 2 + 26 * (1 - fall * fall) + bounce + after * 0.5, 0)) * CFrame.Angles(0, time * 2.4, 0))
+		fade(model, (time - 2.3) / 0.4)
 	end)
 end
 

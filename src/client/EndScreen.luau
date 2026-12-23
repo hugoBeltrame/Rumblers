@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
 
 local NeonFx = require(script.Parent.NeonFx)
-local QuestMenu = require(script.Parent.QuestMenu)
 local RankBadge = require(script.Parent.RankBadge)
 local Ui = require(script.Parent.Ui)
 
@@ -159,7 +158,7 @@ function EndScreen.start()
 	rankName.TextXAlignment = Enum.TextXAlignment.Left
 	local rankChange = Ui.title(rankRow, "", UDim2.fromOffset(306, 8), UDim2.fromOffset(128, 32), 20)
 	rankChange.TextXAlignment = Enum.TextXAlignment.Right
-	local rankBar = QuestMenu.bar(rankRow, UDim2.fromOffset(86, 50), UDim2.fromOffset(348, 12), 0, Ui.PINK)
+	local rankBar = Ui.bar(rankRow, UDim2.fromOffset(86, 50), UDim2.fromOffset(348, 12), 0, Ui.PINK)
 	local ranked: { Before: number, After: number }? = nil
 	local drawnPoints = -1
 
@@ -230,7 +229,7 @@ function EndScreen.start()
 		results.KnockOuts, results.Damage = state.KnockOuts or 0, state.Damage or 0
 		results.Duration = state.Duration or 0
 		endsAt = state.EndsAt or 0
-		reward.Text = if state.Reward then `+{state.Reward.Coins} PIÈCES     +{state.Reward.Xp} XP` else ""
+		reward.Text = if state.Reward then `+{state.Reward.Coins} PIÈCES     +{state.Reward.Xp} XP  (NIVEAU ET PASSE)` else ""
 		ranked = state.Rank
 		drawnPoints = -1
 		rankRow.Visible = ranked ~= nil
