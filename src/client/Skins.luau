@@ -11,7 +11,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Models = require(ReplicatedStorage.Shared.Models)
 
-local HAND = Vector3.new(0.984, 0.316, 1.028) -- la main pour laquelle les gants sont dessinés
+local WRIST = 0.1316 -- les gants sont dessinés pour un bras de 1 stud de large, avec le poignet à cette hauteur au-dessus de leur centre
 -- En première personne, nos propres gants (et les bras dedans) sont plus petits pour ne pas cacher l'écran.
 -- Les autres joueurs les voient en taille normale : une taille changée sur ce client n'est pas envoyée au serveur.
 local OWN_SCALE = 0.68
@@ -51,32 +51,85 @@ function Skins.glove(item: Cosmetics.Item, side: string): Model
 	return model
 end
 
--- L'avant-bras et sa place par rapport à la main quand le poignet est droit.
-local function forearm(character: Model, hand: BasePart, side: string): (BasePart?, CFrame)
-	local lower = character:WaitForChild(side .. "LowerArm", 5)
-	local ours = hand:FindFirstChild(side .. "WristRigAttachment")
-	local theirs = lower and lower:FindFirstChild(side .. "WristRigAttachment")
-	if lower and lower:IsA("BasePart") and ours and ours:IsA("Attachment") and theirs and theirs:IsA("Attachment") then
-		return lower, ours.CFrame * theirs.CFrame:Inverse()
-	end
-	return nil, CFrame.identity
+-- Vrai si la taille de ce morceau de bras est celle qu'on lui a donnée, et pas une nouvelle venue du serveur.
+local function isOurs(limb: BasePart): boolean
+	local slim = limb:GetAttribute("TailleFine")
+	return typeof(slim) == "Vector3" and limb.Size:FuzzyEq(slim, 1e-3)
 end
 
--- Affine les bras de ce personnage ; 1 leur rend leur taille. L'épaisseur change, pas la longueur : les coups restent à leur place.
-local function slimArms(character: Model, scale: number)
+local function normalSize(limb: BasePart): Vector3
+	local normal = limb:GetAttribute("TailleNormale")
+	return if typeof(normal) == "Vector3" and isOurs(limb) then normal else limb.Size
+end
+
+-- Affine les bras de ce personnage jusqu'à cette épaisseur ; nil leur rend leur taille.
+-- La longueur ne change pas : les coups restent à leur place.
+local function slimArms(character: Model, width: number?)
 	for _, side in { "Left", "Right" } do
-		for _, name in { "UpperArm", "LowerArm", "Hand" } do
+		for _, name in { "UpperArm", "LowerArm" } do
 			local limb = character:WaitForChild(side .. name, 5)
 			if limb and limb:IsA("BasePart") then
-				local normal, slim = limb:GetAttribute("TailleNormale"), limb:GetAttribute("TailleFine")
-				-- Le serveur a pu redonner une taille au personnage entre-temps.
-				local size = if typeof(normal) == "Vector3" and typeof(slim) == "Vector3" and limb.Size:FuzzyEq(slim, 1e-3) then normal else limb.Size
-				limb.Size = size * (if name == "Hand" then Vector3.one * scale else Vector3.new(scale, 1, scale))
+				local size = normalSize(limb)
+				local scale = if width then math.min(1, width / math.max(size.X, size.Z)) else 1
+				limb.Size = size * Vector3.new(scale, 1, scale)
 				limb:SetAttribute("TailleNormale", size)
 				limb:SetAttribute("TailleFine", limb.Size)
 			end
 		end
 	end
+end
+
+local function showHands(character: Model, shown: boolean)
+	for _, name in { "LeftHand", "RightHand" } do
+		local hand = character:FindFirstChild(name)
+		if hand and hand:IsA("BasePart") then
+			hand.Transparency = if shown then 0 else 1
+		end
+	end
+end
+
+-- Le gant se place d'après le poignet et la direction de l'avant-bras, jamais d'après la main : sa forme et son centre
+-- changent beaucoup d'un avatar à l'autre. La main est cachée, elle dépasserait du gant.
+local function wearSide(character: Model, item: Cosmetics.Item, side: string, name: string, own: boolean): Model?
+	local hand = character:WaitForChild(name .. "Hand", 5)
+	local lower = character:WaitForChild(name .. "LowerArm", 5)
+	if not hand or not lower or not hand:IsA("BasePart") or not lower:IsA("BasePart") then
+		return nil
+	end
+	local ours = hand:WaitForChild(name .. "WristRigAttachment", 5)
+	local theirs = lower:WaitForChild(name .. "WristRigAttachment", 5)
+	local elbow = lower:WaitForChild(name .. "ElbowRigAttachment", 5)
+	if not ours or not theirs or not elbow or not ours:IsA("Attachment") or not theirs:IsA("Attachment") or not elbow:IsA("Attachment") then
+		return nil
+	end
+	local size = normalSize(lower)
+	local scale = if own
+		then OWN_SCALES[item.Model :: string] or OWN_SCALE
+		else math.clamp(math.max(size.X, size.Z), 0.7, 1.5)
+	-- Sur beaucoup d'avatars, l'avant-bras est dessiné en biais : le gant suit le bras.
+	local place = CFrame.fromRotationBetweenVectors(-Vector3.yAxis, (theirs.Position - elbow.Position).Unit)
+		* CFrame.new(0, -WRIST * scale, 0)
+	local fromHand = CFrame.new(ours.Position) * place
+	local fromLower = CFrame.new(theirs.Position) * place
+
+	local model = Skins.glove(item, side)
+	model:ScaleTo(scale)
+	model:PivotTo(hand.CFrame * fromHand)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CastShadow = false
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = hand, part
+			-- Le poignet du gant suit l'avant-bras : sinon la peau le traverse dès que la main se plie.
+			if string.find(part.Name, "^Poignet_") then
+				part.CFrame = lower.CFrame * fromLower * (hand.CFrame * fromHand):ToObjectSpace(part.CFrame)
+				weld.Part0 = lower
+			end
+			weld.Parent = part
+			part.Anchored = false
+		end
+	end
+	return model
 end
 
 local function wear(character: Model)
@@ -89,8 +142,9 @@ local function wear(character: Model)
 	local item = if typeof(id) == "string" then Cosmetics.BY_ID[id] else nil
 	if not item or item.Kind ~= "Gants" then
 		if own then
-			slimArms(character, 1)
+			slimArms(character, nil)
 		end
+		showHands(character, true)
 		return
 	end
 	if own then
@@ -98,37 +152,47 @@ local function wear(character: Model)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = Skins.FOLDER
-	for side, name in { D = "RightHand", G = "LeftHand" } do
-		local hand = character:WaitForChild(name, 5)
-		if not hand or not hand:IsA("BasePart") then
+	for side, name in { D = "Right", G = "Left" } do
+		local model = wearSide(character, item, side, name, own)
+		if not model then
 			folder:Destroy()
 			return
-		end
-		local lower, straight = forearm(character, hand, if side == "D" then "Right" else "Left")
-		local model = Skins.glove(item, side)
-		model:ScaleTo(math.clamp((hand.Size.X / HAND.X + hand.Size.Z / HAND.Z) / 2, if own then 0.45 else 0.7, 1.5))
-		model:PivotTo(hand.CFrame)
-		for _, part in model:GetChildren() do
-			if part:IsA("BasePart") then
-				part.CastShadow = false
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0, weld.Part1 = hand, part
-				-- Le poignet du gant suit l'avant-bras : sinon la peau le traverse dès que la main se plie.
-				if lower and string.find(part.Name, "^Poignet_") then
-					part.CFrame = lower.CFrame * (hand.CFrame * straight):ToObjectSpace(part.CFrame)
-					weld.Part0 = lower
-				end
-				weld.Parent = part
-				part.Anchored = false
-			end
 		end
 		model.Parent = folder
 	end
 	-- Le skin a pu changer, ou le personnage disparaître, pendant l'attente des mains.
 	if character:GetAttribute("Gants") == id and character.Parent then
+		local other = character:FindFirstChild(Skins.FOLDER)
+		if other then
+			other:Destroy()
+		end
 		folder.Parent = character
+		showHands(character, false)
 	else
 		folder:Destroy()
+	end
+end
+
+-- L'avatar peut arriver ou changer après le personnage : ses bras changent alors de forme, et les gants se replacent.
+local function watchArms(model: Model, refresh: () -> ())
+	local function follow(limb: Instance)
+		if limb:IsA("BasePart") and (string.find(limb.Name, "LowerArm$") or string.find(limb.Name, "UpperArm$") or string.find(limb.Name, "Hand$")) then
+			limb:GetPropertyChangedSignal("Size"):Connect(function()
+				if not isOurs(limb) then
+					refresh()
+				end
+			end)
+			return true
+		end
+		return false
+	end
+	model.ChildAdded:Connect(function(child)
+		if follow(child) then
+			refresh()
+		end
+	end)
+	for _, child in model:GetChildren() do
+		follow(child)
 	end
 end
 
@@ -138,6 +202,18 @@ local function watch(model: Instance)
 			wear(model)
 		end)
 		wear(model)
+		local waiting = false
+		watchArms(model, function()
+			if not waiting then
+				waiting = true
+				task.delay(0.1, function() -- tous les morceaux changent en même temps
+					waiting = false
+					if model.Parent then
+						wear(model)
+					end
+				end)
+			end
+		end)
 	end
 end
 
