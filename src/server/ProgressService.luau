@@ -6,6 +6,7 @@
 -- vite de serveur, l'ancien pourrait effacer ce que le joueur vient de gagner dans le nouveau.
 
 local DataStoreService = game:GetService("DataStoreService")
+local GroupService = game:GetService("GroupService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -181,6 +182,7 @@ local function push(player: Player)
 		Restricted = entry.Restricted,
 		CanSave = entry.CanSave,
 		Trading = entry.Trading,
+		GroupGift = profile.GroupGift,
 		PassXp = profile.PassXp,
 		PassPremium = profile.PassPremium,
 		PassClaimed = profile.PassClaimed,
@@ -446,6 +448,49 @@ function requests.Code(player, entry, value)
 	end
 	task.spawn(save, player)
 	return { Given = true, Message = reward.Text, Coins = coins, Items = reward.Items or {} }
+end
+
+-- IsInGroupAsync peut garder en mémoire une vieille réponse « non » : la liste des groupes sert de deuxième avis.
+local function isInGroup(player: Player, groupId: number): boolean
+	for try = 1, 3 do
+		local ok, member = pcall(player.IsInGroupAsync, player, groupId)
+		if ok and member then
+			return true
+		end
+		local listed, groups = pcall(GroupService.GetGroupsAsync, GroupService, player.UserId)
+		for _, group in if listed then groups else {} do
+			if group.Id == groupId then
+				return true
+			end
+		end
+		if try < 3 then
+			task.wait(1) -- il vient peut-être juste de rejoindre
+		end
+	end
+	return false
+end
+
+-- La caisse offerte aux membres du groupe, une seule fois par joueur.
+function requests.GroupGift(player, entry)
+	local gift = Config.GroupGift
+	local profile = entry.Profile
+	if not gift.Enabled or profile.GroupGift then
+		return nil
+	elseif not entry.CanSave and not RunService:IsStudio() then
+		return { Message = "Ta progression n'est pas sauvegardée, reviens plus tard" }
+	elseif not isInGroup(player, gift.GroupId) then
+		return { Message = "Roblox ne te voit pas encore dans le groupe, réessaie dans une minute" }
+	elseif profile.GroupGift or entries[player] ~= entry then
+		return nil -- deux demandes en même temps, ou parti pendant la vérification
+	end
+	profile.GroupGift = true
+	if entry.Restricted then
+		profile.Coins += gift.Coins
+	else
+		profile.PremiumCrates += 1
+	end
+	task.spawn(save, player)
+	return { Given = true, Crate = not entry.Restricted }
 end
 
 local function onRequest(player: Player, action: unknown, value: unknown): any

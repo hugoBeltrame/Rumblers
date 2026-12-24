@@ -210,6 +210,15 @@ Config.Ranked = {
 	StudioBotDelay = 6, -- dans Studio seulement : sans adversaire, un bot prend sa place pour pouvoir tester
 }
 
+-- La récompense gratuite de la boutique, une fois par joueur, pour les membres du groupe Roblox.
+Config.GroupGift = {
+	Enabled = true,
+	GroupId = 982791585,
+	Name = "Rumblers-game",
+	Crate = "Premium", -- offerte et ouverte tout de suite
+	Coins = 500, -- à la place, dans les pays où les caisses sont interdites
+}
+
 Config.Tutorial = {
 	Enabled = true,
 	InStudio = true, -- dans Studio rien n'est sauvegardé : il se lance à chaque test. Mets false pour l'enlever.

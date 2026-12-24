@@ -111,7 +111,6 @@ assert(one.Owned.laiton_acier == 1 and not one.Owned.fin_pouf and not one.Equipp
 assert(two.Owned.laiton_acier == 1 and two.Owned.fin_pouf == 1 and not two.Owned.titre_dieu and two.Owned.eff_or == 1)
 assert(not Trading.swap(one, two, { "laiton_acier" }, {}), "il l'a déjà")
 
-
 -- Les codes : une seule fois, et un objet déjà possédé devient des pièces.
 do
 	local profile = Progress.new()
@@ -123,4 +122,9 @@ do
 	assert(Progress.redeem(profile, "BETA", reward) == nil and profile.Coins == Progress.START_COINS + 10)
 	assert(Progress.sanitize(profile).Codes.BETA and Progress.sanitize({ RankedWins = 3, RankedLosses = 4 }).Matches == 7)
 end
+
+-- La caisse du groupe : une seule fois, et la sauvegarde s'en souvient.
+assert(Progress.new().GroupGift == false and Progress.sanitize({}).GroupGift == false)
+assert(Progress.sanitize({ GroupGift = true }).GroupGift == true)
+assert(Progress.sanitize({ GroupGift = "x" }).GroupGift == false)
 print("Progression : tout est bon")

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Products = require(ReplicatedStorage.Shared.Products)
 local CrateOpening = require(script.Parent.CrateOpening)
+local GroupGift = require(script.Parent.GroupGift)
 local InventoryMenu = require(script.Parent.InventoryMenu)
 local Progression = require(script.Parent.Progression)
 local SkinCards = require(script.Parent.SkinCards)
@@ -105,7 +106,20 @@ function ShopMenu.start(gui: ScreenGui)
 		menu.openPage("Caisses")
 	end
 
+	local function drawGift(state: Progression.State)
+		if GroupGift.isWaiting(state) then
+			GroupGift.card(menu, gui, -1, state, function(hasCrate)
+				if hasCrate then
+					openCrate(Cosmetics.CRATE_BY_ID.Premium)
+				else
+					menu.openPage("Pieces")
+				end
+			end)
+		end
+	end
+
 	local function drawDay(state: Progression.State)
+		drawGift(state)
 		menu.row(0, `De nouveaux skins dans {ShopMenu.timeLeft()}`, true)
 		local grid = SkinCards.grid(menu, 1, #state.Shop, 3, 190)
 		for order, id in state.Shop do
@@ -141,6 +155,7 @@ function ShopMenu.start(gui: ScreenGui)
 	end
 
 	local function drawCrates(state: Progression.State)
+		drawGift(state)
 		local grid = SkinCards.grid(menu, 1, #Cosmetics.CRATES, 3, 190)
 		for order, crate in Cosmetics.CRATES do
 			local card = SkinCards.crate(grid, order, crate, function()
@@ -270,6 +285,7 @@ function ShopMenu.start(gui: ScreenGui)
 		Color = Ui.PINK,
 		OnToggle = function()
 			chosen, confirm = nil, nil
+			GroupGift.closePopup()
 		end,
 	}, draw)
 	local openPage = menu.openPage

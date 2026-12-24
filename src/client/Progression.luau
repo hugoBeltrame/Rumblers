@@ -19,6 +19,7 @@ export type State = {
 	Restricted: boolean, -- caisses payantes interdites dans ce pays
 	CanSave: boolean,
 	Trading: boolean, -- faux : pas d'échanges pour ce compte
+	GroupGift: boolean, -- caisse du groupe déjà récupérée
 	PassXp: number,
 	PassPremium: boolean,
 	PassClaimed: { [string]: boolean },

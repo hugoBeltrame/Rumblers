@@ -19,6 +19,7 @@ export type Profile = {
 	Points: number, -- le rang en ranked (voir Ranks)
 	Matches: number, -- matchs terminés, pour débloquer le ranked
 	Codes: { [string]: boolean }, -- codes déjà utilisés
+	GroupGift: boolean, -- caisse du groupe déjà récupérée
 	RankedWins: number,
 	RankedLosses: number,
 	TutorialDone: boolean, -- fini ou passé : il ne se relance plus tout seul
@@ -107,6 +108,7 @@ function Progress.new(): Profile
 		Points = 0,
 		Matches = 0,
 		Codes = {},
+		GroupGift = false,
 		RankedWins = 0,
 		RankedLosses = 0,
 		TutorialDone = false,
@@ -143,6 +145,7 @@ function Progress.sanitize(raw: any): Profile
 			profile.Codes[code] = true
 		end
 	end
+	profile.GroupGift = raw.GroupGift == true
 	profile.TutorialDone = raw.TutorialDone == true
 	profile.TutorialPaid = raw.TutorialPaid == true
 	-- Une nouvelle saison repart de zéro.
