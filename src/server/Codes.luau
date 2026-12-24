@@ -6,10 +6,11 @@
 local Progress = require(game:GetService("ReplicatedStorage").Shared.Progress)
 
 local Codes: { [string]: Progress.CodeReward } = {
-	BETA = {
-		Items = { "beta_gants", "titre_beta", "eff_beta", "fin_beta" },
-		Text = "Pack bêta-testeur débloqué !",
-	},
+	-- Le pack bêta-testeur, en quatre codes : un par vidéo TikTok.
+	BETAGLOVES = { Items = { "beta_gants" }, Text = "Gants bêta-testeur débloqués !" },
+	BETATITLE = { Items = { "titre_beta" }, Text = "Titre bêta-testeur débloqué !" },
+	BETAEFFECT = { Items = { "eff_beta" }, Text = "Effet bêta-testeur débloqué !" },
+	BETAFINISH = { Items = { "fin_beta" }, Text = "Finisher bêta-testeur débloqué !" },
 	TIKTOK = { Coins = 500, Text = "500 pièces !" },
 }
 
