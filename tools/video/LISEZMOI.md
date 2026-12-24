@@ -29,3 +29,4 @@ vrai match de bots, puis on le rejoue image par image avec une caméra libre.
 - `scen2.js` : les textes, les sons et le code donné au début de chaque vidéo (les codes sont dans `src/server/Codes.luau`).
 - Compter environ 2 secondes par image filmée. Les vidéos au plan fixe sont filmées une image sur deux (`pas = 2`).
 - `pl2.py` : planche de contrôle (`blender -b --python pl2.py -- sortie.jpg colonnes images...`).
+- Montage : `grab.sh dossier premierNuméro nombre`, `node scen2.js`, textes (`film2.py -- textes`, puis `textes.ps1`), `im.sh nom`, `fin.sh nom` (export, vérification, copie légère). `film2.py` est la copie de `montage.py`.

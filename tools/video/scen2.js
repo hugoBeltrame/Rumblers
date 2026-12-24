@@ -3,7 +3,7 @@ const fs=require('fs');const Bt=60/110*30;
 const m=(a,b,t,c='blanc',s=150,y=330)=>[a,b,t,c,s,y];
 function video(nom,dir,pas,min,mus,code,cadeau,total,parts,titre='OUT NOW.'){
  const seg=[];let t=0;const der=Math.floor((Math.round(total*Bt)-1)/pas);
- const S=(beats,o)=>{const a=Math.round(t*Bt);t+=beats;const b=Math.round(t*Bt);const s=Math.floor(a/pas),e=Math.min(der,Math.floor((b-1)/pas));seg.push({dir,start:s,len:e-s+1,etire:pas>1?1:0,beats,flash:0,...o})};
+ const S=(beats,o)=>{const a=Math.round(t*Bt);t+=beats;const b=Math.round(t*Bt);const s=Math.ceil(a/pas),e=Math.min(der,Math.floor((b-1)/pas));seg.push({dir,start:s,len:e-s+1,etire:pas>1?1:0,beats,flash:0,...o})};
  parts(S);
  seg[0].mots=[m(0,9,cadeau,'blanc',105,300),m(0,.5,'USE CODE','blanc',150,430),m(.5,9,code,'jaune',170,430),...(seg[0].mots||[])];
  seg[0].sons=[['Tic',0,.8],['Tic',8,.9],...(seg[0].sons||[])];
@@ -25,4 +25,4 @@ video('tiktok_13_noob_vs_pro','v13',2,'06',1,'BETAEFFECT','FREE PIXEL EFFECT',15
  [[['Light',s(.12),.9],['Light2',s(.32),.9],['Heavy2',s(.58),1.4],['Tic',s(.25),.5]],[['Swing',s(.2),.7],['Heavy',s(.38),1],['KickSwing',s(.5),.7],['Heavy2',s(.62),1.4]],[['Dive',s(.1),.6],['Slam',s(.35)-2,1.5],['Heavy',s(.72),.9]],[['HeavySwing',s(.2),.8],['KO',s(.34),1.5],['Slam',s(.34),1]]].forEach((sons,i)=>S(3,{flash:i?0:1,mots:N,sons}))});
 // 14 : choisis ton finisher
 video('tiktok_14_choisis_ton_finisher','v14',2,'08',4,'BETAFINISH','FREE FINISHER',18,S=>{const h=['Light',6,1.1];S(3,{sons:[h,['Heavy2',26,.8]]});
- [['1. BLACK HOLE',[['Dive',16,.7],['Heavy2',38,1]]],['2. SHARK',[['Dive',14,.6],['Slam',22,1.2]]],['3. U.F.O.',[['Wall',12,.6],['Swing',36,.9]]],['4. METEOR',[['Dive',8,.7],['Slam',20,1.6]]],['5. GOD FIST',[['Dive',10,.7],['Slam',22,1.7],['KO',24,.8]]]].forEach(([n,q],i)=>S(3,{flash:1,mots:[m(0,3,'PICK YOUR FINISHER','blanc',100,250),m(0,3,n,'jaune',150,1480)],sons:[h,...q]}))},'WHICH ONE?');
+ [['1. BLACK HOLE',[['Dive',16,.7],['Heavy2',38,1]]],['2. SHARK',[['Dive',14,.6],['Slam',22,1.2]]],['3. U.F.O.',[['Wall',12,.6],['Swing',36,.9]]],['4. METEOR',[['Dive',8,.7],['Slam',20,1.6]]],['5. GOD FIST',[['Dive',10,.7],['Slam',22,1.7],['KO',24,.8]]]].forEach(([n,q],i)=>S(3,{flash:1,mots:[m(0,3,'PICK YOUR FINISHER','blanc',100,250),m(0,3,n,'jaune',150,1560)],sons:[h,...q]}))},'WHICH ONE?');
