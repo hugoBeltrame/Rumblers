@@ -22,3 +22,10 @@ vrai match de bots, puis on le rejoue image par image avec une caméra libre.
 - `prends2.js dossier numéro` : récupère toutes les captures à partir d'un numéro, dans l'ordre.
 - `scen.js` contient le montage (`tiktok_9_en_15_secondes`). On peut monter les premières parties pendant que la fin se filme (`film2.py -- images v_NOM.json début fin`).
 - La lumière n'est calculée qu'autour du personnage du joueur : il suit la caméra, avec 3,4 s d'attente après chaque changement de lieu.
+
+## Vidéos 10 à 14 : sur un plateau dans le vide
+
+- `Plateau.luau` : le module de tournage (mode d'emploi en haut du fichier). Penser à `PlayerGui.ScreenOrientation = Portrait` côté client avant de filmer.
+- `scen2.js` : les textes, les sons et le code donné au début de chaque vidéo (les codes sont dans `src/server/Codes.luau`).
+- Compter environ 2 secondes par image filmée. Les vidéos au plan fixe sont filmées une image sur deux (`pas = 2`).
+- `pl2.py` : planche de contrôle (`blender -b --python pl2.py -- sortie.jpg colonnes images...`).
