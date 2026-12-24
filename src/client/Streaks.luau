@@ -65,6 +65,14 @@ local STYLES: { [string]: Style } = {
 }
 STYLES.WallRunRight = STYLES.WallRunLeft
 
+-- Les effets de coup qui lancent aussi des petits cubes
+local pixels: { [{ Color3 }]: boolean } = {}
+for _, item in Cosmetics.LIST do
+	if item.Pixels and item.Colors then
+		pixels[item.Colors] = true
+	end
+end
+
 local names: { [string]: string } = {}
 for name, id in AnimationIds do
 	if id ~= 0 then
@@ -113,6 +121,19 @@ function Streaks.colorsOf(model: Model?): { Color3 }?
 	return if item then Skins.colors(item) else nil
 end
 
+-- Un petit cube qui saute du coup, puis rétrécit.
+function Streaks.pixel(position: Vector3, size: number, color: Color3, parent: Instance?)
+	local direction = Random.new():NextUnitVector()
+	local cube = Shockwave.newPart(Vector3.one * size * (0.05 + math.random() * 0.05), position + direction * size * 0.12, color)
+	cube.Parent = parent or Workspace
+	local life = 0.3 + math.random() * 0.2
+	TweenService:Create(cube, TweenInfo.new(life, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = position + direction * size * (0.35 + math.random() * 0.25),
+	}):Play()
+	TweenService:Create(cube, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = Vector3.one * 0.03 }):Play()
+	Debris:AddItem(cube, life)
+end
+
 -- L'étoile d'un coup qui touche : des feuilles face à la caméra, blanches et jaunes ou aux couleurs de l'effet.
 function Streaks.star(position: Vector3, size: number, colors: { Color3 }?)
 	local first, second = WHITE, YELLOW
@@ -130,6 +151,11 @@ function Streaks.star(position: Vector3, size: number, colors: { Color3 }?)
 		local length = size * (0.25 + math.random() * 0.2)
 		local color = if i % 2 == 0 then second else first
 		Streaks.leaf(position + direction * size * 0.25, direction, length, size * 0.07, size * 0.45, 0.16, color)
+	end
+	if colors and pixels[colors] then
+		for index = 1, 12 do
+			Streaks.pixel(position, size, colors[index % #colors + 1])
+		end
 	end
 end
 

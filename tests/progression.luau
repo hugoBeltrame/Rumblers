@@ -18,7 +18,7 @@ end
 
 for _, item in Cosmetics.LIST do
 	assert(Cosmetics.BY_ID[item.Id] == item, "Id en double : " .. item.Id)
-	assert(item.Crate or item.Level or inPass[item.Id], item.Id .. " ne se gagne nulle part")
+	assert(item.Crate or item.Level or item.Beta or inPass[item.Id], item.Id .. " ne se gagne nulle part")
 	if item.Kind == "Gants" then
 		for _, side in { "D", "G" } do
 			assert(game.ReplicatedStorage.Modeles:FindFirstChild(item.Model .. side), item.Id .. " : modèle absent")
@@ -110,4 +110,17 @@ assert(Trading.swap(one, two, { "laiton_acier", "fin_pouf" }, { "titre_dieu" }))
 assert(one.Owned.laiton_acier == 1 and not one.Owned.fin_pouf and not one.Equipped.Finisher and one.Owned.titre_dieu == 1)
 assert(two.Owned.laiton_acier == 1 and two.Owned.fin_pouf == 1 and not two.Owned.titre_dieu and two.Owned.eff_or == 1)
 assert(not Trading.swap(one, two, { "laiton_acier" }, {}), "il l'a déjà")
+
+
+-- Les codes : une seule fois, et un objet déjà possédé devient des pièces.
+do
+	local profile = Progress.new()
+	local reward = { Items = { "beta_gants", "titre_beta", "eff_beta", "fin_beta" }, Coins = 10, Text = "" }
+	assert(Progress.redeem(profile, "BETA", reward) == 10 and profile.Coins == Progress.START_COINS + 10)
+	for _, id in reward.Items do
+		assert(profile.Owned[id] == 1, id)
+	end
+	assert(Progress.redeem(profile, "BETA", reward) == nil and profile.Coins == Progress.START_COINS + 10)
+	assert(Progress.sanitize(profile).Codes.BETA and Progress.sanitize({ RankedWins = 3, RankedLosses = 4 }).Matches == 7)
+end
 print("Progression : tout est bon")

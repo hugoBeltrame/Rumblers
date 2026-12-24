@@ -23,6 +23,7 @@ export type State = {
 	PassPremium: boolean,
 	PassClaimed: { [string]: boolean },
 	Points: number, -- le rang en ranked (voir Ranks)
+	Matches: number, -- matchs terminés
 	RankedWins: number,
 	RankedLosses: number,
 	Place: number?, -- 1, 2 ou 3 : dans le top 3 du jeu

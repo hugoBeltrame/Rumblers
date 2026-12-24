@@ -27,8 +27,8 @@ local Ui = require(script.Parent.Ui)
 local LobbyRequest = ReplicatedStorage.Remotes.LobbyRequest
 
 local PAGES: { Ui.Page } = {
-	{ Id = "Ranked", Title = "RANKED", Icon = "Chef" },
 	{ Id = "Duel", Title = "UNRANKED", Icon = "Poing" },
+	{ Id = "Ranked", Title = "RANKED", Icon = "Chef" },
 	{ Id = "Bots", Title = "BOTS", Icon = "Bot" },
 	{ Id = "Solo", Title = "TRAINING", Icon = "Training" },
 }

@@ -203,6 +203,7 @@ Config.Match = {
 }
 
 Config.Ranked = {
+	MatchesNeeded = 5, -- matchs à terminer avant de débloquer le ranked
 	VoteMaps = 3, -- maps proposées au vote
 	VoteTime = 12,
 	ChosenTime = 2.5, -- la map choisie reste affichée

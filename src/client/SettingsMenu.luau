@@ -6,10 +6,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local ClientSettings = require(script.Parent.ClientSettings)
 local Controls = require(script.Parent.Controls)
 local NeonFx = require(script.Parent.NeonFx)
+local Progression = require(script.Parent.Progression)
+local SkinCards = require(script.Parent.SkinCards)
 local Ui = require(script.Parent.Ui)
 
 local PAGES: { Ui.Page } = {
@@ -17,8 +20,9 @@ local PAGES: { Ui.Page } = {
 	{ Id = "Camera", Title = "CAMÉRA", Icon = "Training" },
 	{ Id = "Son", Title = "SON", Icon = "Volume" },
 	{ Id = "Jeu", Title = "JEU", Icon = "Reglages" },
+	{ Id = "Codes", Title = "CODES", Icon = "Quetes" },
 }
-local TITLES = { Touches = "TOUCHES", Camera = "CAMÉRA", Son = "SON", Jeu = "JEU" }
+local TITLES = { Touches = "TOUCHES", Camera = "CAMÉRA", Son = "SON", Jeu = "JEU", Codes = "CODES" }
 
 -- Les réglages de PlayerSettings.Ranges affichés dans chaque page
 local RANGES: { [string]: { string } } = {
@@ -26,6 +30,7 @@ local RANGES: { [string]: { string } } = {
 	Camera = { "Sensitivity", "FieldOfView", "Shake" },
 	Son = { "Volume", "Music" },
 	Jeu = { "Lights" },
+	Codes = {},
 }
 
 -- Action : une touche qu'on peut changer. Sinon, Key est une touche fixe.
@@ -75,6 +80,9 @@ function SettingsMenu.start()
 	local waitingFor: string? = nil -- action dont on attend la nouvelle touche
 	local message = ""
 	local group = 1
+	local typed, sending = "", false
+	local answer: { Given: boolean?, Message: string, Items: { string } }? = nil
+	local reset: TextButton
 
 	local function drawRange(order: number, range: PlayerSettings.Range)
 		local values: any = ClientSettings.values
@@ -163,10 +171,78 @@ function SettingsMenu.start()
 		end
 	end
 
+	-- Un code à écrire, et ce qu'il vient de donner
+	local function drawCodes()
+		menu.row(1, "Écris un code pour recevoir sa récompense", true)
+		local row = menu.row(2, "")
+		local box = Instance.new("TextBox")
+		box.Name = "Code"
+		box.Position = UDim2.fromOffset(12, 6)
+		box.Size = UDim2.new(1, -170, 1, -12)
+		box.BackgroundColor3 = Ui.INK
+		box.BackgroundTransparency = 0.2
+		box.BorderSizePixel = 0
+		box.ClearTextOnFocus = false
+		box.PlaceholderText = "TON CODE"
+		box.Text = typed
+		box.FontFace = Ui.NUMBER_FONT
+		box.TextSize = 20
+		box.TextColor3 = Color3.new(1, 1, 1)
+		box.PlaceholderColor3 = Ui.GREY
+		Ui.round(box, 4)
+		box.Parent = row
+		local function send()
+			if sending or typed == "" then
+				return
+			end
+			sending = true
+			local result = Progression.request("Code", typed)
+			sending = false
+			answer = result or { Message = "Réessaie dans un instant" }
+			if answer.Given then
+				typed = ""
+			end
+			menu.refresh()
+		end
+		box:GetPropertyChangedSignal("Text"):Connect(function()
+			local clean = string.sub(Ui.upper(box.Text), 1, 30)
+			typed = clean
+			if box.Text ~= clean then
+				box.Text = clean
+			end
+		end)
+		box.FocusLost:Connect(function(enter)
+			if enter then
+				send()
+			end
+		end)
+		Ui.button(row, "Valider", UDim2.new(1, -150, 0, 6), UDim2.fromOffset(142, 34), Ui.PINK, send)
+		if not answer then
+			return
+		end
+		local note = menu.row(3, answer.Message)
+		local label = note:FindFirstChildWhichIsA("TextLabel", true)
+		if label then
+			label.TextColor3 = if answer.Given then Ui.GREEN else Ui.ROSE
+		end
+		if answer.Given and #answer.Items > 0 then
+			local grid = SkinCards.grid(menu, 4, #answer.Items, 4)
+			for index, id in answer.Items do
+				local item = Cosmetics.BY_ID[id]
+				SkinCards.item(grid, index, item, { Caption = Cosmetics.RARITIES[item.Rarity].Name, Still = true })
+			end
+			menu.row(5, "Équipe-les dans l'inventaire", true)
+		end
+	end
+
 	local function draw()
+		reset.Visible = menu.page ~= "Codes"
 		menu.title.Text = "RÉGLAGES  /  " .. (TITLES :: any)[menu.page]
 		if menu.page == "Touches" then
 			drawKeys()
+			return
+		elseif menu.page == "Codes" then
+			drawCodes()
 			return
 		end
 		for index, range in PlayerSettings.Ranges do
@@ -192,6 +268,7 @@ function SettingsMenu.start()
 		OnToggle = function(open)
 			waitingFor = nil
 			message = ""
+			answer = nil
 			if open then
 				Controls.stop() -- les touches ne doivent pas frapper pendant qu'on les choisit
 			else
@@ -200,7 +277,7 @@ function SettingsMenu.start()
 			end
 		end,
 	}, draw)
-	Ui.button(
+	reset = Ui.button(
 		menu.panel,
 		"Remettre cette page par défaut",
 		UDim2.new(0, 218, 1, -58),

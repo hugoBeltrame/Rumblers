@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Ranks = require(ReplicatedStorage.Shared.Ranks)
 
 local NeonFx = require(script.Parent.NeonFx)
@@ -154,6 +155,25 @@ function RankedHud.drawPage(menu: Ui.Menu, close: () -> ())
 		Ui.button(frame, "Annuler", UDim2.new(0.5, -80, 0, 70), UDim2.fromOffset(160, 40), Ui.PINK, function()
 			LobbyRequest:FireServer("LeaveRanked")
 		end)
+	elseif Progression.state and Progression.state.Matches < Config.Ranked.MatchesNeeded then
+		-- Pas encore débloqué : une case par partie à jouer
+		local needed, played = Config.Ranked.MatchesNeeded, Progression.state.Matches
+		local frame = menu.slot(2, 128)
+		Ui.neon(frame, Ui.PINK, 5)
+		local title = Ui.title(frame, `JOUE {needed} PARTIES POUR DÉBLOQUER`, UDim2.fromOffset(0, 14), UDim2.new(1, 0, 0, 34), 24)
+		title.TextColor3 = WHITE
+		for index = 1, needed do
+			local cell = Instance.new("Frame")
+			cell.Position = UDim2.new(0.5, (index - 1 - needed / 2) * 74 + 4, 0, 56)
+			cell.Size = UDim2.fromOffset(66, 14)
+			cell.BackgroundColor3 = if index <= played then Ui.PINK else Ui.GREY
+			cell.BorderSizePixel = 0
+			Ui.round(cell, 4)
+			cell.Parent = frame
+		end
+		local note = Ui.label(frame, `{played} / {needed}   Les parties UNRANKED et BOTS comptent`, UDim2.fromOffset(0, 82), UDim2.new(1, 0, 0, 28), 17)
+		note.TextXAlignment = Enum.TextXAlignment.Center
+		note.TextColor3 = Ui.SKY
 	else
 		local cards = menu.cards(2, 128)
 		local function search(mode: string)

@@ -22,6 +22,7 @@ local Progress = require(Shared.Progress)
 local Ranks = require(Shared.Ranks)
 local Trading = require(Shared.Trading)
 
+local Codes = require(script.Parent.Codes)
 local TopService = require(script.Parent.TopService)
 
 local ProgressEvent = ReplicatedStorage.Remotes.ProgressEvent
@@ -33,6 +34,7 @@ local LOCK_TIME = 300 -- un verrou plus vieux vient d'un serveur qui a planté
 local LOAD_TRIES = 16 -- en changeant de serveur, l'ancien met une seconde ou deux à rendre la fiche
 local LOAD_PAUSE = 2
 local MAX_RECEIPTS = 60
+local CODE_PAUSE = 1 -- secondes entre deux essais de code
 local SERVER = HttpService:GenerateGUID(false)
 
 type Entry = {
@@ -169,6 +171,7 @@ local function push(player: Player)
 		Quests = profile.Quests,
 		PremiumCrates = profile.PremiumCrates,
 		Points = profile.Points,
+		Matches = profile.Matches,
 		RankedWins = profile.RankedWins,
 		RankedLosses = profile.RankedLosses,
 		Place = place,
@@ -218,6 +221,7 @@ function ProgressService.finishMatch(player: Player, won: boolean, knockOuts: nu
 	local coins = math.round((base.Coins + knockOuts * rules.KnockOut.Coins) * share)
 	local xp = math.round((base.Xp + knockOuts * rules.KnockOut.Xp) * share)
 	entry.Profile.Coins += coins
+	entry.Profile.Matches += 1
 	ProgressService.count(player, "Matchs", 1)
 	if won then
 		ProgressService.count(player, "Victoires", 1)
@@ -253,6 +257,12 @@ end
 function ProgressService.pointsOf(player: Player): number
 	local entry = entries[player]
 	return if entry then entry.Profile.Points else 0
+end
+
+-- Combien de matchs il reste à terminer avant le ranked.
+function ProgressService.matchesMissing(player: Player): number
+	local entry = entries[player]
+	return math.max(0, Config.Ranked.MatchesNeeded - (if entry then entry.Profile.Matches else 0))
 end
 
 -- Fin d'un match ranked. `enemy` : la moyenne des points de l'équipe d'en face.
@@ -323,6 +333,7 @@ local function onReceipt(info: any): Enum.ProductPurchaseDecision
 end
 
 -- Les demandes du client. Chacune renvoie un résultat, ou rien si elle est refusée.
+local lastCode: { [Player]: number } = {}
 local requests: { [string]: (player: Player, entry: Entry, value: string) -> any } = {}
 
 function requests.Open(_player, entry, crateId)
@@ -415,6 +426,28 @@ function requests.Buy(player, entry, key)
 	return true
 end
 
+-- Un code écrit dans les réglages. Renvoie toujours de quoi répondre au joueur.
+function requests.Code(player, entry, value)
+	local last = lastCode[player]
+	if last and os.clock() - last < CODE_PAUSE then
+		return { Message = "Attends une seconde avant de réessayer" }
+	end
+	lastCode[player] = os.clock()
+	local code = if #value <= 40 then string.upper((string.gsub(value, "%s", ""))) else ""
+	local reward = Codes[code]
+	if not reward then
+		return { Message = "Ce code n'existe pas" }
+	elseif not entry.CanSave and not RunService:IsStudio() then
+		return { Message = "Ta progression n'est pas sauvegardée, reviens plus tard" }
+	end
+	local coins = Progress.redeem(entry.Profile, code, reward)
+	if not coins then
+		return { Message = "Tu as déjà utilisé ce code" }
+	end
+	task.spawn(save, player)
+	return { Given = true, Message = reward.Text, Coins = coins, Items = reward.Items or {} }
+end
+
 local function onRequest(player: Player, action: unknown, value: unknown): any
 	local entry = entries[player]
 	local run = if typeof(action) == "string" then requests[action] else nil
@@ -485,6 +518,7 @@ local function leave(player: Player)
 	ProgressService.beforeLeave(player)
 	save(player, true)
 	entries[player] = nil
+	lastCode[player] = nil
 end
 
 function ProgressService.start()

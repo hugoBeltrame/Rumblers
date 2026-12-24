@@ -102,6 +102,7 @@ def plaque(matiere, points, epaisseur, ou, biseau=0.03, segments=2):
     n = len(points)
     for i in range(n):
         bm.faces.new((bas[i], bas[(i + 1) % n], haut[(i + 1) % n], haut[i]))
+    bm.normal_update()  # sans ça, une forme creuse est mal découpée
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return _objet(bm, matiere, ou if isinstance(ou, Matrix) else pose(*ou), biseau=biseau, segments=segments, lisse=False)

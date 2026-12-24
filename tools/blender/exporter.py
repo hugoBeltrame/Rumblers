@@ -6,8 +6,10 @@ import os
 import sys
 
 import bpy
+from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import beta
 import caisses
 import decor
 import gants
@@ -18,7 +20,7 @@ import passe
 for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob)
 voulu = next((a[10:] for a in sys.argv if a.startswith("seulement=")), None)
-for groupe in (gants, caisses, decor, passe):
+for groupe in (gants, caisses, decor, passe, beta):
     if voulu and groupe.__name__ != voulu:
         continue
     for fabrique in groupe.TOUS:
@@ -26,7 +28,10 @@ for groupe in (gants, caisses, decor, passe):
 total = 0
 for (nom, matiere), ob in outils.fusionne().items():
     if nom.startswith("Gant"):
-        outils.miroir(ob, f"{nom}G__{matiere}")
+        gauche = outils.miroir(ob, f"{nom}G__{matiere}")
+        if matiere == "Signe":  # une lettre : sans ça, elle serait à l'envers sur la main gauche
+            gauche.data.transform(Matrix.Diagonal((1, -1, 1, 1)))
+            gauche.data.flip_normals()
         ob.name = f"{nom}D__{matiere}"
     ob.data.name = ob.name
     mat = bpy.data.materials.new(ob.name)

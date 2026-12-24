@@ -119,6 +119,25 @@ function Preview.run(world: Instance, base: CFrame, item: Cosmetics.Item, eye: C
 			end
 		end
 		burst(to + base.LookVector * 0.8, 4.2, colors)
+		if item.Pixels then
+			for index = 1, 12 do
+				Streaks.pixel(to + base.LookVector * 0.8, 5, colors[index % #colors + 1], world)
+			end
+		end
+	end
+
+	-- Le finisher emporte une copie du mannequin ; le vrai reste caché jusqu'à la boucle suivante.
+	local taken = false
+	local function handOver(): Model?
+		if not model.Parent then
+			return nil
+		end
+		taken = true
+		local copy = model:Clone()
+		for _, part in copy:GetChildren() do
+			(part :: BasePart).Transparency = 0
+		end
+		return copy
 	end
 
 	local events: { { At: number, Run: () -> () } } = {}
@@ -127,7 +146,7 @@ function Preview.run(world: Instance, base: CFrame, item: Cosmetics.Item, eye: C
 			At = PreviewPoses.Hit,
 			Run = function()
 				burst(base.Position + base.LookVector * 0.8 + Vector3.new(0, 1, 0), 3.4, HIT_COLORS)
-				Finishers.play(item.Id, base.Position - Vector3.new(0, 0.45, 0) - base.LookVector * 0.6, world)
+				Finishers.play(item.Id, base.Position - Vector3.new(0, 0.45, 0) - base.LookVector * 0.6, world, handOver)
 			end,
 		})
 	else
@@ -144,12 +163,12 @@ function Preview.run(world: Instance, base: CFrame, item: Cosmetics.Item, eye: C
 	local time, before = 0, -1
 	local connection = RunService.RenderStepped:Connect(function(dt)
 		if isShown and not isShown() then
-			time, before = 0, -1 -- elle recommencera du début quand on la reverra
+			time, before, taken = 0, -1, false -- elle recommencera du début quand on la reverra
 			return
 		end
 		time += math.min(dt, 0.1)
 		if time >= length then
-			time, before = 0, -1
+			time, before, taken = 0, -1, false
 		end
 		for _, event in events do
 			if before < event.At and time >= event.At then
@@ -164,7 +183,7 @@ function Preview.run(world: Instance, base: CFrame, item: Cosmetics.Item, eye: C
 			part.CFrame = parts[partIndex.Head].CFrame * CFrame.new((index * 2 - 3) * 0.22, 0.05, -0.6)
 		end
 		-- La victime disparaît avant que la scène recommence.
-		local hidden = if kind == "Finisher"
+		local hidden = if taken then 1 elseif kind == "Finisher"
 			then math.max(1 - time / FADE, 1 - (length - time) / FADE, 0)
 			else 0
 		for _, list in { parts, eyes } do
@@ -191,8 +210,8 @@ function Preview.viewport(parent: Instance, item: Cosmetics.Item, position: UDim
 		frame.ImageColor3 = Color3.fromRGB(205, 208, 225)
 	end
 	local finisher = item.Kind == "Finisher"
-	local target = if finisher then Vector3.new(0, -0.4, 0.8) else Vector3.new(0, 0.1, -0.9)
-	local away = if finisher then Vector3.new(7.5, 3.2, -12.5) else Vector3.new(7.6, 1.6, -6.4)
+	local target = if finisher then Vector3.new(0, 1.7, 0.8) else Vector3.new(0, 0.1, -0.9)
+	local away = if finisher then Vector3.new(10, 3.4, -16.6) else Vector3.new(7.6, 1.6, -6.4)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = if finisher then 36 else 40
 	camera.CFrame = CFrame.lookAt(target + away, target)
@@ -201,7 +220,7 @@ function Preview.viewport(parent: Instance, item: Cosmetics.Item, position: UDim
 
 	-- Le sol, pour voir les ondes de choc
 	local ground = Vector3.new(0, PreviewPoses.Ground - 0.1, 0)
-	local floor = Shockwave.newCylinder(0.2, if finisher then 13 else 8, ground, Color3.fromRGB(26, 28, 58))
+	local floor = Shockwave.newCylinder(0.2, if finisher then 17 else 8, ground, Color3.fromRGB(26, 28, 58))
 	floor.Material = Enum.Material.SmoothPlastic
 	floor.Parent = frame
 	frame.Parent = parent

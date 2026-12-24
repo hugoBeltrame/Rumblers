@@ -13,6 +13,8 @@ export type Item = {
 	Rarity: string,
 	Crate: string?, -- la caisse où on le trouve
 	Level: number?, -- ou le niveau qui le donne
+	Beta: boolean?, -- ou le code des bêta-testeurs (voir server/Codes)
+	Pixels: boolean?, -- effets : des petits cubes partent aussi du coup
 	Pass: boolean?, -- ou le passe de combat (voir BattlePass)
 	Model: string?, -- le modèle Blender. Gants : sans le « D » ou « G » de la fin
 	Paint: { [string]: Paint }?,
@@ -158,9 +160,13 @@ local ITEMS: { Item } = {
 	{ Id = "fin_pieces", Kind = "Finisher", Name = "Pluie de pièces", Rarity = "Commun", Crate = "Spectacle", Colors = { hex("ffc93a"), hex("ffe69a") } },
 	{ Id = "fin_artifice", Kind = "Finisher", Name = "Feu d'artifice", Rarity = "Rare", Crate = "Spectacle", Colors = { hex("ff5ad0"), hex("5ad8ff"), hex("ffe05a") } },
 	{ Id = "fin_foudre", Kind = "Finisher", Name = "Foudre", Rarity = "Rare", Crate = "Spectacle", Colors = { hex("8fd8ff"), hex("ffffff") } },
+	{ Id = "fin_ovni", Kind = "Finisher", Name = "Enlèvement", Rarity = "Rare", Crate = "Spectacle", Colors = { hex("7dffb0"), hex("e8fff2") } },
 	{ Id = "fin_glace", Kind = "Finisher", Name = "Glaçon", Rarity = "Epique", Crate = "Spectacle", Colors = { hex("9fe8ff"), hex("ffffff") } },
+	{ Id = "fin_tornade", Kind = "Finisher", Name = "Tornade", Rarity = "Epique", Crate = "Spectacle", Colors = { hex("8fe3ff"), hex("ffffff") } },
+	{ Id = "fin_requin", Kind = "Finisher", Name = "Le grand requin", Rarity = "Legendaire", Crate = "Spectacle", Colors = { hex("2fa8ff"), hex("dff6ff") } },
 	{ Id = "fin_trounoir", Kind = "Finisher", Name = "Trou noir", Rarity = "Legendaire", Crate = "Spectacle", Colors = { hex("8a3dff"), hex("05030c") } },
 	{ Id = "fin_meteore", Kind = "Finisher", Name = "Météore", Rarity = "Mythique", Crate = "Spectacle", Colors = { hex("ff7a1e"), hex("ffd65a") } },
+	{ Id = "fin_poing", Kind = "Finisher", Name = "Poing divin", Rarity = "Mythique", Crate = "Spectacle", Colors = { hex("ffc53a"), hex("fff6d0") } },
 	-- CAISSE SPECTACLE : effets de coup (étoiles d'impact et traînées des poings)
 	{ Id = "eff_menthe", Kind = "Effet", Name = "Menthe", Rarity = "Commun", Crate = "Spectacle", Colors = { hex("5affc0"), hex("e0fff4") } },
 	{ Id = "eff_bonbon", Kind = "Effet", Name = "Bonbon", Rarity = "Commun", Crate = "Spectacle", Colors = { hex("ff7ac8"), hex("ffe0f2") } },
@@ -184,6 +190,12 @@ local ITEMS: { Item } = {
 	{ Id = "titre_champion", Kind = "Titre", Name = "Champion", Rarity = "Legendaire", Crate = "Titres", Colors = { hex("fff6c8"), hex("ffb020") } },
 	{ Id = "titre_invaincu", Kind = "Titre", Name = "Invaincu", Rarity = "Legendaire", Crate = "Titres", Colors = { hex("ffe0a0"), hex("ff5a1e") } },
 	{ Id = "titre_dieu", Kind = "Titre", Name = "Dieu du combat", Rarity = "Mythique", Crate = "Titres", Arc = true, Colors = { hex("ffffff"), hex("ff2f6d") } },
+	-- BÊTA-TESTEURS : seulement avec le code
+	{ Id = "beta_gants", Kind = "Gants", Name = "Prototype bêta", Rarity = "Mythique", Beta = true, Model = "GantBeta",
+		Paint = { Coque = { "15121f" }, Plaque = { "4a22c8", "Metal" }, Neon = { "b6ff2e", "Neon" }, Pixel = { "ff3df2", "Neon" }, Ruban = { "ffd21e" }, Signe = { "f4ffd8", "Neon" } } },
+	{ Id = "titre_beta", Kind = "Titre", Name = "Bêta-testeur", Rarity = "Mythique", Beta = true, Colors = { hex("eaff9a"), hex("9be800") } },
+	{ Id = "eff_beta", Kind = "Effet", Name = "Pixels", Rarity = "Mythique", Beta = true, Pixels = true, Colors = { hex("b6ff2e"), hex("ff3df2") } },
+	{ Id = "fin_beta", Kind = "Finisher", Name = "Erreur fatale", Rarity = "Mythique", Beta = true, Colors = { hex("b6ff2e"), hex("ff3df2"), hex("25e8ff") } },
 	-- PASSE DE COMBAT, saison 1 (la place de chacun est dans BattlePass)
 	{ Id = "passe_fauve_gris", Kind = "Gants", Name = "Fauve gris", Rarity = "Rare", Pass = true, Model = "GantFauve",
 		Paint = { Fourrure = { "7d8494", "Fabric" }, Meche = { "3a3f4d", "Fabric" }, Coussin = { "20222b" }, Griffe = { "eef0f6" }, Raie = { "23262f" }, Bague = { "aab2c4", "Metal" } } },
@@ -215,6 +227,12 @@ local OBJECTS: { [string]: { any } } = {
 	fin_glace = { "ObjGlace", { A = { "7fd8ff", "Glass", 0.15 }, B = { "f2fbff" }, C = { "c8f2ff", "Neon" } } },
 	fin_trounoir = { "ObjTrouNoir", { A = { "8a3dff", "Neon" }, B = { "05030c" }, C = { "e0b8ff", "Neon" } } },
 	fin_meteore = { "ObjMeteore", { A = { "ff7a1e", "Neon" }, B = { "ffd65a", "Neon" }, C = { "4a2a22", "CrackedLava" } } },
+	fin_ovni = { "ObjOvni", { A = { "aab4c8", "Metal" }, B = { "7dffb0", "Neon" }, C = { "9fefff", "Glass", 0.35 } } },
+	fin_tornade = { "ObjTornade", { A = { "8fe3ff" }, B = { "ffffff" } } },
+	fin_requin = { "ObjRequin", { A = { "3a6f9e" }, B = { "eef5fb" }, Gueule = { "c21f3a" }, Dent = { "ffffff" }, Oeil = { "0b0e16" } } },
+	fin_poing = { "ObjPoing", { A = { "ffbe2e", "Metal" }, B = { "ffffff" }, C = { "fff0a0", "Neon" } } },
+	fin_beta = { "ObjBug", { A = { "b6ff2e", "Neon" }, B = { "15121f" }, C = { "ff3df2", "Neon" } } },
+	eff_beta = { "ObjPixel", { A = { "b6ff2e", "Neon" }, B = { "ff3df2", "Neon" }, C = { "ffffff", "Neon" } } },
 	fin_couronne = { "ObjCouronne", { A = { "ffbe2e", "Metal" }, B = { "ff1f4a" }, C = { "5ad8ff", "Neon" } } },
 	fin_griffes = { "ObjGriffes", { A = { "ff2a20", "Neon" }, B = { "fff0e6", "Neon" } } },
 	fin_confettis = { "ObjConfettis", { A = { "ff4fa3" }, B = { "3fd0ff" }, C = { "ffe05a" } } },

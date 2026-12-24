@@ -17,6 +17,8 @@ export type Profile = {
 	PremiumCrates: number, -- achetées, pas encore ouvertes
 	Receipts: { string }, -- derniers achats Robux déjà donnés
 	Points: number, -- le rang en ranked (voir Ranks)
+	Matches: number, -- matchs terminés, pour débloquer le ranked
+	Codes: { [string]: boolean }, -- codes déjà utilisés
 	RankedWins: number,
 	RankedLosses: number,
 	TutorialDone: boolean, -- fini ou passé : il ne se relance plus tout seul
@@ -26,6 +28,7 @@ export type Profile = {
 	PassPremium: boolean, -- partie payante achetée
 	PassClaimed: { [string]: boolean }, -- « F5 », « P5 » : voir BattlePass.reward
 }
+export type CodeReward = { Coins: number?, Items: { string }?, Text: string }
 type QuestKind = { Id: string, Event: string, Text: string, Goal: number, Coins: number, Xp: number }
 
 local Progress = {}
@@ -102,6 +105,8 @@ function Progress.new(): Profile
 		PremiumCrates = 0,
 		Receipts = {},
 		Points = 0,
+		Matches = 0,
+		Codes = {},
 		RankedWins = 0,
 		RankedLosses = 0,
 		TutorialDone = false,
@@ -131,6 +136,13 @@ function Progress.sanitize(raw: any): Profile
 	profile.Points = number(raw.Points, 0)
 	profile.RankedWins = number(raw.RankedWins, 0)
 	profile.RankedLosses = number(raw.RankedLosses, 0)
+	-- Ceux qui ont joué en ranked avant cette règle le gardent.
+	profile.Matches = math.max(number(raw.Matches, 0), profile.RankedWins + profile.RankedLosses)
+	for code, used in if typeof(raw.Codes) == "table" then raw.Codes else {} do
+		if typeof(code) == "string" and used == true then
+			profile.Codes[code] = true
+		end
+	end
 	profile.TutorialDone = raw.TutorialDone == true
 	profile.TutorialPaid = raw.TutorialPaid == true
 	-- Une nouvelle saison repart de zéro.
@@ -222,6 +234,21 @@ function Progress.claimPass(profile: Profile, key: string): boolean
 		Progress.give(profile, reward.Item)
 	end
 	return true
+end
+
+-- Donne la récompense d'un code, une seule fois par joueur. Renvoie les pièces données.
+-- Un objet déjà possédé est remplacé par des pièces.
+function Progress.redeem(profile: Profile, code: string, reward: CodeReward): number?
+	if profile.Codes[code] then
+		return nil
+	end
+	profile.Codes[code] = true
+	local coins = reward.Coins or 0
+	profile.Coins += coins
+	for _, id in reward.Items or {} do
+		coins += Progress.receive(profile, Cosmetics.BY_ID[id])
+	end
+	return coins
 end
 
 -- Tire `count` éléments différents. La même graine donne toujours le même tirage.

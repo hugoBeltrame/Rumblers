@@ -109,6 +109,12 @@ local function joinQueue(player: Player, mode: string)
 			refuse("Ta progression charge encore, réessaie dans un instant")
 			return
 		end
+		local missing = ProgressService.matchesMissing(member)
+		if missing > 0 then
+			local who = if member == player then "Il te reste" else `Il reste à {member.DisplayName}`
+			refuse(`{who} {missing} {if missing > 1 then "parties" else "partie"} à jouer avant le ranked`)
+			return
+		end
 		points += ProgressService.pointsOf(member) / #members
 	end
 	for _, member in members do

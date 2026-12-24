@@ -27,7 +27,9 @@ function InventoryMenu.toggle() end
 function InventoryMenu.close() end
 
 local function source(item: Cosmetics.Item): string
-	if item.Level then
+	if item.Beta then
+		return "Code bêta"
+	elseif item.Level then
 		return `Niveau {item.Level}`
 	elseif item.Pass then
 		return "Passe de combat"

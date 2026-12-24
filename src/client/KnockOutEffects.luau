@@ -4,6 +4,7 @@
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -81,7 +82,7 @@ local function copyBody(model: Model): Model
 			item.CanCollide = false
 			item.CanQuery = false
 			item.CanTouch = false
-		elseif item:IsA("LuaSourceContainer") or item:IsA("BillboardGui") or item:IsA("Constraint") then
+		elseif item:IsA("LuaSourceContainer") or item:IsA("BillboardGui") or item:IsA("Constraint") or item:IsA("JointInstance") or item:IsA("WeldConstraint") then
 			item:Destroy()
 		elseif item:IsA("Humanoid") then
 			item.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -110,6 +111,35 @@ local function keepBody(model: Model, ground: BasePart)
 	end)
 end
 
+-- Donne au finisher une copie du corps, et cache le vrai jusqu'à ce qu'il réapparaisse.
+local function handOver(model: Model, knockedAt: number): Model?
+	if not model:IsDescendantOf(Workspace) then
+		return nil
+	end
+	local body = copyBody(model)
+	local shown: { BasePart | Decal } = {}
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") or item:IsA("Decal") then
+			table.insert(shown, item)
+		end
+	end
+	local function hide(amount: number)
+		for _, item in shown do
+			item.LocalTransparencyModifier = amount
+		end
+	end
+	hide(1)
+	-- À chaque image : la caméra du jeu remet sans arrêt la transparence de son propre personnage.
+	local connection = RunService.RenderStepped:Connect(function()
+		hide(1)
+	end)
+	task.delay(math.max(0, knockedAt + Config.Combat.KnockoutDuration - 0.1 - os.clock()), function()
+		connection:Disconnect()
+		hide(0)
+	end)
+	return body
+end
+
 function KnockOutEffects.play(position: Vector3, victim: Model, attacker: Model?)
 	local ground = Stadium.groundAt(position)
 	if not ground then
@@ -118,10 +148,15 @@ function KnockOutEffects.play(position: Vector3, victim: Model, attacker: Model?
 	shockwave(position)
 	lightColumn(position)
 	confetti(position)
-	if attacker and attacker ~= victim then
-		Finishers.play(attacker:GetAttribute("Finisher"), position)
+	local knockedAt = os.clock()
+	local played = attacker ~= nil
+		and attacker ~= victim
+		and Finishers.play(attacker:GetAttribute("Finisher"), position, nil, function()
+			return handOver(victim, knockedAt)
+		end)
+	if not played then
+		task.spawn(keepBody, victim, ground)
 	end
-	task.spawn(keepBody, victim, ground)
 end
 
 return KnockOutEffects
