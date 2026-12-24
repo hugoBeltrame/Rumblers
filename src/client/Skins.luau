@@ -14,15 +14,15 @@ local Models = require(ReplicatedStorage.Shared.Models)
 local WRIST = 0.1316 -- les gants sont dessinés pour un bras de 1 stud de large, avec le poignet à cette hauteur au-dessus de leur centre
 -- En première personne, nos propres gants (et les bras dedans) sont plus petits pour ne pas cacher l'écran.
 -- Les autres joueurs les voient en taille normale : une taille changée sur ce client n'est pas envoyée au serveur.
-local OWN_SCALE = 0.68
+local OWN_SCALE = 0.76
 local OWN_SCALES: { [string]: number } = { -- les gants les plus gros
-	GantBeta = 0.6,
-	GantRoi = 0.58,
-	GantAnge = 0.6,
-	GantFauve = 0.6,
-	GantCristal = 0.62,
-	GantDragon = 0.62,
-	GantPunk = 0.62,
+	GantBeta = 0.67,
+	GantRoi = 0.65,
+	GantAnge = 0.67,
+	GantFauve = 0.67,
+	GantCristal = 0.69,
+	GantDragon = 0.69,
+	GantPunk = 0.69,
 }
 local COLOR_STEP = 1 / 15
 local RAINBOW_TIME = 4
@@ -88,6 +88,26 @@ local function showHands(character: Model, shown: boolean)
 	end
 end
 
+-- Le milieu de l'avant-bras à cet endroit, vu depuis `place` (repère du bras) : il est rarement pile sur l'articulation.
+local function armCentre(lower: BasePart, place: CFrame): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { lower }
+	local queried = lower.CanQuery
+	lower.CanQuery = true
+	local world = lower.CFrame * place
+	local centre = Vector3.zero
+	for _, axis in { Vector3.xAxis, Vector3.zAxis } do
+		local plus = Workspace:Raycast(world * (axis * 2), world:VectorToWorldSpace(axis * -4), params)
+		local minus = Workspace:Raycast(world * (axis * -2), world:VectorToWorldSpace(axis * 4), params)
+		if plus and minus then
+			centre += axis * (minus.Distance - plus.Distance) / 2
+		end
+	end
+	lower.CanQuery = queried
+	return centre
+end
+
 -- Le gant se place d'après le poignet et la direction de l'avant-bras, jamais d'après la main : sa forme et son centre
 -- changent beaucoup d'un avatar à l'autre. La main est cachée, elle dépasserait du gant.
 local function wearSide(character: Model, item: Cosmetics.Item, side: string, name: string, own: boolean): Model?
@@ -107,8 +127,9 @@ local function wearSide(character: Model, item: Cosmetics.Item, side: string, na
 		then OWN_SCALES[item.Model :: string] or OWN_SCALE
 		else math.clamp(math.max(size.X, size.Z), 0.7, 1.5)
 	-- Sur beaucoup d'avatars, l'avant-bras est dessiné en biais : le gant suit le bras.
-	local place = CFrame.fromRotationBetweenVectors(-Vector3.yAxis, (theirs.Position - elbow.Position).Unit)
-		* CFrame.new(0, -WRIST * scale, 0)
+	local along = CFrame.fromRotationBetweenVectors(-Vector3.yAxis, (theirs.Position - elbow.Position).Unit)
+	local centre = armCentre(lower, CFrame.new(theirs.Position) * along * CFrame.new(0, 0.1, 0))
+	local place = along * CFrame.new(centre.X, -WRIST * scale, centre.Z)
 	local fromHand = CFrame.new(ours.Position) * place
 	local fromLower = CFrame.new(theirs.Position) * place
 
@@ -148,7 +169,7 @@ local function wear(character: Model)
 		return
 	end
 	if own then
-		slimArms(character, OWN_SCALES[item.Model :: string] or OWN_SCALE)
+		slimArms(character, (OWN_SCALES[item.Model :: string] or OWN_SCALE) * 0.92) -- un peu de jeu dans le gant
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = Skins.FOLDER
